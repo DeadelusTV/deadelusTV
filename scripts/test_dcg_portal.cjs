@@ -10,19 +10,22 @@ test('profile home preserves detailed Pass and four personal statistics with evi
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
-test('asset revisions, component mounting and scoped CSS are preserved',()=>{const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');for(const file of ['config','portal-session','portal-client','profile','common','portal'])assert.match(html,new RegExp(file+'\\.js\\?rev='+(file==='portal-session'?'admin-origin-2':file==='portal'?'dcg-block3-roles-1':'dcg-block3-1')));assert.equal((html.match(/modules\/dcg\/portal-client\.js/g)||[]).length,1);assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);});
+test('asset revisions, component mounting and scoped CSS are preserved',()=>{const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');for(const file of ['config','portal-session','portal-client','profile','common','portal'])assert.match(html,new RegExp(file+'\\.js\\?rev='+(file==='portal-session'?'admin-origin-2':file==='portal'?'dcg-roles-login-1':'dcg-block3-1')));assert.equal((html.match(/modules\/dcg\/portal-client\.js/g)||[]).length,1);assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);});
 
 test('role cards keep their order, destinations and Twitch login hints',async()=>{
  const s=page({user:null});
  try{
   await tick();
   const roles=s.d.querySelector('.portal-roles');
-  const cards=[...roles.querySelectorAll('a')];
+  const cards=[...roles.querySelectorAll('button')];
   assert.deepEqual(cards.map(card=>card.querySelector('span').textContent),['Je suis Streamer','Je suis Viewer']);
-  assert.equal(cards[1].hash,'#tcg/regles');
+  for(const card of cards)card.querySelector('span').click();
+  assert.equal(s.signed,2);assert.equal(s.w.location.hash,'#tcg');
   assert.deepEqual(cards.map(card=>card.querySelector('small').textContent),['connecte toi à Twitch','connecte toi à Twitch']);
   assert.equal(roles.dataset.showLogin,'true');
   await s.auth(ids.shared);assert.equal(roles.dataset.showLogin,'false');
+  const links=roles.querySelectorAll('a');assert.match(links[0].href,/#\/streamer\?/);assert.equal(links[1].hash,'#tcg/regles');
   await s.auth(null);assert.equal(roles.dataset.showLogin,'true');
+  assert.equal(roles.querySelectorAll('button[data-portal-login]').length,2);
  }finally{s.close();}
 });
