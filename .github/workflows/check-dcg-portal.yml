@@ -20,12 +20,12 @@ on:
       - package-lock.json
       - public/package*.json
       - scripts/hold-dcg-portal-publication.cjs
+      - .github/workflows/deploy-ovh.yml
       - scripts/test_portal*.cjs
       - scripts/helpers/**
       - scripts/test_portal_stock.cjs
       - scripts/test_portal_live.cjs
-      - functions/api/dcg-live-status.js
-      - functions/api/dcg-publication-hold.js
+      - functions/api/**
       - scripts/test_profile_progress.cjs
       - scripts/test_dcg_profile.cjs
       - scripts/test_daily_pass.cjs
