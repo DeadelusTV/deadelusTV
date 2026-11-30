@@ -1,0 +1,38 @@
+{
+  "purpose": "Circuit GitHub manuel de livraison de phasmo-journal-release",
+  "repository": "DeadelusTV/deadelusTV",
+  "targetBranch": "main",
+  "baseCommit": "a289b94e79e94274498177bfaf469e1e225dd538",
+  "branch": "codex/phasmo-journal-release-workflow",
+  "testProject": "eodtxlhnfzyapkyvvxdi",
+  "function": "phasmo-journal-release",
+  "verifyJwt": true,
+  "sourcePath": "supabase/functions/phasmo-journal-release/index.ts",
+  "sources": {
+    "livrer": {
+      "commit": "41edb0753bfe0f7a5253cf76978ba0398770cc35",
+      "sha256Lf": "1726172fae7648b4175a0f5a4884d8713c1cd892671d34f207652701368e1e46"
+    },
+    "restaurer-v20": {
+      "commit": "a289b94e79e94274498177bfaf469e1e225dd538",
+      "sha256Lf": "04b56625521f93dcf1c81409c190a2c2476f0940fdbec33a11a48da693d69ebe"
+    }
+  },
+  "paths": [
+    { "path": ".github/workflows/deploy-ovh.yml", "sha256Lf": "95f370edb0dddd826cba3b8773407796b6130995fe3bf39089851499ef045c0c" },
+    { "path": ".github/workflows/deploy-phasmo-journal-release.yml", "sha256Lf": "8f2622751f7e879b4be33d4df71db663cc9e136cfd2e2689d000ef7c0e7a726c" },
+    { "path": "scripts/deploy-phasmo-journal-release.mjs", "sha256Lf": "376a4ae630c0da76ebe9be31d9b1c447b8d7dec46106837eaebfef03ab007152" },
+    { "path": "tests/deploy-phasmo-journal-release.test.mjs", "sha256Lf": "000f1da2005a88e8261e77d22168679bd5d66c41797ca70ca0c9bdb1de668f4b" },
+    { "path": "docs/phasmo-journal-edge-delivery.md", "sha256Lf": "ee92fe5644409cbce4ba9f5c081d407ba4891d515d41e53ab3b695d63fb02991" },
+    { "path": "docs/manifests/phasmo-journal-edge-delivery.json", "self": true }
+  ],
+  "qualification": {
+    "nodeVersion": "24.21.0",
+    "targetedTestsPassed": 13,
+    "actionlintVersion": "1.7.12",
+    "workflowsValidated": 2,
+    "pinnedRefsFetchedInDisposableRepository": 2,
+    "supabaseNetworkSimulated": true,
+    "remoteDeployment": false
+  }
+}
