@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,tick,until}=require('./helpers/portal-dcg-dom.cjs');
-test('home preserves the existing hero, Pass placement and actual registry; no historical fallback',async()=>{const s=page();try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===2);const root=s.d.querySelector('#dcg-portal-root');assert.match(root.textContent,/Collectionne les Communautés Twitch/);assert.equal(root.querySelectorAll('.portal-role-card').length,2);assert.match(root.querySelector('.portal-role-card:first-child').href,/#\/streamer\?/);assert.equal(root.querySelectorAll('[data-dcg]').length,2);assert.ok(root.querySelector('#daily-pass-root').compareDocumentPosition(root.querySelector('#dcg-annuaire'))&4);assert.ok(s.calls.some(c=>c.name==='tcg_portal_directory'));assert.ok(s.calls.some(c=>c.name==='tcg_portal'&&c.args.p_action==='memberships'));assert.doesNotMatch(read('public/modules/dcg/config.js'),/99977368|accountSpaceId|spaces:|discoveryOwner|deadelustv['"]/i);}finally{s.close();}});
+test('home preserves the existing hero, Pass placement and actual registry; no historical fallback',async()=>{const s=page();try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===2);const root=s.d.querySelector('#dcg-portal-root');assert.match(root.textContent,/Collectionne les Communautés Twitch/);assert.equal(root.querySelectorAll('.portal-role-card').length,2);assert.equal(root.querySelectorAll('[data-dcg]').length,2);assert.ok(root.querySelector('#daily-pass-root').compareDocumentPosition(root.querySelector('#dcg-annuaire'))&4);assert.ok(s.calls.some(c=>c.name==='tcg_portal_directory'));assert.ok(s.calls.some(c=>c.name==='tcg_portal'&&c.args.p_action==='memberships'));assert.doesNotMatch(read('public/modules/dcg/config.js'),/99977368|accountSpaceId|spaces:|discoveryOwner|deadelustv['"]/i);}finally{s.close();}});
 test('Mes DCG is personal, never joins through a read and does not require creating a card',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===1);assert.equal(s.d.querySelector('[data-dcg]').dataset.dcg,ids.a);assert.ok(!s.calls.some(c=>c.name==='tcg_ensure_my_viewer'||c.args.p_action==='join'));await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);}finally{s.close();}});
 test('anonymous account access reuses the site login and public discovery',async()=>{const s=page({user:null});try{await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,2);s.d.querySelector('[data-portal-login]').click();assert.equal(s.signed,1);}finally{s.close();}});
 test('empty and unavailable directory never invent a central community',async()=>{for(const fail of [false,true]){const s=page({user:null,directory:[],rpc:(n,a,normal)=>n==='tcg_portal_directory'?(fail?{data:null,error:Error('private diagnostic')}:{data:[],error:null}):normal(n,a)});try{await tick();assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,0);assert.match(s.d.querySelector('#dcg-decouverte').textContent,fail?/indisponible/:/Aucune communauté/);assert.doesNotMatch(s.d.querySelector('#dcg-decouverte').textContent,/private diagnostic|DeadelusTV/);}finally{s.close();}}});
@@ -10,22 +10,23 @@ test('profile home preserves detailed Pass and four personal statistics with evi
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
-test('asset revisions, component mounting and scoped CSS are preserved',()=>{const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');for(const file of ['config','portal-session','portal-client','profile','common','portal'])assert.match(html,new RegExp(file+'\\.js\\?rev='+(file==='portal-session'?'admin-origin-2':file==='portal'?'dcg-roles-login-1':'dcg-block3-1')));assert.equal((html.match(/modules\/dcg\/portal-client\.js/g)||[]).length,1);assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);});
+test('asset revisions, component mounting and scoped CSS are preserved',()=>{const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');for(const file of ['config','portal-session','portal-client','profile','common','portal'])assert.match(html,new RegExp(file+'\\.js\\?rev='+(file==='portal-session'?'admin-origin-2':file==='portal'?'viewer-entry-2':'dcg-block3-1')));assert.equal((html.match(/modules\/dcg\/portal-client\.js/g)||[]).length,1);assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);});
 
-test('role cards keep their order, destinations and Twitch login hints',async()=>{
- const s=page({user:null});
- try{
-  await tick();
-  const roles=s.d.querySelector('.portal-roles');
-  const cards=[...roles.querySelectorAll('button')];
-  assert.deepEqual(cards.map(card=>card.querySelector('span').textContent),['Je suis Streamer','Je suis Viewer']);
-  for(const card of cards)card.querySelector('span').click();
-  assert.equal(s.signed,2);assert.equal(s.w.location.hash,'#tcg');
-  assert.deepEqual(cards.map(card=>card.querySelector('small').textContent),['connecte toi à Twitch','connecte toi à Twitch']);
-  assert.equal(roles.dataset.showLogin,'true');
-  await s.auth(ids.shared);assert.equal(roles.dataset.showLogin,'false');
-  const links=roles.querySelectorAll('a');assert.match(links[0].href,/#\/streamer\?/);assert.equal(links[1].hash,'#tcg/regles');
-  await s.auth(null);assert.equal(roles.dataset.showLogin,'true');
-  assert.equal(roles.querySelectorAll('button[data-portal-login]').length,2);
- }finally{s.close();}
+test('Viewer signs in and centres the directory; only empty membership gets the search pulse',async()=>{
+ for(const empty of [false,true]){
+  const s=page({user:null,rpc:(n,a,normal)=>empty&&a.p_action==='memberships'?{data:{actor_id:ids.shared,data:{items:[]}},error:null}:normal(n,a)});
+  try{
+   let scrolls=0;
+   s.d.querySelector('#dcg-annuaire').scrollIntoView=opts=>{assert.equal(opts.block,'center');scrolls++;};
+   s.d.querySelector('.portal-role-streamer').click();assert.equal(s.signed,0);
+   s.d.querySelector('[data-portal-viewer]').click();assert.equal(s.signed,1);assert.equal(scrolls,0);
+   await s.auth(ids.shared);await until(()=>scrolls===1);
+   assert.equal(s.d.querySelector('[data-portal-search-open]').classList.contains('portal-search-pulse'),empty);
+   assert.equal(s.w.sessionStorage.getItem('dcg-viewer-directory-until'),null);
+   const viewer=s.d.querySelector('[data-portal-viewer]');
+   assert.equal(viewer.hidden,!empty);
+   if(empty){viewer.click();await until(()=>scrolls===2);assert.equal(s.signed,1);}
+   await s.auth(null);assert.equal(viewer.hidden,false);
+  }finally{s.close();}
+ }
 });

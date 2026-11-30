@@ -280,6 +280,7 @@
     } catch {
       try { sessionStorage.removeItem(RETURN_KEY); } catch {}
       showNote('Connexion Twitch impossible. Vérifie les redirections OAuth.');
+      return false;
     } finally {
       signin.disabled = false;
     }
