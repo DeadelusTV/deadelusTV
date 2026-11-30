@@ -1,6 +1,6 @@
 'use strict';
-// Remove only in a separately reviewed, coordinated TEST switch.
-if(process.env.CF_PAGES==='1'||process.env.WORKERS_CI==='1'||process.argv.includes('--publication')){
- console.error('DCG_PORTAL_PUBLICATION_HOLD: portail multi-DCG retenu avant bascule coordonnée.');
- process.exitCode=1;
+// Guard the official OVH publication of this branch's portal sources.
+if (process.argv.includes('--publication')) {
+  console.error('DCG_PORTAL_PUBLICATION_HOLD: publication du portail sur OVH interdite depuis ces sources TEST.');
+  process.exitCode = 1;
 }

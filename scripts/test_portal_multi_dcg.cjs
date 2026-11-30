@@ -5,9 +5,34 @@ test('site Pass travels through contextual server transport, never historical cr
 test('broker preserves DCG, collection and filter without putting credentials in URLs',async()=>{const s=page({hash:'#phasmophobia'});try{const child=await s.w.DCGSession.openGame(ids.b,'catalogue',{collection:ids.ownerB,possession:'owned'}),url=new URL(child.location.href),p=new URLSearchParams(url.hash.split('?')[1]);assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(p.get('dcg'),ids.b);assert.equal(p.get('collection'),ids.ownerB);assert.equal(p.get('possession'),'owned');assert.match(p.get('portal_bridge'),/^[0-9a-f-]{36}$/);assert.doesNotMatch(url.href,/FICTITIOUS_ACCESS|NEVER_TRANSFER_THIS|access_token|refresh_token/);}finally{s.close();}});
 test('broker requires exact origin, window, nonce and DCG; only an access token is transferred',async()=>{const s=page({hash:'#phasmophobia'});try{const child=await s.w.DCGSession.openGame(ids.a),nonce=new URLSearchParams(new URL(child.location.href).hash.split('?')[1]).get('portal_bridge');const send=(overrides={},source=child,origin='https://tcg.yekelle-boulet.workers.dev')=>{const e=new s.w.MessageEvent('message',{origin,data:{kind:'dcg-session-request',nonce,dcg:ids.a,request:crypto.randomUUID(),action:'read',...overrides}});Object.defineProperty(e,'source',{value:source});s.w.dispatchEvent(e);};send({},child,'https://foreign.invalid');send({},{});send({nonce:ids.ownerB});send({dcg:ids.b});await tick();assert.equal(child.messages.length,0);send();await tick();assert.equal(child.messages.length,1);assert.equal(child.messages[0].origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(child.messages[0].value.session.access_token,(await s.raw.auth.getSession()).data.session.access_token);assert.doesNotMatch(JSON.stringify(child.messages),/NEVER_TRANSFER_THIS|refresh_token/);await s.auth(ids.onlyA);const count=child.messages.length;send();await tick();assert.equal(child.messages.length,count);}finally{s.close();}});
 test('direct scoped game URL and foreign local origins fail closed before regular Auth',async()=>{const {JSDOM}=require('jsdom');for(const href of ['https://tcg.yekelle-boulet.workers.dev/#/boosters?dcg='+ids.a,'https://tcg.yekelle-boulet.workers.dev/#/streamer']){const d=new JSDOM('',{url:href,runScripts:'outside-only'});try{d.window.eval(read('public/modules/dcg/portal-session.js'));await assert.rejects(d.window.DCGSession.connectGame(),/portail/);}finally{d.window.close();}}const d=new JSDOM('',{url:'http://127.0.0.1:3000',runScripts:'outside-only'});try{d.window.DCG_LOCAL_ORIGINS={site:'https://foreign.invalid',game:'http://127.0.0.1:3001'};assert.throws(()=>d.window.eval(read('public/modules/dcg/portal-session.js')),/locales/);}finally{d.window.close();}});
-test('publication hold rejects Cloudflare and explicit OVH delivery, including main',()=>{const{spawnSync}=require('node:child_process'),path=require('node:path');const script=path.join(__dirname,'hold-dcg-portal-publication.cjs');for(const env of [{CF_PAGES:'1',CF_PAGES_BRANCH:'main'},{WORKERS_CI:'1',WORKERS_CI_BRANCH:'feature'}]){const r=spawnSync(process.execPath,[script],{encoding:'utf8',env:{...process.env,...env}});assert.equal(r.status,1);assert.match(r.stderr,/DCG_PORTAL_PUBLICATION_HOLD/);}const r=spawnSync(process.execPath,[script,'--publication'],{encoding:'utf8'});assert.equal(r.status,1);assert.match(read('.github/workflows/deploy-ovh.yml'),/hold-dcg-portal-publication\.cjs --publication/);});
+test('TEST builds allow Cloudflare while the explicit OVH command still fails', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const script = path.join(__dirname, 'hold-dcg-portal-publication.cjs');
+  for (const flags of [{ CF_PAGES: '1' }, { WORKERS_CI: '1' }]) {
+    const options = { encoding: 'utf8', env: { ...process.env, ...flags } };
+    const build = spawnSync(process.execPath, [script], options);
+    assert.equal(build.status, 0, build.stderr);
+    const ovh = spawnSync(process.execPath, [script, '--publication'], options);
+    assert.equal(ovh.status, 1, ovh.stderr);
+    assert.match(ovh.stderr, /DCG_PORTAL_PUBLICATION_HOLD/);
+  }
+  const workflow = read('.github/workflows/deploy-ovh.yml');
+  assert.match(workflow, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /run: node scripts\/hold-dcg-portal-publication\.cjs --publication/);
+  assert.ok(workflow.indexOf('--publication') < workflow.indexOf('backup_publication.py --phase avant'));
+});
 
-test('Pages without npm installation fails to link the publication hold before any handler can run',async()=>{
- const path=require('node:path'),{pathToFileURL}=require('node:url');
- await assert.rejects(import(pathToFileURL(path.join(__dirname,'../functions/api/dcg-publication-hold.js')).href),error=>error.code==='ERR_MODULE_NOT_FOUND'&&error.message.includes('DCG_PORTAL_PUBLICATION_HOLD'));
+test('Pages has neither a blocking Function nor a portal dependency installation hook', () => {
+  const { existsSync } = require('node:fs');
+  const path = require('node:path');
+  const pkg = JSON.parse(read('package.json'));
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(Object.hasOwn(pkg.scripts, 'preinstall'), false);
+  assert.equal(Object.hasOwn(lock.packages[''], 'hasInstallScript'), false);
+  assert.deepEqual(pkg.devDependencies, lock.packages[''].devDependencies);
+  for (const file of ['functions/api/dcg-publication-hold.js', 'public/package.json', 'public/package-lock.json']) {
+    assert.equal(existsSync(path.join(__dirname, '..', file)), false, file);
+  }
+  assert.equal(existsSync(path.join(__dirname, '../functions/api/dcg-live-status.js')), true);
 });
