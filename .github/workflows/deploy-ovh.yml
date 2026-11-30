@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '.github/workflows/deploy-ovh.yml'
+      - '.github/workflows/deploy-phasmo-journal-release.yml'
+      - 'scripts/deploy-phasmo-journal-release.mjs'
+      - 'tests/deploy-phasmo-journal-release.test.mjs'
+      - 'docs/phasmo-journal-edge-delivery.md'
+      - 'docs/manifests/phasmo-journal-edge-delivery.json'
 
   workflow_dispatch:
     inputs:

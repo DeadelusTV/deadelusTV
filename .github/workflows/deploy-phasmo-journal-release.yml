@@ -1,0 +1,47 @@
+name: Livrer la fonction Edge Phasmophobia
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Sélectionner l'opération autorisée
+        required: true
+        type: choice
+        options:
+          - livrer
+          - restaurer-v20
+      expected_version:
+        description: Version Supabase actuellement active, vérifiée avant lancement
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'DeadelusTV/deadelusTV' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: phasmo-journal-release-test
+    concurrency:
+      group: phasmo-journal-release-eodtxlhnfzyapkyvvxdi
+      cancel-in-progress: false
+    env:
+      RELEASE_OPERATION: ${{ inputs.operation }}
+      EXPECTED_ACTIVE_VERSION: ${{ inputs.expected_version }}
+    steps:
+      - name: Récupérer le workflow et ses contrôles depuis main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Vérifier le fichier source épinglé
+        shell: bash
+        run: |
+          commit="$(node scripts/deploy-phasmo-journal-release.mjs select)"
+          git fetch --no-tags --depth=1 origin "$commit"
+          node scripts/deploy-phasmo-journal-release.mjs verify
+      - name: Livrer une seule fois sur Supabase TEST
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/deploy-phasmo-journal-release.mjs deploy
