@@ -32,6 +32,13 @@
   const api=await client();
   const identity=await api.auth.getUser();
   if(identity.error||!identity.data?.user)throw Error('Connecte-toi d’abord avec Twitch.');
+  const official=await window.PhasmoOfficialSite.get(api);
+  if(official){
+   if(action==='status')return official.release(action);
+   const {preview}=await official.read('book.state');
+   if(!preview)throw Error('Crée d’abord un instantané d’aperçu.');
+   return official.release(action,{revision:preview.revision,preview_release:preview.release});
+  }
   // Ne pas supposer que l'instance Functions a récupéré automatiquement le JWT.
   // Le serveur revérifie de toute façon le JWT avec auth.getUser(token)
   // et le rôle Phasmo en base.

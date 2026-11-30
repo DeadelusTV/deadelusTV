@@ -52,7 +52,7 @@
   ]);
   if(admin.error||editor.error)throw Error('Impossible de vérifier tes droits sur le carnet.');
   if(!admin.data?.enabled&&!editor.data?.enabled)throw Error('Ce compte Twitch n’a pas accès aux brouillons du carnet.');
-  return {client,user};
+  return {client,user,official:await window.PhasmoOfficialSite.get(client)};
  }
  async function run(task){
   if(busy)return;
@@ -63,8 +63,8 @@
  }
  load.addEventListener('click',()=>run(async()=>{
   update('Lecture du brouillon partagé…');
-  const {client}=await authorized();
-  const {data,error}=await client.from(TABLE).select('payload,revision').eq('stage','preview').maybeSingle();
+  const {client,official}=await authorized();
+  const {data,error}=official?{data:(await official.read('book.state')).draft}:await client.from(TABLE).select('payload,revision').eq('stage','preview').maybeSingle();
   if(error)throw Error('Lecture Supabase refusée : '+error.message);
   if(!data){
    loadedRevision=0;
@@ -84,18 +84,19 @@
   update('Brouillon partagé chargé · révision '+loadedRevision+'.');
  }));
  save.addEventListener('click',()=>run(async()=>{
-  const {client,user}=await authorized();
+  const {client,user,official}=await authorized();
   const payload=bridge().exportPayload();
   if(payload?.version!==7)throw Error('Seul le format du carnet V7 peut être enregistré.');
   // Lire uniquement le numéro distant : ne jamais importer le brouillon au
   // moment de sauvegarder, car il remplacerait les modifications à l'écran.
   update('Vérification de la dernière révision avant enregistrement…');
-  const {data:current,error:readError}=await client.from(TABLE)
+  const {data:current,error:readError}=official?{data:(await official.read('book.state')).draft}:await client.from(TABLE)
    .select('revision').eq('stage','preview').maybeSingle();
   if(readError)throw Error('Impossible de vérifier le brouillon partagé : '+readError.message+'. Tes modifications locales sont conservées.');
   const expected=current?.revision??0;
   if(!Number.isSafeInteger(expected)||expected<0||(current&&expected===0))
    throw Error('Révision distante invalide. Tes modifications locales sont conservées.');
+  if(official&&expected!==0&&loadedRevision!==expected)throw Error('Charge la révision partagée avant de sauvegarder. Tes modifications locales sont conservées.');
   const changed=loadedRevision!==null&&loadedRevision!==expected;
   const warning=changed
    ?'Le brouillon partagé a changé depuis ta dernière lecture ou sauvegarde. Ta version remplacera le brouillon actuel ; les anciennes versions resteront dans l’historique. '
@@ -110,7 +111,10 @@
   const remotePayload=await media.prepareForSave(payload,client,user.id,update);
   const bytes=new TextEncoder().encode(JSON.stringify(remotePayload)).byteLength;
   if(bytes>7500000)throw Error('Le JSON distant dépasse 7,5 Mo malgré Storage. Aucun brouillon n’a été écrasé.');
-  if(expected===0){
+  if(official){
+   const result=await official.write('book.save',{expected,payload:remotePayload});
+   loadedRevision=result.revision;
+  }else if(expected===0){
    const {error}=await client.from(TABLE).insert({stage:'preview',payload:remotePayload,revision:1,updated_by:user.id});
    if(error){
     if(error.code==='23505')

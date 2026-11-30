@@ -89,6 +89,8 @@
   const client=await getClient();
   const identity=await client.auth.getUser();
   if(identity.error||!identity.data?.user)throw Error('Connexion Twitch requise.');
+  const official=await window.PhasmoOfficialSite.get(client);
+  if(official)return official.release(action,action==='restore'?{...body,expected_release:info?.official?.release_number||0}:body);
   const session=await client.auth.getSession();
   if(session.error||!session.data?.session?.access_token)
    throw Error('Session Twitch expirée : reconnecte-toi.');
