@@ -1,3 +1,21 @@
+## Publication TEST — 30 novembre 2026
+
+Les environnements TEST sont déployables pendant le développement. Les bugs visuels ou fonctionnels, fonctionnalités incomplètes, API temporairement indisponibles et catalogues vides peuvent être constatés sur TEST. Toute future retenue de publication doit expliquer le risque concret qu’elle prévient pour les données, la sécurité ou la production.
+
+Sur `developpement/tcg-attente`, la correction locale retire la sentinelle Functions et les hooks npm de publication TEST. Les dépendances de test et le relais live Pages restent en place. Le workflow OVH reste réservé à `main` et l’appel explicite `node scripts/hold-dcg-portal-publication.cjs --publication` dans les sources du portail continue de bloquer une livraison OVH de ces sources. La destination de la PR est `developpement/tcg-attente`.
+
+`attenteplus` est une branche d’aperçu du même projet Pages. Son dernier build `aad60b1a` sur `8e19997` échoue sur la même sentinelle. Les fichiers du correctif sont communs aux deux branches à cette date. La même levée pourrait y être intégrée par une PR ciblée, en conservant ses modifications d’interface.
+
+Qualification locale sur `codex/portal-test-publication`, depuis `19139d5`. `npm ci` avec `CF_PAGES=1`, 103 tests et le contrôle statique réussis. Wrangler 3.114.17 compile la seule route `/api/dcg-live-status`. Le script OVH répond toujours avec l’échec attendu pour `--publication`. Les tests historiques des sauvegardes OVH s’arrêtent sur le poste Windows au moment de créer leurs liens symboliques temporaires. Le workflow OVH et son code de sauvegarde restent inchangés.
+
+### Phasmophobia V2
+
+Le build réussi de `20e39b2` sur `developpement/phasmo-v2` est classé **Production** dans l’historique Pages du 3 novembre. Ses quatre ressources vérifiées sont servies à l’URL du déploiement. Cet ancien build de production ne met pas à jour l’alias d’aperçu de branche. L’alias historique sert le script News d’une version antérieure et renvoie l’accueil pour les deux chemins du Carnet contrôlés.
+
+Avec la configuration actuelle, la branche Phasmophobia V2 bénéficie des aperçus automatiques hors production. Au prochain push de développement, vérifier le commit dans le build **Preview**, puis comparer les ressources du lien de déploiement et de l’alias de branche. Pour consulter `20e39b2` dès maintenant, utiliser le lien du déploiement. L’Edge officielle, ses origines autorisées et le workflow de livraison désactivé restent indépendants de ces aperçus. [Build V2](https://dash.cloudflare.com/77dd950592901663e98524c83744b26f/pages/view/deadelustv/b5f7c181-e257-4cb3-aa3e-954ea97af846) · [Déploiement V2 vérifié](https://b5f7c181.deadelustv.pages.dev/) · [Alias Pages](https://developers.cloudflare.com/pages/configuration/preview-deployments/#preview-aliases)
+
+Les sections suivantes conservent l’historique des retenues et des qualifications.
+
 ## Correction CI du bloc 3 — 27 novembre 2026
 
 Sources initiales publiées dans la PR #56 vers developpement/tcg-attente, commit 963b0fb ; correctifs actuels locaux seulement. Le workflow Contact installe désormais les dépendances du lockfile racine avant les tests ; 33 tests puis 9 tests du centre d'accès réussissent dans une copie vierge sans NODE_PATH. Version jsdom inchangée, aucune assertion affaiblie.
