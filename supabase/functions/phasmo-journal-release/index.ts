@@ -256,6 +256,7 @@ Deno.serve(async req=>{
     const release=Number(reserved.data[0].release_number);
     if(!Number.isSafeInteger(release)||release<1)throw Error('Numéro de release réservé invalide.');
     const uploaded:string[]=[];
+    let commitSent=false;
     try {
       const publicPayload=publishedPayload(source,manifest,release);
       for(const asset of manifest){
@@ -275,6 +276,7 @@ Deno.serve(async req=>{
             throw Error('Fichier public existant différent : publication refusée.');
         }else uploaded.push(publicPath);
       }
+      commitSent=true;
       if(official)return answer(await execute('commit',publicPayload),200);
       const committed=await client.rpc('phasmo_journal_commit_official_release',{
         p_actor:actor,p_source_revision:c.source_preview_revision,
@@ -283,13 +285,21 @@ Deno.serve(async req=>{
       if(committed.error)throw Error('Finalisation atomique refusée : '+committed.error.message);
       return answer({ok:true,published:committed.data});
     }catch(error){
-      // Ne pas supprimer les fichiers si une coupure réseau a masqué une publication reussie.
-      const current=await client.from('phasmo_journal_production_publications')
-        .select('release_number,visibility').eq('stage','production').maybeSingle();
-      if(!current.error&&current.data?.release_number===release&&current.data.visibility==='live')
-        return answer({ok:true,published:[{release_number:release}],
-          note:'Publication confirmée après une réponse serveur interrompue.'});
-      if(current.error)throw Error('Etat officiel incertain : réservation conservée et contrôle manuel requis.');
+      // The current public pointer can already refer to a later release or be offline.
+      // Keep all bytes after an unconfirmed COMMIT, even if the reservation still looks open.
+      const uncertain=()=>Object.assign(Error('Finalisation non confirmée. Médias conservés pour contrôle. Vérifiez l’état officiel avant toute reprise.'),{code:'55P03'});
+      let evidence;
+      try{
+        const proof=await client.rpc('site_phasmo_release_evidence',{
+          p_ticket:official?ticketId:null,p_actor:actor,p_claim_token:official?null:claimToken,p_release:release,
+          p_source_revision:c.source_preview_revision,p_source_release:c.source_preview_release
+        });
+        if(proof.error)throw uncertain();
+        evidence=proof.data;
+      }catch{throw uncertain();}
+      if(evidence?.state==='confirmed'&&evidence.result?.ok===true)
+        return answer({...evidence.result,note:'Publication confirmée par l’historique après une réponse serveur interrompue.'});
+      if(commitSent||evidence?.state!=='reserved_unpublished')throw uncertain();
       if(uploaded.length){
         const cleaned=await client.storage.from(PUBLIC_BUCKET).remove(uploaded);
         if(cleaned.error)throw Error('Nettoyage public refusé : réservation conservée, intervention nécessaire.');
