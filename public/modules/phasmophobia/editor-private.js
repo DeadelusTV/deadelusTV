@@ -114,7 +114,7 @@
   function loadEditor(){
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      script.src='editor-native.js?v=20261103.1';
+      script.src='editor-native.js?v=phasmo-official-1';
       script.onload=resolve;
       script.onerror=()=>reject(new Error('Fichier de rédaction indisponible.'));
       document.body.append(script);
@@ -133,6 +133,18 @@
       }
       const user=data.user;
       verifiedUserId=user.id;
+      const official=await window.PhasmoOfficialSite.get(client);
+      if(seq!==requestId)return;
+      if(official){
+        if(!official.caps.news)throw Object.assign(new Error('Rédaction non autorisée.'),{code:'42501'});
+        const backend=await official.newsBackend();
+        if(seq!==requestId)return;
+        window.PhasmoDraftBackend={...backend,official:true};
+        name.textContent=official.caps.news_delete?'Administration des actualités':'Rédaction des actualités';
+        await loadEditor();
+        if(seq!==requestId)return;
+        booted=true;update('',{account:true});return;
+      }
       const {data:role,error:roleError}=await client.from('phasmo_news_editors')
         .select('enabled').eq('user_id',user.id).maybeSingle();
       if(seq!==requestId)return;

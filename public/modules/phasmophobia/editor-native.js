@@ -145,6 +145,7 @@
     d.slugCustomized=raw.slugCustomized===true;
     d.publishedId=typeof raw.publishedId==='string'?raw.publishedId:null;
     d.publishedSlug=typeof raw.publishedSlug==='string'?raw.publishedSlug:null;
+    d.articleRevision=typeof raw.articleRevision==='string'&&raw.articleRevision.length<100?raw.articleRevision:null;
     d.updatedAt=Number.isFinite(raw.updatedAt)?raw.updatedAt:Date.now();
     d.doc=cleanDoc(legacy?convertLegacy(raw):raw.doc,true);
     return d;
@@ -412,7 +413,8 @@
       d.doc=doc;
       const payload={...d,doc:cleanDoc(d.doc,true)};
       try{
-        await BACKEND.save(payload);
+        if(BACKEND.official)await BACKEND.save(d.id,()=>({...payload,articleRevision:d.articleRevision,publishedId:d.publishedId,publishedSlug:d.publishedSlug,updatedAt:undefined}));
+        else await BACKEND.save(payload);
         if(current()?.id===payload.id)status.textContent='Brouillon et images enregistrés sur Supabase';
         return true;
       }catch(err){
@@ -473,6 +475,10 @@
         const off=el('button','phasma-editor-unpublish','Retirer du site');
         off.type='button';off.dataset.unpublishId=item.id;wrapper.append(off);
       }
+      if(BACKEND?.deleteArticle){
+        const remove=el('button','phasma-editor-unpublish','Supprimer définitivement');
+        remove.type='button';remove.dataset.deleteArticleId=item.id;wrapper.append(remove);
+      }
       list.append(wrapper);
     }
   }
@@ -488,7 +494,7 @@
       if(typeof p[key]==='string')d[key]=p[key];
     d.publishedAt=item.published_on||today();
     d.slug=item.slug;d.slugCustomized=true;
-    d.publishedId=item.id;d.publishedSlug=item.slug;
+    d.publishedId=item.id;d.publishedSlug=item.slug;d.articleRevision=item.revision??null;
     d.doc=cleanDoc(p.document,true);
     return d;
   }
@@ -851,10 +857,20 @@
   if(publishedList)publishedList.addEventListener('click',async event=>{
     const edit=event.target.closest('[data-publication-id]');
     const off=event.target.closest('[data-unpublish-id]');
+    const remove=event.target.closest('[data-delete-article-id]');
+    if(remove&&BACKEND?.deleteArticle){
+      const item=editablePublications().find(entry=>entry.id===remove.dataset.deleteArticleId);
+      if(!item||!confirm('Supprimer définitivement cet article du site officiel ? Les brouillons seront conservés.'))return;
+      remove.disabled=true;
+      try{await BACKEND.deleteArticle(item.id);await refreshPublications();status.textContent='Article supprimé.';}
+      catch(error){report('Suppression non confirmée · '+error.message);}
+      finally{remove.disabled=false;}
+      return;
+    }
     if(edit){
       const item=editablePublications().find(item=>item.id===edit.dataset.publicationId);
       if(!item)return;
-      const draft=drafts.find(d=>d.publishedId===item.id)||revisionFromPublished(item);
+      const draft=drafts.find(d=>d.publishedId===item.id&&(!BACKEND.official||d.articleRevision===item.revision))||revisionFromPublished(item);
       if(!drafts.includes(draft)){
         if(drafts.length>=MAX_DRAFTS){report('Limite de brouillons atteinte.');return;}
         drafts.unshift(draft);
@@ -869,7 +885,8 @@
       if(!confirm('Retirer « '+(item.payload?.title||item.slug)+' » du blog officiel ?'))return;
       off.disabled=true;
       try{
-        await BACKEND.unpublish(item.id);
+        if(BACKEND.official)await BACKEND.unpublish(item,drafts);
+        else await BACKEND.unpublish(item.id);
         await refreshPublications();
         report('Article retiré du site. Le brouillon et ses images privées sont conservés.');
       }catch(error){
@@ -907,14 +924,14 @@
     d.doc=readEditor();
     if(!validateBeforePublishing(d))return;
     report('');
-    if(!d.publishedId&&!confirm('Publier cet article sur le SITE OFFICIEL ? Il sera visible par tous les visiteurs du site.'))return;
+    if((BACKEND.official||!d.publishedId)&&!confirm('Publier cette version sur le site officiel ? Elle sera visible par tous les visiteurs.'))return;
     publishButton.disabled=true;
     try{
       const saved=await store();
       if(!saved)throw new Error('Le brouillon n’a pas été sauvegardé. Corrigez les erreurs avant publication.');
       status.textContent='Préparation des images publiques et publication en cours…';
       const result=await BACKEND.publish(d);
-      d.publishedId=result.id;d.publishedSlug=result.slug;
+      d.publishedId=result.id;d.publishedSlug=result.slug;d.articleRevision=result.revision??null;
       const again=await store();
       if(!again)report('Article publié, mais association au brouillon non sauvegardée. Conservez son lien.');
       else report('');

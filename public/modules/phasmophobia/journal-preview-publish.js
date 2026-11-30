@@ -40,7 +40,8 @@
     .select('enabled').eq('user_id',identity.user.id).maybeSingle();
    if(roleError||role?.enabled!==true)
     throw Error('Seul un administrateur du carnet peut publier une version de test.');
-   const {data:draft,error:draftError}=await client.from('phasmo_journal_preview_drafts')
+   const official=await window.PhasmoOfficialSite.get(client);
+   const {data:draft,error:draftError}=official?{data:(await official.read('book.state')).draft}:await client.from('phasmo_journal_preview_drafts')
     .select('revision').eq('stage','preview').maybeSingle();
    if(draftError)throw Error('Impossible de lire la révision enregistrée : '+draftError.message);
    if(!draft)throw Error('Aucun brouillon Supabase à publier. Enregistre-le d’abord.');
@@ -48,6 +49,10 @@
    show('Dernier brouillon Supabase : révision '+version+'. Publication en attente de confirmation.');
    if(!confirm('Créer une publication de TEST PRIVÉE de la révision '+version+' ? Seul le brouillon déjà enregistré sur Supabase sera copié, pas les modifications locales non sauvegardées. Aucun visiteur public n’y aura accès.'))return;
    // Le trigger SQL verifie a nouveau la revision et copie le payload depuis la base.
+   if(official){
+    const result=await official.write('book.preview.publish',{expected:version});
+    show('Instantané privé n°'+result.preview_release+' · brouillon révision '+result.revision+'.');return;
+   }
    const {data:published,error:publishError}=await client.from('phasmo_journal_preview_publications')
     .upsert({stage:'preview',source_revision:version},{onConflict:'stage'})
     .select('release_number,source_revision').single();

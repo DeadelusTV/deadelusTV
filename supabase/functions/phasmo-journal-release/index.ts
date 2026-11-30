@@ -6,6 +6,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.76.1';
  */
 const PROJECT_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const ADMIN_ORIGIN='https://dcg-admin-test.yekelle-boulet.workers.dev';
+const ANON_KEY=Deno.env.get('SUPABASE_ANON_KEY')||'';
 const ALLOWED_ORIGINS = new Set(['https://deadelustv.pages.dev','https://www.deadelustv.com','https://deadelustv.com']);
 const PRIVATE_BUCKET = 'phasmo-journal-draft-assets';
 const PUBLIC_BUCKET = 'phasmo-journal-public-assets';
@@ -54,7 +56,7 @@ function parseMedia(payload:Json){
   }
   return [...unique.values()];
 }
-async function verifyAssets(client:ReturnType<typeof createClient>,assets:Asset[]){
+async function verifyAssets(client:Pick<ReturnType<typeof createClient>,'storage'>,assets:Asset[]){
   const reports:Asset[]=[];
   for(const asset of assets){
     const file=await client.storage.from(PRIVATE_BUCKET).download(asset.path);
@@ -82,14 +84,15 @@ function publishedPayload(payload:Json,assets:Asset[],release:number):Json {
 function errMessage(err:unknown){return err instanceof Error?err.message:'Erreur de publication. Réessaie.';}
 Deno.serve(async req=>{
   const origin=req.headers.get('Origin')||'';
+  const allowed=ALLOWED_ORIGINS.has(origin)||origin===ADMIN_ORIGIN;
   const allow={
-    ...(ALLOWED_ORIGINS.has(origin)?{'Access-Control-Allow-Origin':origin}:{}),
+    ...(allowed?{'Access-Control-Allow-Origin':origin}:{}),
     'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info',
     'Access-Control-Allow-Methods':'POST,OPTIONS','Vary':'Origin'
   };
   const answer=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
     headers:{...allow,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
-  if(!ALLOWED_ORIGINS.has(origin))return answer({error:'Origine non autorisée.'},403);
+  if(!allowed)return answer({error:'Origine non autorisée.'},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:allow});
   if(req.method!=='POST')return answer({error:'Méthode non autorisée.'},405);
   // Restrict browser origin in addition to JWT verification and DB permission check.
@@ -107,7 +110,39 @@ Deno.serve(async req=>{
     const identity=await client.auth.getUser(token);
     if(identity.error||!identity.data.user)return answer({error:'Session expirée ou invalide.'},401);
     const actor=identity.data.user.id;
-    const role=await client.from('phasmo_journal_admins').select('enabled')
+    const cutover=await client.rpc('site_phasmo_official_cutover');
+    if(cutover.error&&!['42883','PGRST202'].includes(cutover.error.code))
+      return answer({error:'État du raccordement indisponible.'},503);
+    const official=body?.official===true;
+    if(official&&cutover.data!==true)return answer({error:'Raccordement officiel fermé.'},403);
+    if(official&&!ANON_KEY)return answer({error:'Client éditorial indisponible.'},503);
+    if(!official&&(origin===ADMIN_ORIGIN||cutover.data===true))
+      return answer({error:'Rechargez le carnet avant toute commande.'},409);
+
+    const editorial=official?createClient(PROJECT_URL,ANON_KEY,{
+      global:{headers:{Authorization:'Bearer '+token}},
+      auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+    }):null;
+    let ticketId:string|null=null;
+    const execute=async(step:string,payload:Json={})=>{
+      const out=await client.rpc('site_phasmo_release_execute',{p_ticket:ticketId,p_step:step,p_payload:payload});
+      if(out.error)throw Object.assign(Error(out.error.message),{code:out.error.code});
+      return out.data;
+    };
+    if(editorial){
+      const context=await editorial.rpc('site_phasmo_official',{p_action:'context'});
+      if(context.error||context.data?.actor_id!==actor||context.data?.book_release!==true||
+         context.data?.dedicated!==(origin===ADMIN_ORIGIN))
+        return answer({error:'Session et droits de publication du Carnet requis.'},403);
+      if(action!=='status'){
+        const issued=await editorial.rpc('site_phasmo_release_ticket',{p_action:action,p_input:body,p_request:body.request});
+        if(issued.error)throw Object.assign(Error(issued.error.message),{code:issued.error.code});
+        if(issued.data?.result)return answer(issued.data.result,200);
+        ticketId=issued.data?.ticket??null;
+        if(!ticketId)return answer({error:'Autorisation de publication non confirmée.'},503);
+      }
+    }
+    const role=official?{error:null,data:{enabled:true}}:await client.from('phasmo_journal_admins').select('enabled')
       .eq('user_id',actor).maybeSingle();
     if(role.error||role.data?.enabled!==true)
       return answer({error:'Seuls les administrateurs Phasmo peuvent préparer une publication.'},403);
@@ -146,6 +181,7 @@ Deno.serve(async req=>{
         source_preview_release:source.release_number,payload:sourcePayload,
         asset_manifest:assets,prepared_by:actor,prepared_at:new Date().toISOString()
       };
+      if(official)return answer(await execute('prepare',{payload:sourcePayload,asset_manifest:assets}),200);
       const saved=await client.from('phasmo_journal_production_candidates')
         .upsert(record,{onConflict:'stage'}).select('source_preview_revision,source_preview_release,prepared_at').single();
       if(saved.error)throw Error('Préparation non enregistrée : '+saved.error.message);
@@ -165,6 +201,7 @@ Deno.serve(async req=>{
         return answer({error:'Aucune publication en ligne à désactiver.'},409);
       if(body?.expected_release!==current.data.release_number)
         return answer({error:'La version en ligne a changé : actualise les commandes.'},409);
+      if(official)return answer(await execute('offline'),200);
       const result=await client.rpc('phasmo_journal_disable_official_release',{
         p_actor:actor,p_expected_release:body.expected_release
       });
@@ -182,6 +219,7 @@ Deno.serve(async req=>{
       const history=await client.from('phasmo_journal_production_publication_history')
         .select('release_number').eq('release_number',body.target_release).maybeSingle();
       if(history.error||!history.data)throw Error('Version historique introuvable.');
+      if(official)return answer(await execute('restore'),200);
       const restored=await client.rpc('phasmo_journal_restore_official_release',{
         p_actor:actor,p_target_release:body.target_release
       });
@@ -209,7 +247,7 @@ Deno.serve(async req=>{
       throw Error('La publication preview a changé : reprépare la version officielle.');
     // Reservation exclusive avant copie, protege aussi contre 2 activations simultanees.
     const claimToken=crypto.randomUUID();
-    const reserved=await client.rpc('phasmo_journal_reserve_official_release',{
+    const reserved=official?{data:[await execute('reserve')],error:null}:await client.rpc('phasmo_journal_reserve_official_release',{
       p_actor:actor,p_source_revision:c.source_preview_revision,
       p_source_release:c.source_preview_release,p_claim_token:claimToken
     });
@@ -237,6 +275,7 @@ Deno.serve(async req=>{
             throw Error('Fichier public existant différent : publication refusée.');
         }else uploaded.push(publicPath);
       }
+      if(official)return answer(await execute('commit',publicPayload),200);
       const committed=await client.rpc('phasmo_journal_commit_official_release',{
         p_actor:actor,p_source_revision:c.source_preview_revision,
         p_source_release:c.source_preview_release,p_public_payload:publicPayload,p_claim_token:claimToken
@@ -255,6 +294,11 @@ Deno.serve(async req=>{
         const cleaned=await client.storage.from(PUBLIC_BUCKET).remove(uploaded);
         if(cleaned.error)throw Error('Nettoyage public refusé : réservation conservée, intervention nécessaire.');
       }
+      if(official){
+        try{await execute('abort');}
+        catch{throw Object.assign(Error('Réservation conservée. Vérifiez l’état officiel avant toute reprise.'),{code:'55P03'});}
+        throw error;
+      }
       const aborted=await client.rpc('phasmo_journal_abort_official_release',{
         p_actor:actor,p_claim_token:claimToken
       });
@@ -263,7 +307,9 @@ Deno.serve(async req=>{
       throw error;
     }
   }catch(err){
-    return answer({error:errMessage(err)},422);
+    const code=(err as {code?:string})?.code;
+    const status=code==='40001'?409:code==='42501'?403:code==='22023'?400:code==='55P03'?503:422;
+    return answer({error:errMessage(err)},status);
   }
 });
 
