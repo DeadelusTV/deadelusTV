@@ -162,10 +162,7 @@
       const first=await rpc('news.list');
       const versions=new Map(first.drafts.map(d=>[d.id,d.revision]));
       let articles=new Map(first.articles.map(a=>[a.id,a]));
-      const initialDrafts=first.drafts.map(row=>{
-        const linked=articles.get(row.id);
-        return !row.payload.publishedId&&linked?.author_id===actor?{...row.payload,publishedId:linked.id,publishedSlug:linked.slug,articleRevision:linked.revision}:row.payload;
-      });
+      const initialDrafts=first.drafts.map(row=>row.payload);
       let queue=Promise.resolve();
       const serial=run=>{const task=queue.then(run);queue=task.catch(()=>{});return task;};
       return {
@@ -181,6 +178,7 @@
         }),
         async listPublished(){const state=await rpc('news.list');articles=new Map(state.articles.map(a=>[a.id,a]));return state.articles;},
         publish:d=>serial(async()=>{
+          if(!d.publishedId&&articles.has(d.id))throw Error('Un article existe déjà pour ce brouillon. Ouvrez l’article depuis les publications pour relire sa version. Votre brouillon est conservé.');
           if(d.publishedId&&!revision(d.articleRevision))throw Error('Rechargez l’article publié pour obtenir sa révision.');
           const payload=await publishedPayload(d);
           return write('news.publish',{id:d.publishedId||d.id,expected:d.articleRevision||'0',slug:d.slug,date:d.publishedAt,payload});
