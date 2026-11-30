@@ -75,32 +75,29 @@
       <div class="portal-ticker" style="--ticker-duration:${duration}s">${group()}${group(true)}</div>`;
   }
   const directoryActions=()=>'<div class="portal-directory-actions"><div class="portal-general-xp-bubble" data-general-xp hidden aria-label="Niveau général DCG"></div><button class="button-outline" type="button" data-portal-search-open aria-haspopup="dialog">Rechercher un streamer</button></div>';
-  const showRoleLogin = () => !accountUser && !myLoading && !window.DEADELUSTV_AUTH?.userId;
-  const roleLogin = '<small class="portal-role-login">connecte toi à Twitch</small>';
   const returnId=new URLSearchParams(location.search).get('dcg_return');
+  const hideViewerRole = () => myLoading || Boolean(accountUser && mySpaces.length);
   const home = () => `${/^[0-9a-f-]{36}$/i.test(returnId||'')?'<a class="button-primary" href="'+esc(window.DCGSession.href(returnId))+'">Revenir au DCG →</a>':''}<section class="portal-hero">
     <div>
       <span class="overline">DEADELUS CARD GAME</span>
       <h1><em>Collectionne les Communautés Twitch</em></h1>
       <p>Rejoins les constellations de tes streamers préférés, et collectionne leurs cartes. Découvre des cartes exclusives au fil des événements et des nouvelles collections !</p>
     </div>
-    <div class="portal-roles" data-show-login="${showRoleLogin()}">
-      <a class="portal-role-card portal-role-streamer" href="${esc(window.DCGSession.href(null,'streamer'))}">
+    <div class="portal-roles">
+      <div class="portal-role-card portal-role-streamer">
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
           <rect x="24" y="7" width="16" height="32" rx="8"/>
           <path d="M17 30a15 15 0 0 0 30 0M32 45v10m-9 0h18M14 15a13 13 0 0 0 0 12m36-12a13 13 0 0 1 0 12"/>
         </svg>
         <span>Je suis Streamer</span>
-        ${roleLogin}
-      </a>
-      <a class="portal-role-card" href="#tcg/regles">
+      </div>
+      <button class="portal-role-card" type="button" data-portal-viewer${hideViewerRole()?' hidden':''}>
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
           <path d="M5 32s10-16 27-16 27 16 27 16-10 16-27 16S5 32 5 32Z"/>
           <circle cx="32" cy="32" r="10"/><circle cx="32" cy="32" r="4" fill="currentColor" stroke="none"/>
         </svg>
         <span>Je suis Viewer</span>
-        ${roleLogin}
-      </a>
+      </button>
     </div>
   </section>
     ${pass()}<section class="portal-directory" id="dcg-annuaire" aria-labelledby="dcg-directory-title"><div class="portal-section-top"><div><span class="overline">MES COMMUNAUTÉS</span><h2 id="dcg-directory-title">Mes DCG</h2><p>Retrouve les communautés où tu joues.</p></div>${directoryActions()}</div><div class="portal-spaces" data-portal-spaces>${directory()}</div></section>
@@ -282,7 +279,10 @@
     }
   }
   function hasSessionHint(){try{return signedInHint||localStorage.getItem(config.authStorageKey)!==null||new URLSearchParams(location.search).has('code');}catch{return signedInHint;}}
-  function paintMySpaces(){if(currentPage!=='accueil')return;const roles=root.querySelector('.portal-roles');if(roles)roles.dataset.showLogin=String(showRoleLogin());if(!accountUser||!mySpaces.length)clearStocks();mountGeneralXP();const list=root.querySelector('[data-portal-spaces]');const html=directory();if(list&&directoryStates.get(list)!==html){list.innerHTML=html;directoryStates.set(list,html);}stockWidget?.sync();syncLive();}
+  function paintMySpaces(){if(currentPage!=='accueil')return;
+    const viewer=root.querySelector('[data-portal-viewer]');
+    if(viewer)viewer.hidden=hideViewerRole();
+    if(!accountUser||!mySpaces.length)clearStocks();mountGeneralXP();const list=root.querySelector('[data-portal-spaces]');const html=directory();if(list&&directoryStates.get(list)!==html){list.innerHTML=html;directoryStates.set(list,html);}stockWidget?.sync();syncLive();}
   async function readSpaceXP(client,run,userId){
     await Promise.allSettled(mySpaces.map(async space=>{try{
       const r=await client.scoped(space.id,'tcg_my_xp');
@@ -291,6 +291,37 @@
       space.xpMarkup=window.DCGXP.markup(r.data,{scope:'streamer',compact:true,interactive:false,label:'Ton niveau chez '+space.name});
     }catch{space.xpUnavailable=true;}}));
     if(run===generation&&accountUser?.id===userId)paintMySpaces();
+  }
+  const viewerReturnKey='dcg-viewer-directory-until';
+  let viewerUntil=0;
+  try{viewerUntil=Number(sessionStorage.getItem(viewerReturnKey));}catch{}
+  function rememberViewer(until){
+    viewerUntil=until;
+    try{
+      if(until)sessionStorage.setItem(viewerReturnKey,String(until));
+      else sessionStorage.removeItem(viewerReturnKey);
+    }catch{}
+  }
+  async function enterViewer(){
+    rememberViewer(Date.now()+15*60*1000);
+    if(accountUser || window.DEADELUSTV_AUTH?.userId){
+      await readMySpaces(++generation);
+    }else if(await window.DEADELUSTV_AUTH.signIn()===false){
+      rememberViewer(0);
+    }
+  }
+  function finishViewerEntry(){
+    if(!viewerUntil)return;
+    const active=viewerUntil>Date.now();
+    rememberViewer(0);
+    if(!active)return;
+    root.querySelector('#dcg-annuaire').scrollIntoView({block:'center'});
+    if(mySpaces.length)return;
+    const search=root.querySelector('[data-portal-search-open]');
+    search.classList.remove('portal-search-pulse');
+    void search.offsetWidth;
+    search.classList.add('portal-search-pulse');
+    search.addEventListener('animationend',()=>search.classList.remove('portal-search-pulse'),{once:true});
   }
   async function readMySpaces(run){
     try{
@@ -304,7 +335,7 @@
       const memberships=await client.memberships();
       if(run!==generation||currentPage!=='accueil')return;
       accountUser=user;mySpaces=memberships;
-      myLoading=false;myError=false;paintMySpaces();syncStocks(client);
+      myLoading=false;myError=false;paintMySpaces();finishViewerEntry();syncStocks(client);
       await readSpaceXP(client,run,user.id);
     }catch{if(run!==generation||currentPage!=='accueil')return;mySpaces=[];myLoading=false;myError=true;paintMySpaces();}
   }
@@ -345,6 +376,7 @@
     if(event.target.closest('[data-portal-search-close]'))closeSearch();
     if(event.target.closest('[data-portal-search-result]'))closeSearch(false);
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
+    if(event.target.closest('[data-portal-viewer]'))void enterViewer();
     if(event.target.closest('[data-portal-login]'))void window.DEADELUSTV_AUTH?.signIn();
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();
