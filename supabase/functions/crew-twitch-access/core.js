@@ -6,6 +6,62 @@ const PORTAL_KEY = 'sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
 const PREVIEW = 'https://deadelustv.pages.dev';
 const OFFICIAL_ORIGINS = [PREVIEW, 'https://www.deadelustv.com', 'https://deadelustv.com'].join(',');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ADMIN_ORIGIN='https://dcg-admin-test.yekelle-boulet.workers.dev';
+const CREW_URL='https://qonkgfbxmtmmwdjzyxuf.supabase.co';
+
+async function administerCrewRole(req,env,http){
+  const respond=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+  if(req.method!=='POST')return respond(405,{error:'method_not_allowed'});
+  if(env.CREW_ADMIN_ROLES_ENABLED!=='true'||env.SUPABASE_URL!==CREW_URL||!env.SUPABASE_SERVICE_ROLE_KEY||
+     !/^[a-f0-9]{64}$/.test(env.CREW_ADMIN_ROLES_SECRET||''))
+    return respond(503,{error:'role_management_unavailable'});
+  const signature=req.headers.get('X-Crew-Admin-Signature')||'';
+  if(!/^[a-f0-9]{64}$/.test(signature))return respond(401,{error:'unauthorized'});
+  const reader=req.body?.getReader();
+  if(!reader)return respond(400,{error:'invalid_request'});
+  let envelope;
+  try{
+    const decoder=new TextDecoder('utf-8',{fatal:true});
+    let size=0,raw='';
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done){raw+=decoder.decode();break;}
+      size+=value.byteLength;
+      if(size>2048)return respond(413,{error:'invalid_request'});
+      raw+=decoder.decode(value,{stream:true});
+    }
+    const bytes=new TextEncoder();
+    const key=await crypto.subtle.importKey('raw',bytes.encode(env.CREW_ADMIN_ROLES_SECRET),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+    const mac=Uint8Array.from(signature.match(/../g),octet=>parseInt(octet,16));
+    if(!await crypto.subtle.verify('HMAC',key,mac,bytes.encode(raw)))return respond(401,{error:'unauthorized'});
+    envelope=JSON.parse(raw);
+  }catch{return respond(400,{error:'invalid_request'});}
+  finally{await reader.cancel();}
+  const now=Date.now();
+  if(!Number.isSafeInteger(envelope?.issuedAt)||envelope.issuedAt<now-15000||envelope.issuedAt>now+2000||
+     !UUID.test(envelope.actor||'')||!UUID.test(envelope.session||''))return respond(403,{error:'admin_mfa_required'});
+  const {actor,session,command}=envelope;
+  const set=command?.action==='set';
+  if(!UUID.test(command?.target||'')||(!set&&command?.action!=='lookup')||
+    (set&&(![null,'admin','helper'].includes(command.role)||!UUID.test(command.request_id||'')||!/^[a-f0-9]{32}$/.test(command.version||''))))
+    return respond(400,{error:'invalid_request'});
+  try{
+    const key=env.SUPABASE_SERVICE_ROLE_KEY;
+    const receipt=await http(CREW_URL+'/rest/v1/rpc/crew_admin_role_command',{method:'POST',redirect:'error',
+      signal:AbortSignal.timeout(6000),headers:{Authorization:'Bearer '+key,apikey:key,'Content-Type':'application/json'},
+      body:JSON.stringify({p_actor:actor,p_session:session,p_target:command.target,
+        p_action:command.action,p_role:set?command.role:null,p_version:set?command.version:null,p_request:set?command.request_id:null})});
+    if(!receipt.ok){
+      const code=await receipt.json().then(data=>data?.code,()=>null);
+      return respond(code==='40001'?409:code==='42501'?403:503,{error:'role_management_failed'});
+    }
+    const data=await receipt.json();
+    if(data?.target!==command.target||data.actor!==actor||
+      typeof data.linked!=='boolean'||typeof data.protected!=='boolean'||![null,'admin','helper'].includes(data.role)||
+      (data.linked&&!/^[a-f0-9]{32}$/.test(data.version||'')))return respond(503,{error:'role_management_failed'});
+    return respond(200,{target:data.target,actor:data.actor,role:data.role,linked:data.linked,protected:data.protected,version:data.version});
+  }catch{return respond(503,{error:'role_management_unavailable'});}
+}
 export function createHandler(env, http = fetch) {
   const base = env.SUPABASE_URL || '';
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -13,6 +69,7 @@ export function createHandler(env, http = fetch) {
   const origins = (env.CREW_ALLOWED_ORIGINS || OFFICIAL_ORIGINS).split(',').map(x=>x.trim()).filter(Boolean);
   return async req => {
     const origin=req.headers.get('origin') || '';
+    if(origin===ADMIN_ORIGIN)return administerCrewRole(req,env,http);
     const headers={'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store','Vary':'Origin',
       'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS',
       ...(origins.includes(origin)?{'Access-Control-Allow-Origin':origin}:{})};
