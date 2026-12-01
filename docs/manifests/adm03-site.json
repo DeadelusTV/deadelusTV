@@ -1,0 +1,63 @@
+{
+  "repository": "DeadelusTV/deadelusTV",
+  "branch": "codex/admin-global-lot03-site",
+  "destination": "main",
+  "baseCommit": "3621d9a9d85ee1a3ce38039c0abc664e7e79662a",
+  "channel": "production",
+  "files": [
+    {
+      "path": ".github/workflows/deploy-crew-admin-roles.yml",
+      "sha256Lf": "c988f40b36ee2c31f313a72731a1ed0990fb7d0a5d5a14d2fe7f683cb962d00e"
+    },
+    {
+      "path": "public/modules/phasmophobia/editor-native.js",
+      "sha256Lf": "8f44ea256428dba3cc8bfcc1e5e2e193a6aae49d39a31198af848c6d69956c31"
+    },
+    {
+      "path": "public/modules/phasmophobia/editor-private.html",
+      "sha256Lf": "37806330c6e81d41df809135b3020bb382dca709767b83be6f3e748bd0af5a11"
+    },
+    {
+      "path": "public/modules/phasmophobia/editor-private.js",
+      "sha256Lf": "92e4d52796ff7f9786cf4d8f4a9862521b87263d301bb9b1b66c7bba913ffa52"
+    },
+    {
+      "path": "public/modules/phasmophobia/news-publication.js",
+      "sha256Lf": "356f8e682ff121071927c695181ed0f008c7d0eb09ebf838163e15aa4f27ab95"
+    },
+    {
+      "path": "scripts/deploy-crew-admin-roles.mjs",
+      "sha256Lf": "aed377efd69d9096cc8f7144fc7bce39f7b1a67be8ba881c5a70754db2500f95"
+    },
+    {
+      "path": "scripts/test_crew_admin_roles.mjs",
+      "sha256Lf": "be85480574742e513cc7ab11fbf4b4c27a8e13966ffc2683e34e7d89ac7955e9"
+    },
+    {
+      "path": "scripts/test_deploy_crew_admin_roles.mjs",
+      "sha256Lf": "8715b0fbb5d17df0611bfdcc907359b7fb584758b1dc0c039bd76939ea0644f1"
+    },
+    {
+      "path": "scripts/test_phasmo_news_collaboration.cjs",
+      "sha256Lf": "36e4dc1818611f20fc3a47404efbb8471e81b2db0cfebbbd15898ec67ba87e74"
+    },
+    {
+      "path": "supabase/functions/crew-twitch-access/core.js",
+      "sha256Lf": "4d6fc564ab53b62bc4cb54a67b58a2124f1277227b1139d0919be607dd539c6c"
+    },
+    {
+      "path": "docs/manifests/adm03-site.json",
+      "self": true
+    }
+  ],
+  "qualification": {
+    "site": 8,
+    "existingCrewScenarios": 26
+  },
+  "publicFiles": [
+    "public/modules/phasmophobia/editor-native.js",
+    "public/modules/phasmophobia/editor-private.html",
+    "public/modules/phasmophobia/editor-private.js",
+    "public/modules/phasmophobia/news-publication.js"
+  ]
+}

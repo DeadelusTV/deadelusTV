@@ -114,7 +114,7 @@
   function loadEditor(){
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      script.src='editor-native.js?v=20261103.1';
+      script.src='editor-native.js?v=adm03-1';
       script.onload=resolve;
       script.onerror=()=>reject(new Error('Fichier de rédaction indisponible.'));
       document.body.append(script);
@@ -133,27 +133,16 @@
       }
       const user=data.user;
       verifiedUserId=user.id;
-      const {data:role,error:roleError}=await client.from('phasmo_news_editors')
-        .select('enabled').eq('user_id',user.id).maybeSingle();
+      const permissions=await window.PhasmoNewsRole(client,user.id);
       if(seq!==requestId)return;
-      if(roleError)throw roleError;
-      let isNewsAdmin=false;
-      if(role?.enabled!==true){
-        // Le compte d'administration de secours n'est pas un deuxième
-        // rédacteur et ne dépend pas du statut de modérateur Twitch/TCG.
-        const {data:adminRole,error:adminError}=await client.from('phasmo_news_admins')
-          .select('enabled').eq('user_id',user.id).maybeSingle();
-        if(seq!==requestId)return;
-        if(adminError)throw adminError;
-        isNewsAdmin=adminRole?.enabled===true;
-        if(!isNewsAdmin){
-          update('Ce compte Twitch n’est pas autorisé à gérer les actualités Phasmophobia.');
-          account.hidden=false;
-          content.hidden=true;
-          gate.hidden=false;
-          name.textContent='Compte connecté, sans permission rédaction';
-          return;
-        }
+      const isNewsAdmin=permissions.role==='admin';
+      if(!permissions.role){
+        update('Ce compte Twitch n’est pas autorisé à gérer les actualités Phasmophobia.');
+        account.hidden=false;
+        content.hidden=true;
+        gate.hidden=false;
+        name.textContent='Compte connecté, sans permission rédaction';
+        return;
       }
       update('Chargement des brouillons privés…');
       const {data:rows,error:listError}=await client.from('phasmo_news_drafts_production')
@@ -161,16 +150,19 @@
       if(seq!==requestId)return;
       if(listError)throw listError;
       if(!window.PhasmoNewsPublication)throw new Error('Module de publication indisponible.');
-      const pub=window.PhasmoNewsPublication(client,user.id);
+      const pub=window.PhasmoNewsPublication(client,user.id,permissions);
       const published=await pub.list();
       if(seq!==requestId)return;
       window.PhasmoDraftBackend=Object.assign(enqueueBackend(rows||[]),{
         viewerId:user.id,
-        canEditAll:isNewsAdmin,
+        canEditAll:isNewsAdmin||permissions.revisions,
+        revisions:permissions.revisions,
+        canDeletePublished:isNewsAdmin&&permissions.revisions,
         published,
         listPublished:()=>pub.list(),
         publish:draft=>pub.publish(draft),
-        unpublish:id=>pub.unpublish(id)
+        unpublish:(id,revision)=>pub.unpublish(id,revision),
+        deletePublished:(id,revision)=>pub.remove(id,revision)
       });
       name.textContent=(isNewsAdmin?'Administration du blog · ':'Rédaction du blog · ')+(String(user.user_metadata?.preferred_username||
         user.user_metadata?.user_name||user.user_metadata?.name||'connecté').slice(0,60));
