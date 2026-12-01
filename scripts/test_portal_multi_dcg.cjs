@@ -5,6 +5,57 @@ test('site Pass travels through contextual server transport, never historical cr
 test('broker preserves DCG, collection and filter without putting credentials in URLs',async()=>{const s=page({hash:'#phasmophobia'});try{const child=await s.w.DCGSession.openGame(ids.b,'catalogue',{collection:ids.ownerB,possession:'owned'}),url=new URL(child.location.href),p=new URLSearchParams(url.hash.split('?')[1]);assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(p.get('dcg'),ids.b);assert.equal(p.get('collection'),ids.ownerB);assert.equal(p.get('possession'),'owned');assert.match(p.get('portal_bridge'),/^[0-9a-f-]{36}$/);assert.doesNotMatch(url.href,/FICTITIOUS_ACCESS|NEVER_TRANSFER_THIS|access_token|refresh_token/);}finally{s.close();}});
 test('broker requires exact origin, window, nonce and DCG; only an access token is transferred',async()=>{const s=page({hash:'#phasmophobia'});try{const child=await s.w.DCGSession.openGame(ids.a),nonce=new URLSearchParams(new URL(child.location.href).hash.split('?')[1]).get('portal_bridge');const send=(overrides={},source=child,origin='https://tcg.yekelle-boulet.workers.dev')=>{const e=new s.w.MessageEvent('message',{origin,data:{kind:'dcg-session-request',nonce,dcg:ids.a,request:crypto.randomUUID(),action:'read',...overrides}});Object.defineProperty(e,'source',{value:source});s.w.dispatchEvent(e);};send({},child,'https://foreign.invalid');send({},{});send({nonce:ids.ownerB});send({dcg:ids.b});await tick();assert.equal(child.messages.length,0);send();await tick();assert.equal(child.messages.length,1);assert.equal(child.messages[0].origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(child.messages[0].value.session.access_token,(await s.raw.auth.getSession()).data.session.access_token);assert.doesNotMatch(JSON.stringify(child.messages),/NEVER_TRANSFER_THIS|refresh_token/);await s.auth(ids.onlyA);const count=child.messages.length;send();await tick();assert.equal(child.messages.length,count);}finally{s.close();}});
 test('direct scoped game URL and foreign local origins fail closed before regular Auth',async()=>{const {JSDOM}=require('jsdom');for(const href of ['https://tcg.yekelle-boulet.workers.dev/#/boosters?dcg='+ids.a,'https://tcg.yekelle-boulet.workers.dev/#/streamer']){const d=new JSDOM('',{url:href,runScripts:'outside-only'});try{d.window.eval(read('public/modules/dcg/portal-session.js'));await assert.rejects(d.window.DCGSession.connectGame(),/portail/);}finally{d.window.close();}}const d=new JSDOM('',{url:'http://127.0.0.1:3000',runScripts:'outside-only'});try{d.window.DCG_LOCAL_ORIGINS={site:'https://foreign.invalid',game:'http://127.0.0.1:3001'};assert.throws(()=>d.window.eval(read('public/modules/dcg/portal-session.js')),/locales/);}finally{d.window.close();}});
+test('Streamer button uses the portal session without preselecting a community', async () => {
+  const s = page();
+  try {
+    const button = s.d.querySelector('[data-portal-streamer]');
+    assert.equal(button.tagName, 'BUTTON');
+    button.click();
+    await tick();
+    const url = new URL(s.windows[0].location.href);
+    assert.equal(url.hash.split('?')[0], '#/streamer');
+    assert.equal(new URLSearchParams(url.hash.split('?')[1]).has('dcg'), false);
+    assert.equal(s.signed, 0);
+  } finally { s.close(); }
+});
+
+test('an anonymous Streamer signs in on the portal and resumes by an explicit click', async () => {
+  const s = page({user:null});
+  try {
+    const button = s.d.querySelector('[data-portal-streamer]');
+    button.click();
+    await tick();
+    assert.equal(s.signed, 1);
+    assert.equal(s.windows.length, 0);
+    assert.ok(Number(s.w.sessionStorage.getItem('dcg-streamer-entry-until')) > Date.now());
+    await s.auth(ids.ownerA);
+    await s.go('#tcg');
+    const label = s.d.querySelector('[data-portal-streamer-label]');
+    assert.match(label.textContent, /Continuer/);
+    label.click();
+    await tick();
+    assert.equal(s.windows.length, 1);
+    assert.equal(s.w.sessionStorage.getItem('dcg-streamer-entry-until'), null);
+  } finally { s.close(); }
+});
+
+test('a blocked Streamer popup can be retried without losing the intent', async () => {
+  const s = page();
+  try {
+    const open = s.w.open;
+    const click = () => s.d.querySelector('[data-portal-streamer]').click();
+    s.w.open = () => null;
+    click();
+    await tick();
+    assert.match(s.d.querySelector('[data-portal-streamer-status]').textContent, /nouvel onglet/);
+    s.w.open = open;
+    click();
+    await tick();
+    assert.equal(s.windows.length, 1);
+    assert.equal(s.d.querySelector('[data-portal-streamer-status]').hidden, true);
+  } finally { s.close(); }
+});
+
 test('TEST builds allow Cloudflare while the explicit OVH command still fails', () => {
   const { spawnSync } = require('node:child_process');
   const path = require('node:path');
