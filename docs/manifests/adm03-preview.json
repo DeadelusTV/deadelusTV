@@ -1,0 +1,36 @@
+{
+  "repository": "DeadelusTV/deadelusTV",
+  "branch": "codex/admin-global-lot03-site-preview",
+  "destination": "developpement/phasmo-v2",
+  "baseCommit": "20e39b287e5f226d855648df9c5170e4217e40b4",
+  "channel": "preview",
+  "files": [
+    {
+      "path": "public/modules/phasmophobia/editor-native.js",
+      "sha256Lf": "6e76fb38bb1154c5c2a3fac18d6382baa96dbe5267a4dccc9d3eb8f238167c49"
+    },
+    {
+      "path": "public/modules/phasmophobia/editor-private.html",
+      "sha256Lf": "a7cbce33ff79a41ca2a53522bf0327863ef818e2846561e19bbd66826469ab60"
+    },
+    {
+      "path": "public/modules/phasmophobia/editor-private.js",
+      "sha256Lf": "fd083a3a00a7591d949b48044335d659714f0069e291802eaac1b6609493d390"
+    },
+    {
+      "path": "public/modules/phasmophobia/news-publication.js",
+      "sha256Lf": "06b223242d0755544548e8f2285ed8c5b23b72aa89c838dcba45364d263e40d6"
+    },
+    {
+      "path": "scripts/test_phasmo_news_collaboration.cjs",
+      "sha256Lf": "36e4dc1818611f20fc3a47404efbb8471e81b2db0cfebbbd15898ec67ba87e74"
+    },
+    {
+      "path": "docs/manifests/adm03-preview.json",
+      "self": true
+    }
+  ],
+  "qualification": {
+    "sitePreview": 3
+  }
+}
