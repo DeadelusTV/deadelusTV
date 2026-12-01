@@ -25,7 +25,16 @@
     const ext=parts[1].split('.')[1];
     return MIME[ext]?{path,ext}:null;
   };
-  window.PhasmoNewsPublication=function makePublication(client,userId){
+  window.PhasmoNewsRole=async (client,userId)=>{
+    const {data,error}=await client.rpc('phasmo_news_twitch_role');
+    if(!error)return {role:['admin','editor'].includes(data)?data:null,revisions:true};
+    if(error.code!=='PGRST202')throw error;
+    const roles=await Promise.all(['phasmo_news_admins','phasmo_news_editors'].map(table=>
+      client.from(table).select('enabled').eq('user_id',userId).maybeSingle()));
+    const failure=roles.find(result=>result.error);if(failure)throw failure.error;
+    return {role:roles[0].data?.enabled?'admin':roles[1].data?.enabled?'editor':null,revisions:false};
+  };
+  window.PhasmoNewsPublication=function makePublication(client,userId,{revisions=false}={}){
     if(!UUID.test(userId))throw new Error('Session Twitch invalide.');
     const storage=client.storage.from(BUCKET_PUBLIC);
     async function publicImage(src,uploaded){
@@ -100,10 +109,19 @@
       if(draft.publishedId&&(!UUID.test(draft.publishedId)||draft.publishedSlug!==draft.slug))
         throw new Error('Le lien d’un article publié ne peut pas être modifié. Conservez son identifiant.');
     }
+    async function change(action,id,revision,extra={}){
+      if(!UUID.test(id)||typeof revision!=='string'||!Number.isFinite(Date.parse(revision)))
+        throw new Error('Relisez la version publiée avant de continuer.');
+      const {data,error}=await client.rpc('phasmo_news_twitch_change',{p_action:action,p_stage:STAGE,p_id:id,p_revision:revision,...extra});
+      if(error)throw error;
+      if(data?.id!==id||(action==='delete'?data.deleted!==true:typeof data.updated_at!=='string'||data.status!==(action==='publish'?'published':'unpublished')))
+        throw new Error('Résultat non confirmé. Relisez la publication.');
+      return data;
+    }
     return {
       async list(){
         const {data,error}=await client.from('phasmo_news_articles')
-          .select('id,slug,status,payload,author_id,published_on')
+          .select('id,slug,status,payload,author_id,published_on,updated_at')
           .eq('stage',STAGE).order('published_on',{ascending:false}).limit(100);
         if(error)throw error;
         return data||[];
@@ -117,9 +135,10 @@
           translator:String(draft.translator||'').slice(0,120),sourceUrl:cleanHttps(draft.sourceUrl),
           cover,document:doc};
         if(draft.publishedId){
+          if(revisions)return change('publish',draft.publishedId,draft.publishedRevision,{p_payload:payload,p_published_on:draft.publishedAt});
           const {data,error}=await client.from('phasmo_news_articles')
             .update({payload,status:'published',published_on:draft.publishedAt,updated_at:new Date().toISOString()})
-            .eq('id',draft.publishedId).eq('stage',STAGE).select('id,slug').maybeSingle();
+            .eq('id',draft.publishedId).eq('stage',STAGE).select('id,slug,updated_at').maybeSingle();
           if(error)throw error;
           if(!data)throw new Error('Publication introuvable ou modification non autorisée.');
           return data;
@@ -127,18 +146,21 @@
         const {data,error}=await client.from('phasmo_news_articles')
           .insert({stage:STAGE,status:'published',slug:draft.slug,
             payload,published_on:draft.publishedAt})
-          .select('id,slug').single();
+          .select('id,slug,updated_at').single();
         if(error)throw error;
         return data;
       },
-      async unpublish(id){
+      async unpublish(id,revision){
+        if(revisions)return change('unpublish',id,revision);
         if(!UUID.test(id))throw new Error('Identifiant de publication invalide.');
         const {data,error}=await client.from('phasmo_news_articles')
           .update({status:'unpublished',updated_at:new Date().toISOString()})
-          .eq('id',id).eq('stage',STAGE).select('id').maybeSingle();
+          .eq('id',id).eq('stage',STAGE).select('id,updated_at').maybeSingle();
         if(error)throw error;
         if(!data)throw new Error('Retrait refusé ou publication introuvable.');
-      }
+        return data;
+      },
+      remove:(id,revision)=>change('delete',id,revision)
     };
   };
 })();

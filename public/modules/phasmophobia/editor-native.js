@@ -145,6 +145,7 @@
     d.slugCustomized=raw.slugCustomized===true;
     d.publishedId=typeof raw.publishedId==='string'?raw.publishedId:null;
     d.publishedSlug=typeof raw.publishedSlug==='string'?raw.publishedSlug:null;
+    d.publishedRevision=typeof raw.publishedRevision==='string'?raw.publishedRevision:null;
     d.updatedAt=Number.isFinite(raw.updatedAt)?raw.updatedAt:Date.now();
     d.doc=cleanDoc(legacy?convertLegacy(raw):raw.doc,true);
     return d;
@@ -473,6 +474,10 @@
         const off=el('button','phasma-editor-unpublish','Retirer de la démo');
         off.type='button';off.dataset.unpublishId=item.id;wrapper.append(off);
       }
+      if(BACKEND?.canDeletePublished){
+        const remove=el('button','phasma-editor-unpublish','Supprimer définitivement');
+        remove.type='button';remove.dataset.deletePublishedId=item.id;wrapper.append(remove);
+      }
       list.append(wrapper);
     }
   }
@@ -488,7 +493,7 @@
       if(typeof p[key]==='string')d[key]=p[key];
     d.publishedAt=item.published_on||today();
     d.slug=item.slug;d.slugCustomized=true;
-    d.publishedId=item.id;d.publishedSlug=item.slug;
+    d.publishedId=item.id;d.publishedSlug=item.slug;d.publishedRevision=item.updated_at||null;
     d.doc=cleanDoc(p.document,true);
     return d;
   }
@@ -851,10 +856,23 @@
   if(publishedList)publishedList.addEventListener('click',async event=>{
     const edit=event.target.closest('[data-publication-id]');
     const off=event.target.closest('[data-unpublish-id]');
+    const remove=event.target.closest('[data-delete-published-id]');
+    if(remove&&BACKEND?.canDeletePublished){
+      const item=editablePublications().find(row=>row.id===remove.dataset.deletePublishedId);
+      if(!item||!confirm('Supprimer définitivement « '+(item.payload?.title||item.slug)+' » ?'))return;
+      remove.disabled=true;
+      try{await BACKEND.deletePublished(item.id,item.updated_at);await refreshPublications();report('Article supprimé. Les brouillons et les médias sont conservés.');}
+      catch(error){report('Suppression non confirmée : '+String(error.message||error),true);}
+      finally{remove.disabled=false;}
+      return;
+    }
     if(edit){
       const item=editablePublications().find(item=>item.id===edit.dataset.publicationId);
       if(!item)return;
-      const draft=drafts.find(d=>d.publishedId===item.id)||revisionFromPublished(item);
+      const related=drafts.filter(d=>d.publishedId===item.id);
+      const matching=related.find(d=>!BACKEND?.revisions||d.publishedRevision===item.updated_at);
+      if(!matching&&related.length&&!confirm('Une révision plus récente existe. Ouvrir cette version dans un autre brouillon ? Le brouillon actuel sera conservé.'))return;
+      const draft=matching||revisionFromPublished(item);
       if(!drafts.includes(draft)){
         if(drafts.length>=MAX_DRAFTS){report('Limite de brouillons atteinte.');return;}
         drafts.unshift(draft);
@@ -869,7 +887,13 @@
       if(!confirm('Retirer « '+(item.payload?.title||item.slug)+' » du blog de développement ?'))return;
       off.disabled=true;
       try{
-        await BACKEND.unpublish(item.id);
+        const receipt=await BACKEND.unpublish(item.id,item.updated_at);
+        if(BACKEND.revisions&&receipt?.id===item.id&&typeof receipt.updated_at==='string'){
+          const opened=current();if(opened)opened.doc=readEditor();
+          const linked=drafts.filter(d=>d.publishedId===item.id&&d.publishedRevision===item.updated_at);
+          for(const d of linked)d.publishedRevision=receipt.updated_at;
+          if(linked.length&&!await store()){await refreshPublications();report('Retrait réussi. La révision doit être enregistrée dans le brouillon.');return;}
+        }
         await refreshPublications();
         report('Article retiré de la démo. Le brouillon et ses images privées sont conservés.');
       }catch(error){
@@ -914,7 +938,7 @@
       if(!saved)throw new Error('Le brouillon n’a pas été sauvegardé. Corrigez les erreurs avant publication.');
       status.textContent='Préparation des images publiques et publication en cours…';
       const result=await BACKEND.publish(d);
-      d.publishedId=result.id;d.publishedSlug=result.slug;
+      d.publishedId=result.id;d.publishedSlug=result.slug;d.publishedRevision=result.updated_at||null;
       const again=await store();
       if(!again)report('Article publié, mais association au brouillon non sauvegardée. Conservez son lien.');
       else report('');
