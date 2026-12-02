@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const authSource=read('public/assets/site-auth.js'),passSource=read('public/assets/daily-pass.js');
-const {accountElement}=require('./helpers/account-dom.cjs');
+const {accountElement,accountTimeout}=require('./helpers/account-dom.cjs');
 const tick=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
 function page({stored=false,search='',blocked=false,uid='alice',handler,getUser,serviceReady=true}={}){
  const nodes=new Map(),events=[],listeners={},timers=[],calls=[];let created=0,owner=uid,authCallback,now=Date.now(),fail=false;
@@ -17,7 +17,7 @@ function page({stored=false,search='',blocked=false,uid='alice',handler,getUser,
   localStorage:{getItem(){if(blocked)throw Error('blocked');return stored?'stored-session':null;}},sessionStorage:{getItem(){return null;}},
   URL,URLSearchParams,Date:class extends Date{static now(){return now;}},Event:class{constructor(type){this.type=type;}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}},
   addEventListener(type,fn){(listeners[type]??=[]).push(fn);},dispatchEvent(event){events.push(event);for(const fn of listeners[event.type]||[])fn(event);},
-  setTimeout,clearTimeout,setInterval(fn){timers.push(fn);return timers.length;},AbortSignal,
+  setTimeout:accountTimeout,clearTimeout,setInterval(fn){timers.push(fn);return timers.length;},AbortSignal,
   fetch:async()=>({ok:true,json:async()=>({role:null})})};
  context.window=context;vm.createContext(context);vm.runInContext(authSource,context);context.DCGPortal={client:()=>context.DEADELUSTV_AUTH.getClient()};vm.runInContext(passSource,context);
  return{context,calls,events,timers,element,get created(){return created;},advance(ms){now+=ms;},failAuth(){fail=true;},
