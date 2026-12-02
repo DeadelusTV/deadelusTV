@@ -16,4 +16,10 @@ function accountElement({hidden=false}={}) {
   cloneNode(){const copy=accountElement({hidden:this.hidden});copy.textContent=this.textContent;return copy;}
  };
 }
-module.exports={accountElement};
+// Display expiry timers must not keep these short VM scenarios alive forever.
+function accountTimeout(fn,delay) {
+ const timer=setTimeout(fn,delay);
+ timer.unref();
+ return timer;
+}
+module.exports={accountElement,accountTimeout};
