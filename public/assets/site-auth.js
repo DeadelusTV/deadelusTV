@@ -22,41 +22,114 @@
   const RETURN_KEY = 'deadelustv.site.oauth-return.v1';
   let client = null, sdkPromise = null, clientPromise = null, requestNumber = 0;
   let lastIdentity = null;
-  let providerToken = null, providerUser = null, crewCache = null;
+  let providerToken = null, crewCache = null;
+  const DISPLAY_TTL = 60000, CHECK_TIMEOUT = 15000;
   let authGeneration = 0, signingOut = false;
+  let sessionKey = null, sessionAccessToken = null, sessionExpires = Infinity;
+  let display = null, displayFlight = null, displayTimer = null, sessionTimer = null, crewTimer = null, staleTimer = null;
+  const crewFlights = new Map();
+
+  // Portée du cache seulement : cette claim ne prouve aucune autorisation.
+  // Sans session_id, le repli au jeton interdit le partage entre deux jetons.
+  function sessionScope(session) {
+    if (!session?.user?.id) return null;
+    let id = session.access_token || '';
+    try {
+      const payload = id.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      id = JSON.parse(window.atob(payload)).session_id || id;
+    } catch { /* Ancien format de session. */ }
+    return session.user.id + ':' + id;
+  }
+  function usableSession(session) {
+    return session?.user?.id && !(Number(session.expires_at) > 0 && session.expires_at * 1000 <= Date.now());
+  }
+  function displayPermissions() {
+    expireStalePermissions();
+    return Object.freeze({userId: display?.userId || null, news: display?.news === true});
+  }
+  function notifyPermissions() {
+    window.dispatchEvent(new CustomEvent('deadelustv:permissions-change', {detail: displayPermissions()}));
+  }
+  function invalidateSession() {
+    ++authGeneration; ++requestNumber;
+    providerToken = null; sessionKey = null; sessionAccessToken = null; sessionExpires = Infinity;
+    crewCache = null; crewFlights.clear(); display = null;
+    clearTimeout(displayTimer); clearTimeout(sessionTimer); clearTimeout(crewTimer); clearTimeout(staleTimer);
+    setAnonymous(); notifyAuth(null); notifyPermissions();
+  }
   function captureSession(event, session) {
-    if (event === 'SIGNED_OUT' || providerUser && providerUser !== session?.user?.id) {
-      providerToken = null; crewCache = null; ++authGeneration;
-      notifyAuth(null);
+    if (event === 'SIGNED_OUT' || !usableSession(session)) {
+      if (sessionKey || lastIdentity || event === 'SIGNED_OUT') invalidateSession();
+      return null;
     }
-    providerUser = session?.user?.id || null;
-    if (session?.provider_token) providerToken = session.provider_token;
+    const key = sessionScope(session);
+    if (sessionKey && sessionKey !== key) invalidateSession();
+    const credentialsChanged = sessionKey === key && (sessionAccessToken !== (session.access_token || '') ||
+      session.provider_token && session.provider_token !== providerToken);
+    if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED' || credentialsChanged) {
+      ++authGeneration; ++requestNumber;
+      crewCache = null; crewFlights.clear();
+      if (display) display.expiresAt = 0;
+    }
+    sessionKey = key;
+    sessionAccessToken = session.access_token || '';
+    sessionExpires = Number(session.expires_at) > 0 ? session.expires_at * 1000 : Infinity;
+    if (session.provider_token) providerToken = session.provider_token;
+    scheduleSessionExpiry();
+    scheduleDisplayExpiry();
+    return session;
+  }
+  function bounded(promise, timeout = CHECK_TIMEOUT) {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('verification_timeout')), Math.max(0, timeout));
+    })]).finally(() => clearTimeout(timer));
   }
   async function getCrewAccess({action='status', legacyToken=null, force=false}={}) {
     if(signingOut && action!=='revoke')return {role:null};
-    const generation = authGeneration;
+    const startGeneration = authGeneration;
     const auth = await getClient();
     const {data,error} = await auth.auth.getSession();
     if(error)throw error;
-    const session=data?.session;
+    if(startGeneration!==authGeneration)throw new Error('session_changed');
+    const session=captureSession('READ', data?.session);
     if(!session)return {role:null};
-    captureSession('READ', session);
-    if(action==='session' && !force && crewCache?.userId===session.user.id &&
+    if(signingOut && action!=='revoke')return {role:null};
+    const generation=authGeneration, scope=sessionKey;
+    if(action==='session' && !force && crewCache?.scope===scope &&
        Date.parse(crewCache.expires_at)>Date.now()+60000)return crewCache;
-    const response = await fetch('https://qonkgfbxmtmmwdjzyxuf.supabase.co/functions/v1/crew-twitch-access', {
-      method:'POST', cache:'no-store', signal:AbortSignal.timeout(30000),
-      headers:{Authorization:'Bearer '+session.access_token, 'Content-Type':'application/json',
-        apikey:'sb_publishable_mwxOhhD8qUEU66MR5lziYw_441p5KRR'},
-      body:JSON.stringify({action,provider_token:providerToken, ...(legacyToken?{legacy_token:legacyToken}:{})})
-    });
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.error || 'crew_unavailable');
-    const current=await auth.auth.getSession();
-    if(generation!==authGeneration || current.data?.session?.user?.id!==session.user.id)
-      throw new Error('session_changed');
-    if(action==='session'||action==='link')crewCache={...result,userId:session.user.id};
-    if(action==='revoke')crewCache=null;
-    return result;
+    // Statuts d'affichage et baux Crew restent distincts. Aucune mutualisation
+    // des actions link/revoke ; seulement des lectures de même action/session.
+    const key=generation+':'+scope+':'+action;
+    if(['status','session'].includes(action) && crewFlights.has(key))return crewFlights.get(key);
+    const pending=(async()=>{
+      const response = await fetch('https://qonkgfbxmtmmwdjzyxuf.supabase.co/functions/v1/crew-twitch-access', {
+        method:'POST', cache:'no-store', signal:AbortSignal.timeout(30000),
+        headers:{Authorization:'Bearer '+session.access_token, 'Content-Type':'application/json',
+          apikey:'sb_publishable_mwxOhhD8qUEU66MR5lziYw_441p5KRR'},
+        body:JSON.stringify({action,provider_token:providerToken, ...(legacyToken?{legacy_token:legacyToken}:{})})
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error || 'crew_unavailable');
+      const current=await auth.auth.getSession();
+      if(generation!==authGeneration || (signingOut && action!=='revoke'))
+        throw new Error('session_changed');
+      if(current.error || !usableSession(current.data?.session) || sessionScope(current.data.session)!==scope) {
+        // Une transition peut aussi être découverte par cette lecture, avant
+        // l'événement Auth. Effacer alors tous les raccourcis de l'ancien compte.
+        if(current.error)invalidateSession();
+        else captureSession('READ',current.data?.session);
+        throw new Error('session_changed');
+      }
+      if((result.expires_at!=null || result.session) && !(Date.parse(result.expires_at)>Date.now()))
+        throw new Error('crew_expired');
+      if(action==='session'||action==='link')crewCache={...result,scope};
+      if(action==='revoke')crewCache=null;
+      return result;
+    })();
+    if(['status','session'].includes(action))crewFlights.set(key,pending);
+    try{return await pending;}
+    finally{if(crewFlights.get(key)===pending)crewFlights.delete(key);}
   }
 
   function showNote(message) {
@@ -66,7 +139,9 @@
   function setOpen(open) {
     menu.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
+    scheduleDisplayExpiry();
   }
+
   function setAnonymous() {
     status.textContent = 'Non connecté';
     signin.hidden = false;
@@ -115,9 +190,18 @@
       });
       // Le callback est synchrone ; éviter les appels asynchrones Supabase dedans.
       auth.auth.onAuthStateChange((event, session) => {
+        const sameSession = usableSession(session) && sessionScope(session) === sessionKey &&
+          (session.access_token || '') === sessionAccessToken &&
+          (!session.provider_token || session.provider_token === providerToken);
         captureSession(event, session);
-        if (['SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) {
+        if (event === 'SIGNED_IN' && sameSession) {
+          // Supabase peut réémettre SIGNED_IN au retour sur un onglet. Une
+          // session inchangée n'impose pas de nouvelle vérification fermée.
+          if (displayIsVisible()) setTimeout(() => ensureDisplayPermissions(), 0);
+        } else if (['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) {
           setTimeout(() => refresh(), 0);
+        } else if (event === 'INITIAL_SESSION' && session) {
+          setTimeout(() => ensureDisplayPermissions(), 0);
         }
       });
       client = auth;
@@ -130,12 +214,12 @@
   }
   async function canManageNews(auth, userId) {
     // Affichage uniquement ; la protection réelle repose sur les RLS des News.
-    const editors = await auth.from('phasmo_news_editors')
-      .select('enabled').eq('user_id', userId).maybeSingle();
+    const [editors, admins] = await Promise.all([
+      auth.from('phasmo_news_editors').select('enabled').eq('user_id', userId).maybeSingle(),
+      auth.from('phasmo_news_admins').select('enabled').eq('user_id', userId).maybeSingle()
+    ]);
     if (editors.error) throw editors.error;
     if (editors.data?.enabled === true) return true;
-    const admins = await auth.from('phasmo_news_admins')
-      .select('enabled').eq('user_id', userId).maybeSingle();
     if (admins.error) throw admins.error;
     return admins.data?.enabled === true;
   }
@@ -149,18 +233,144 @@
     if (admins.error || editors.error) return false;
     return admins.data?.enabled === true || editors.data?.enabled === true;
   }
-  async function refresh() {
-    const currentRequest = ++requestNumber;
-    status.textContent = 'Vérification de la connexion…';
+  function granted(name, value) {
+    return name === 'crew' ? ['admin', 'helper'].includes(value?.role) : value === true;
+  }
+  function expireStalePermissions() {
+    if (!display) return;
+    expireCrewStatus();
+    for (const name of ['news', 'journal', 'crew']) {
+      if (granted(name, display[name]) && (display.validUntil[name] || 0) + CHECK_TIMEOUT <= Date.now()) {
+        display[name] = name === 'crew' ? null : false;
+        display.validUntil[name] = 0;
+      }
+    }
+  }
+  function expireCrewStatus() {
+    const expires = Date.parse(display?.crew?.expires_at);
+    if (!Number.isFinite(expires) || expires > Date.now()) return false;
+    // Marquer la revalidation AVANT tout rendu susceptible d'effacer le statut.
+    display.crew = null; display.validUntil.crew = 0; display.expiresAt = 0;
+    display.crewNeedsRefresh = true;
+    crewCache = null;
+    clearTimeout(crewTimer);
+    return true;
+  }
+  function scheduleStaleExpiry() {
+    clearTimeout(staleTimer);
+    if (!display) return;
+    const deadlines = Object.entries(display.validUntil)
+      .filter(([name]) => granted(name, display[name]))
+      .map(([, expires]) => expires + CHECK_TIMEOUT);
+    if (!deadlines.length) return;
+    staleTimer = setTimeout(() => {
+      // Cette échéance ne dépend ni du nombre d'essais ni de la génération Auth.
+      // Seule une réponse positive vérifiée peut la repousser.
+      expireStalePermissions();
+      paintPermissions();
+      scheduleStaleExpiry();
+    }, Math.max(0, Math.min(...deadlines) - Date.now()));
+  }
+  function paintPermissions() {
+    if (!display || display.scope !== sessionKey) return;
+    expireStalePermissions();
+    newsLink.hidden = !display.news;
+    journalLink.hidden = !display.journal;
+    const crew = display.crew;
+    crewLink.hidden = !['admin', 'helper'].includes(crew?.role);
+    crewLink.href = crew?.role === 'admin' ? '#crewmongus/admin' : '#crewmongus/entry';
+    crewLink.textContent = crew?.role === 'admin' ? 'Gestion Crew’mong Us' : 'Saisie Crew’mong Us';
+    notifyPermissions();
+  }
+  function scheduleCrewExpiry() {
+    clearTimeout(crewTimer);
+    const expires = Date.parse(display?.crew?.expires_at);
+    if (!Number.isFinite(expires)) return;
+    const scope = sessionKey;
+    crewTimer = setTimeout(() => {
+      if (!display || scope !== sessionKey) return;
+      expireCrewStatus();
+      paintPermissions();
+      if (displayIsVisible()) void ensureDisplayPermissions();
+    }, Math.max(0, expires - Date.now()));
+  }
+  function scheduleDisplayExpiry() {
+    clearTimeout(displayTimer);
+    if (!display || !displayIsVisible()) return;
+    const expires = display.expiresAt;
+    if (!Number.isFinite(expires) || expires <= Date.now()) return;
+    displayTimer = setTimeout(() => {
+      if (display && displayIsVisible()) void ensureDisplayPermissions();
+    }, Math.min(expires - Date.now(), 2147483647));
+  }
+  function displayIsVisible() {
+    if (document.visibilityState === 'hidden') return false;
+    const news = document.querySelector('#page-phasmophobia [data-phasma-section="news"]');
+    const page = document.getElementById('page-phasmophobia');
+    return !menu.hidden || Boolean(news?.open && !page?.hidden);
+  }
+  function scheduleSessionExpiry() {
+    clearTimeout(sessionTimer);
+    const expires = sessionExpires;
+    if (!Number.isFinite(expires) || expires <= Date.now()) return;
+    sessionTimer = setTimeout(() => {
+      if (sessionExpires <= Date.now()) invalidateSession();
+      else scheduleSessionExpiry();
+    }, Math.min(expires - Date.now(), 2147483647));
+  }
+  // Ce cache ne sert qu'aux raccourcis. Les consommateurs métier continuent
+  // à vérifier leurs sessions, RLS et autorisations serveur.
+  function ensureDisplayPermissions() {
+    if (sessionKey && sessionExpires <= Date.now()) invalidateSession();
+    expireCrewStatus();
+    if (display) paintPermissions();
+    if (displayFlight?.generation === authGeneration) return displayFlight.promise;
+    if (display?.scope === sessionKey && display.expiresAt > Date.now())
+      return Promise.resolve(displayPermissions());
+    return refresh();
+  }
+  function refresh() {
+    if (signingOut) return Promise.resolve(displayPermissions());
+    if (displayFlight?.generation === authGeneration) return displayFlight.promise;
+    const flight = {generation:authGeneration};
+    displayFlight = flight;
+    flight.promise = refreshDisplay(flight).finally(() => {
+      if (displayFlight === flight) {
+        displayFlight = null;
+        // Crew peut expirer alors qu'un autre service retient encore le lot.
+        // Reprendre une seule vérification ensuite, uniquement si elle est vue.
+        if (display?.crewNeedsRefresh && displayIsVisible()) setTimeout(() => {
+          if (display?.crewNeedsRefresh && displayIsVisible()) void ensureDisplayPermissions();
+        }, 0);
+      }
+    });
+    return flight.promise;
+  }
+  async function refreshDisplay(flight) {
+    let request = ++requestNumber;
+    const current = () => request === requestNumber && !signingOut;
+    // Un budget commun borne aussi le maintien visuel pendant la revalidation.
+    const deadline = Date.now() + CHECK_TIMEOUT;
+    const wait = promise => bounded(promise, deadline - Date.now());
+    if (!lastIdentity) status.textContent = 'Vérification de la connexion…';
     showNote('');
     try {
-      const auth = await getClient();
-      const { data, error } = await auth.auth.getUser();
-      if (currentRequest !== requestNumber) return;
-      if (error || !data?.user) {
-        setAnonymous();
-        notifyAuth(null);
-        return;
+      const auth = await wait(getClient());
+      if (!current()) return displayPermissions();
+      const local = await wait(auth.auth.getSession());
+      if (!current()) return displayPermissions();
+      if (local.error) throw local.error;
+      const session = captureSession('READ', local.data?.session);
+      // Si getSession découvre un autre compte, les anciennes réponses sont
+      // invalidées avant de reprendre cette vérification dans sa nouvelle portée.
+      request = requestNumber; flight.generation = authGeneration;
+      if (!session) { setAnonymous(); notifyAuth(null); return displayPermissions(); }
+      const {data, error} = await wait(auth.auth.getUser());
+      if (!current()) return displayPermissions();
+      if (error || !data?.user || data.user.id !== session.user.id) {
+        invalidateSession();
+        if (error) showNote('Connexion indisponible pour le moment.');
+        return displayPermissions();
       }
       const user = data.user;
       const username = String(user.user_metadata?.preferred_username ||
@@ -169,41 +379,39 @@
       signin.hidden = true;
       signout.hidden = false;
       toggle.title = 'Compte · connecté';
-      newsLink.hidden = true;
-      journalLink.hidden = true;
-      crewLink.hidden = true;
+      if (!display || display.scope !== sessionKey)
+        display = {scope:sessionKey, userId:user.id, news:false, journal:false, crew:null, validUntil:{}, crewNeedsRefresh:false};
+      display.expiresAt = Date.now() + DISPLAY_TTL;
+      scheduleDisplayExpiry();
       notifyAuth(user.id);
-      try {
-        const allowed = await canManageNews(auth, user.id);
-        if (currentRequest !== requestNumber) return;
-        newsLink.hidden = !allowed;
-      } catch {
-        if (currentRequest === requestNumber) showNote('Vérification des droits News indisponible.');
+      const failures = [];
+      async function check(name, operation, fallback, message) {
+        let value;
+        try { value = await wait(operation()); }
+        catch { value = fallback; if (message) failures.push(message); }
+        if (!current()) return;
+        display[name] = value;
+        display.validUntil[name] = granted(name, value) ? Date.now() + DISPLAY_TTL : 0;
+        scheduleStaleExpiry();
+        if (name === 'crew') { display.crewNeedsRefresh = false; scheduleCrewExpiry(); }
+        paintPermissions();
       }
-      // Permission du carnet indépendante du rôle de rédaction News.
-      try {
-        const journalAllowed = await canManageJournal(auth, user.id);
-        if (currentRequest === requestNumber) journalLink.hidden = !journalAllowed;
-      } catch {
-        if(currentRequest === requestNumber)journalLink.hidden = true;
-      }
-      try {
-        const crew = await getCrewAccess();
-        if(currentRequest !== requestNumber)return;
-        crewLink.hidden = !['admin','helper'].includes(crew.role);
-        crewLink.href = crew.role === 'admin' ? '#crewmongus/admin' : '#crewmongus/entry';
-        crewLink.textContent = crew.role === 'admin' ? 'Gestion Crew’mong Us' : 'Saisie Crew’mong Us';
-        if(crew.notice === 'twitch_reconnect_required' && !crew.role)
-          showNote('Reconnecte Twitch pour vérifier ton accès Crew.');
-      } catch {
-        if(currentRequest === requestNumber)showNote('Vérification des droits Crew indisponible.');
-      }
-
+      await Promise.all([
+        check('news', () => canManageNews(auth, user.id), false, 'Vérification des droits News indisponible.'),
+        check('journal', () => canManageJournal(auth, user.id), false),
+        check('crew', () => getCrewAccess(), null, 'Vérification des droits Crew indisponible.')
+      ]);
+      if (!current()) return displayPermissions();
+      if (display.crew?.notice === 'twitch_reconnect_required' && !display.crew.role)
+        failures.push('Reconnecte Twitch pour vérifier ton accès Crew.');
+      showNote(failures.join(' '));
     } catch {
-      if (currentRequest !== requestNumber) return;
-      setAnonymous();
-      showNote('Connexion indisponible pour le moment.');
+      if (current()) {
+        invalidateSession();
+        showNote('Connexion indisponible pour le moment.');
+      }
     }
+    return displayPermissions();
   }
   async function signIn() {
     signin.disabled = true;
@@ -232,14 +440,14 @@
   }
   async function signOut() {
     signout.disabled = true;
-    signingOut=true;++authGeneration;++requestNumber;crewCache=null;
-    setAnonymous();notifyAuth(null);
+    signingOut = true;
+    invalidateSession();
     showNote('');
     try {
       const auth = await getClient();
       try { await getCrewAccess({action:'revoke'}); } catch { /* Bail Crew borné à 5 minutes. */ }
       const { error } = await auth.auth.signOut();
-      providerToken=null;providerUser=null;crewCache=null;++authGeneration;
+      invalidateSession();
       if (error) throw error;
       setAnonymous();
       notifyAuth(null);
@@ -273,7 +481,7 @@
   toggle.addEventListener('click', () => {
     const next = menu.hidden;
     setOpen(next);
-    if (next) refresh();
+    if (next) void ensureDisplayPermissions();
   });
   crewLink.addEventListener('click', () => setOpen(false));
   signin.addEventListener('click', signIn);
@@ -287,13 +495,19 @@
       toggle.focus();
     }
   });
+  document.addEventListener('visibilitychange', () => {
+    if (sessionKey && sessionExpires <= Date.now()) invalidateSession();
+    if (display) paintPermissions();
+    scheduleDisplayExpiry();
+    if (sessionKey && displayIsVisible()) void ensureDisplayPermissions();
+  });
   setAnonymous();
   setOpen(false);
-  // Ne charge pas le fournisseur chez un visiteur anonyme tant qu'il n'ouvre pas
-  // le compte/News, sauf au retour d'une redirection OAuth.
+  // Une session locale existante est revérifiée dès l'arrivée sur le site.
+  // Le visiteur anonyme conserve le chargement différé du fournisseur.
   const authQuery = new URLSearchParams(window.location.search);
-  if (authQuery.get('crew_auth') !== '1' && (returning || authQuery.has('code'))) refresh();
-  window.DEADELUSTV_AUTH = Object.freeze({ getClient, refresh, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
+  let savedSession = false;
+  try { savedSession = Boolean(localStorage.getItem('sb-eodtxlhnfzyapkyvvxdi-auth-token')); } catch { /* Stockage indisponible. */ }
+  if (authQuery.get('crew_auth') !== '1' && (returning || authQuery.has('code') || savedSession)) refresh();
+  window.DEADELUSTV_AUTH = Object.freeze({ get userId() { return lastIdentity; }, get displayPermissions() { return displayPermissions(); }, getClient, refresh, ensureDisplayPermissions, updateDisplayVisibility: scheduleDisplayExpiry, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
 })();
-
-
