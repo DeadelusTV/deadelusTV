@@ -130,5 +130,5 @@
  mountAdmin(root,options={}){if(state.busy||dialog.open)return false;embeddedRoot=root;root.classList.add('contact-dialog','contact-inline');root.setAttribute('role','region');root.setAttribute('aria-labelledby','contact-inline-title');bind(root);if(!isAdmin())state=savedAdminState||{...fresh(),mode:'admin'};savedAdminState=null;if(options.updatesOnly){state.updatesOnly=true;state.list=null;state.detail=null;}paint();if(actor&&!state.list&&!state.detail)void loadList();else if(!actor)void sync();return true;},
  unmountAdmin(){if(state.busy)return false;if(embeddedRoot){if(isAdmin())savedAdminState=state;embeddedRoot.replaceChildren();embeddedRoot=null;if(isAdmin())state=fresh();panelRun++;}return true;}};
  let restored=false;try{const saved=sessionStorage.getItem('site:contact:return');if(saved){sessionStorage.removeItem('site:contact:return');const previous=JSON.parse(saved);if(previous.at<=Date.now()&&Date.now()-previous.at<15*60*1000){open(previous.mode==='mine'?'mine':'new');restored=true;}}}catch{}
- if(!restored){route();let saved=false;try{saved=localStorage.getItem('sb-eodtxlhnfzyapkyvvxdi-auth-token')!==null;}catch{}if(window.TCGAuth?.user||saved)void sync();}
+ if(!restored){route();let saved=false;try{saved=localStorage.getItem('sb-supabase-auth-token')!==null;}catch{}if(window.TCGAuth?.user||saved)void sync();}
 })();

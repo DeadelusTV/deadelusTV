@@ -11,8 +11,8 @@
 
   const MAX_FRONT = 9;
   const ORIGINAL_URL = 'https://www.kineticgames.co.uk/news';
-  const SUPABASE_URL='https://eodtxlhnfzyapkyvvxdi.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+  const SUPABASE_URL='https://supabase.deadelustv.com';
+  const SUPABASE_PUBLISHABLE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
   // Ne jamais afficher des articles du canal preview sur le site officiel.
   const STAGE='production';
   function mediaUrl(value){

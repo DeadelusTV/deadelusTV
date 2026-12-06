@@ -7,7 +7,7 @@
  const site=test?new URL(window.DCG_LOCAL_ORIGINS?.site||location.origin).origin:'https://deadelustv.pages.dev';
  const game=test?new URL(window.DCG_LOCAL_ORIGINS?.game||location.origin).origin:'https://tcg.yekelle-boulet.workers.dev';
  if(test&&[site,game].some(value=>{const u=new URL(value);return u.protocol!=='http:'||!['127.0.0.1','localhost'].includes(u.hostname);}))throw Error('Origines locales explicites requises.');
- const project='https://eodtxlhnfzyapkyvvxdi.supabase.co',key='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const project='https://supabase.deadelustv.com',key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  const uid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
  const peers=new Map();let epoch=0;
  const globalRoutes=new Set(['streamer','admin','admin-cartes','admin-collections']);

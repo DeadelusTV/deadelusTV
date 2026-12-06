@@ -9,8 +9,8 @@ window.DEADELUSTV_CREW_FACTORY = function(root, sdk, onNavigate) {
   let portalCrewSession=false,portalCrewName='';
 const TEST_MODE = false;
 
-const SUPABASE_URL="https://qonkgfbxmtmmwdjzyxuf.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY="sb_publishable_mwxOhhD8qUEU66MR5lziYw_441p5KRR";
+const SUPABASE_URL="https://supabase.deadelustv.com";
+const SUPABASE_PUBLISHABLE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ";
 
 const AUTH_HASH_PARAMS=new URLSearchParams(window.location.hash.replace(/^#/,""));
 const AUTH_QUERY_PARAMS=new URLSearchParams(window.location.search);
