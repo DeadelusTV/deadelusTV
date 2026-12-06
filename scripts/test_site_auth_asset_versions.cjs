@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const revision='site-profil-01ab-20261202-2';
+const revision='supabase-vps-1';
 test('all account and News entry points use the same new script revision',()=>{
   const index=fs.readFileSync('public/index.html','utf8');
   const admin=fs.readFileSync('public/admin/access-center.html','utf8');

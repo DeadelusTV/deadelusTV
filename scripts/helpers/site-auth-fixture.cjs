@@ -43,14 +43,14 @@ function fixture({user='alice', rights={}, origin='http://localhost:4173', store
   rpc:name=>call(name,()=>({data:name==='tcg_is_admin'?permissions.admin===true:{staff:permissions.staff===true,permissions:false,my_unread:2,new_count:1,updates_count:0},error:null}))};
   w.supabase={createClient(){created++;return client;}};
   w.fetch=async (url,options) => {
-    if (url !== 'https://qonkgfbxmtmmwdjzyxuf.supabase.co/functions/v1/crew-twitch-access') throw Error('Unexpected simulated URL');
+    if (url !== 'https://supabase.deadelustv.com/functions/v1/crew-twitch-access') throw Error('Unexpected simulated URL');
     const args=JSON.parse(options.body), result=await call('crew:'+args.action,()=>({role:permissions.crew||null,
       expires_at:new Date(now+(permissions.crewTTL??300000)).toISOString(),
       ...(args.action==='session'?{session:{access_token:'FICTION_CREW',refresh_token:'FICTION_REFRESH'}}:{})}),args);
     return {ok:result.ok!==false,json:async()=>result};
   };
   for(const name of ['deadelustv:auth-change','deadelustv:permissions-change']) w.addEventListener(name,e=>events.push({name,detail:e.detail}));
-  if(stored) w.localStorage.setItem('sb-eodtxlhnfzyapkyvvxdi-auth-token','FICTITIOUS_HINT');
+  if(stored) w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_HINT');
   if(blockedStorage) Object.defineProperty(w,'localStorage',{get(){throw Error('Storage disabled');}});
   w.eval(authSource);
   if(news) w.eval(newsSource);

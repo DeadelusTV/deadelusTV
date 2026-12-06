@@ -47,13 +47,13 @@ function page(options={}){
   functions:{invoke:async(name,args)=>{calls.push({name,args});return{data:{actor_id:actor,data:{status:'recorded',step:1,gains:[]}},error:null};}},
   from(){throw Error('Historical table read refused');}};
  w.DEADELUSTV_AUTH={get userId(){return actor;},getClient:async()=>raw,signIn(){signed++;}};
- if(actor)w.localStorage.setItem('sb-eodtxlhnfzyapkyvvxdi-auth-token','FICTITIOUS_SESSION_HINT');
+ if(actor)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
  for(const file of ['config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
  w.eval(read('public/assets/app.js'));
  return{w,d,dom,calls,passes,windows,errors,raw,offer,ids,rows,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
   async go(hash){w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));await tick();},
-  async auth(id){actor=id;if(id)w.localStorage.setItem('sb-eodtxlhnfzyapkyvvxdi-auth-token','FICTITIOUS_SESSION_HINT');else w.localStorage.clear();w.dispatchEvent(new w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:!!id}}));await tick();},
+  async auth(id){actor=id;if(id)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');else w.localStorage.clear();w.dispatchEvent(new w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:!!id}}));await tick();},
   close(){w.DCGPortalView?.cancel?.();w.DCGCommon?.unmount();w.DCGProfile?.unmount();dom.window.close();}};
 }
 module.exports={page,read,ids,rows,tick,until};

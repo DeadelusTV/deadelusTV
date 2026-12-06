@@ -6,8 +6,8 @@
  const button=document.getElementById('journal-publish-preview');
  const output=document.getElementById('journal-publish-status');
  if(!button||!output)return;
- const project='https://eodtxlhnfzyapkyvvxdi.supabase.co';
- const key='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const project='https://supabase.deadelustv.com';
+ const key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  const show=message=>{output.textContent=message;};
  let clientPromise;
  function getClient(){

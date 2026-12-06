@@ -31,7 +31,7 @@
     rpc:async name=>{record(name);return{data:name==='tcg_is_admin'?true:{staff:true,permissions:false,my_unread:2,new_count:0,updates_count:0}};}};
   window.supabase={createClient:()=>client};
   window.fetch=async (url,options={})=>{
-    if(url==='https://qonkgfbxmtmmwdjzyxuf.supabase.co/functions/v1/crew-twitch-access'){
+    if(url==='https://supabase.deadelustv.com/functions/v1/crew-twitch-access'){
       record('crew:'+JSON.parse(options.body).action);if(failure)throw Error('Simulated outage');
       return{ok:true,json:async()=>({role:'helper',expires_at:new NativeDate(now+300000).toISOString()})};
     }
@@ -40,7 +40,7 @@
     return forbidden();
   };
   localStorage.clear();sessionStorage.clear();
-  localStorage.setItem('sb-eodtxlhnfzyapkyvvxdi-auth-token','FICTITIOUS_HINT');
+  localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_HINT');
   window.REVIEW_PROVIDER={calls,violations,nativeTimeout,get now(){return now;},async advance(ms){const end=now+ms;for(let limit=0;limit<200;limit++){
     const due=[...timers].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];
     if(!due){now=end;return;}now=Math.max(now,due[1].at);timers.delete(due[0]);due[1].fn();for(let i=0;i<20;i++)await Promise.resolve();

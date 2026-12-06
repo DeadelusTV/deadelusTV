@@ -6,8 +6,8 @@
    * les véritables brouillons et leurs modifications.
    * Ne jamais stocker des clés privées ou des jetons Twitch ici.
    */
-  const SUPABASE_URL = 'https://eodtxlhnfzyapkyvvxdi.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+  const SUPABASE_URL = 'https://supabase.deadelustv.com';
+  const SUPABASE_PUBLISHABLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
   const $ = selector => document.querySelector(selector);
   const gate=$('#editor-private-gate'), content=$('#editor-private-content');
   const account=$('#editor-private-account'), name=$('#editor-private-name');
