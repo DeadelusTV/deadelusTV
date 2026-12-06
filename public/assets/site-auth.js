@@ -17,8 +17,8 @@
   if (!root || !toggle || !menu || !signin || !signout || !status || !note || !newsLink || !journalLink || !crewLink) return;
 
   // Clé publiable uniquement. Le même projet Auth est déjà utilisé par les News.
-  const PROJECT_URL = 'https://eodtxlhnfzyapkyvvxdi.supabase.co';
-  const PUBLISHABLE_KEY = 'sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+  const PROJECT_URL = 'https://supabase.deadelustv.com';
+  const PUBLISHABLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
   const RETURN_KEY = 'deadelustv.site.oauth-return.v1';
   let client = null, sdkPromise = null, clientPromise = null, requestNumber = 0;
   let lastIdentity = null;
@@ -103,10 +103,10 @@
     const key=generation+':'+scope+':'+action;
     if(['status','session'].includes(action) && crewFlights.has(key))return crewFlights.get(key);
     const pending=(async()=>{
-      const response = await fetch('https://qonkgfbxmtmmwdjzyxuf.supabase.co/functions/v1/crew-twitch-access', {
+      const response = await fetch('https://supabase.deadelustv.com/functions/v1/crew-twitch-access', {
         method:'POST', cache:'no-store', signal:AbortSignal.timeout(30000),
         headers:{Authorization:'Bearer '+session.access_token, 'Content-Type':'application/json',
-          apikey:'sb_publishable_mwxOhhD8qUEU66MR5lziYw_441p5KRR'},
+          apikey:PUBLISHABLE_KEY},
         body:JSON.stringify({action,provider_token:providerToken, ...(legacyToken?{legacy_token:legacyToken}:{})})
       });
       const result=await response.json();
@@ -507,7 +507,7 @@
   // Le visiteur anonyme conserve le chargement différé du fournisseur.
   const authQuery = new URLSearchParams(window.location.search);
   let savedSession = false;
-  try { savedSession = Boolean(localStorage.getItem('sb-eodtxlhnfzyapkyvvxdi-auth-token')); } catch { /* Stockage indisponible. */ }
+  try { savedSession = Boolean(localStorage.getItem('sb-supabase-auth-token')); } catch { /* Stockage indisponible. */ }
   if (authQuery.get('crew_auth') !== '1' && (returning || authQuery.has('code') || savedSession)) refresh();
   window.DEADELUSTV_AUTH = Object.freeze({ get userId() { return lastIdentity; }, get displayPermissions() { return displayPermissions(); }, getClient, refresh, ensureDisplayPermissions, updateDisplayVisibility: scheduleDisplayExpiry, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
 })();
