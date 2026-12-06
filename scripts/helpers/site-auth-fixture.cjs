@@ -41,16 +41,20 @@ function fixture({user='alice', rights={}, origin='http://localhost:4173', searc
     return call(table,()=>({data:{enabled:permissions[table]===true},error:null}),{user:this.user});
   }};},
   rpc(){throw Error('No RPC belongs to the main account menu');}};
+  const projectUrl=authSource.match(/\bconst PROJECT_URL = '([^']+)';/)?.[1];
+  const crewUrl=authSource.match(/\bfetch\('([^']+\/functions\/v1\/crew-twitch-access)'/)?.[1];
+  if(!projectUrl||!crewUrl)throw Error('Missing configuration in site-auth fixture');
+  const authStorageKey='sb-'+new URL(projectUrl).hostname.split('.')[0]+'-auth-token';
   w.supabase={createClient(url,key,options){created++;clientOptions=options;return client;}};
   w.fetch=async (url,options) => {
-    if (url !== 'https://qonkgfbxmtmmwdjzyxuf.supabase.co/functions/v1/crew-twitch-access') throw Error('Unexpected simulated URL');
+    if (url !== crewUrl) throw Error('Unexpected simulated URL');
     const args=JSON.parse(options.body), result=await call('crew:'+args.action,()=>({role:permissions.crew||null,
       expires_at:new Date(now+(permissions.crewTTL??300000)).toISOString(),
       ...(args.action==='session'?{session:{access_token:'FICTION_CREW',refresh_token:'FICTION_REFRESH'}}:{})}),args);
     return {ok:result.ok!==false,json:async()=>result};
   };
   for(const name of ['deadelustv:auth-change','deadelustv:permissions-change']) w.addEventListener(name,e=>events.push({name,detail:e.detail}));
-  if(stored) w.localStorage.setItem('sb-eodtxlhnfzyapkyvvxdi-auth-token','FICTITIOUS_HINT');
+  if(stored) w.localStorage.setItem(authStorageKey,'FICTITIOUS_HINT');
   if(blockedStorage) Object.defineProperty(w,'localStorage',{get(){throw Error('Storage disabled');}});
   w.eval(authSource);
   if(news) w.eval(newsSource);

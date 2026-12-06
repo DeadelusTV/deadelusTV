@@ -9,8 +9,8 @@
  const prev=$('journal-library-prev'),next=$('journal-library-next'),pageLabel=$('journal-library-page');
  const imageButton=$('journal-library-images'),fontButton=$('journal-library-fonts');
  if(!modal||!grid||!info||!prev||!next||!pageLabel||!imageButton||!fontButton)return;
- const PROJECT='https://eodtxlhnfzyapkyvvxdi.supabase.co';
- const KEY='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const PROJECT='https://supabase.deadelustv.com';
+ const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  let clientPromise=null,kind='images',page=0,entries=[],busy=false,sequence=0;
  const media=()=>window.PHASMO_JOURNAL_STORAGE_MEDIA;
  const bridge=()=>window.PHASMO_JOURNAL_REMOTE_BRIDGE;
