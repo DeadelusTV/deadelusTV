@@ -12,7 +12,7 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'supabase-vps-1','portal-client':'dcg-block3-1',profile:'dcg-block3-1',common:'dcg-block3-1',portal:'streamer-creation-1'};
+ const expected={config:'supabase-vps-1','portal-session':'viewer-invite-2','portal-client':'dcg-block3-1',profile:'dcg-block3-1',common:'dcg-block3-1',portal:'viewer-invite-2'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -49,6 +49,59 @@ test('Viewer and Streamer keep independent login intents; search pulse stays lim
    assert.equal(viewer.hidden,!empty);
    if(empty){viewer.click();await until(()=>scrolls===2);assert.equal(s.signed,1);}
    await s.auth(null);assert.equal(viewer.hidden,false);
+  }finally{s.close();}
+ }
+});
+
+
+test('short invitation previews the community then resumes the same route through portal Auth',async()=>{
+ const s=page({hash:'#tcg/rejoindre/K7m2P4',user:null,rpc:(name,args)=>{
+  assert.equal(name,'tcg_dcg_invitation_by_code');
+  assert.equal(args.p_code,'k7m2p4');
+  return {data:{dcg_id:ids.a,display_name:'Étoile & Boréal',registration_open:true,launched:false},error:null};
+ }});
+ try{
+  await until(()=>s.d.querySelector('#dcg-portal-root [data-portal-login]'));
+  assert.match(s.d.querySelector('#dcg-portal-root h1').textContent,/Étoile & Boréal/);
+  assert.equal(s.d.querySelector('[data-portal-invitation-continue]'),null);
+  s.d.querySelector('#dcg-portal-root [data-portal-login]').click();
+  assert.equal(s.signed,1);
+  await s.auth(ids.shared);
+  s.w.dispatchEvent(new s.w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:true,userId:ids.shared}}));
+  s.d.querySelector('[data-portal-invitation-continue]').click();
+  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+  const url=new URL(s.windows[0].location.href), params=new URLSearchParams(url.hash.split('?')[1]);
+  assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');
+  assert.equal(url.search,'');
+  assert.equal(url.hash.split('?')[0],'#/rejoindre');
+  assert.equal(params.get('dcg'),ids.a);
+  assert.equal(params.get('chaine'),'k7m2p4');
+  assert.match(params.get('portal_bridge'),/^[0-9a-f-]{36}$/);
+  assert.equal(params.get('invitation'),null);
+  assert.doesNotMatch(url.href,/access_token|refresh_token|FICTION|NEVER_/);
+  assert.equal(s.calls.length,1);
+ }finally{s.close();}
+});
+
+test('legacy invitation retains its UUID pair and rejects another or closed community',async()=>{
+ for(const [dcg,registration_open,allowed] of [[ids.a,true,true],[ids.b,true,false],[ids.a,false,false]]){
+  const s=page({hash:'#tcg/rejoindre/'+ids.a+'/'+ids.ownerA,rpc:(name,args)=>{
+   assert.equal(name,'tcg_dcg_invitation');
+   assert.equal(args.p_dcg_id,ids.a);
+   assert.equal(args.p_invitation,ids.ownerA);
+   return {data:{dcg_id:dcg,display_name:'Étoile A',registration_open,launched:false},error:null};
+  }});
+  try{
+   await tick();
+   const link=s.d.querySelector('[data-portal-invitation-continue]');
+   assert.equal(Boolean(link),allowed);
+   if(!link){assert.equal(s.windows.length,0);continue;}
+   link.click();
+   await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+   const params=new URLSearchParams(new URL(s.windows[0].location.href).hash.split('?')[1]);
+   assert.equal(params.get('dcg'),ids.a);
+   assert.equal(params.get('invitation'),ids.ownerA);
+   assert.equal(params.get('chaine'),null);
   }finally{s.close();}
  }
 });
