@@ -1,12 +1,18 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');const{JSDOM}=require('jsdom');const{page,read,ids,tick}=require('./helpers/portal-dcg-dom.cjs');
 const source=read('public/modules/dcg/portal-session.js'),game='https://tcg.yekelle-boulet.workers.dev',site='https://deadelustv.pages.dev';
-function gamePage({url=game+'/#/boosters?dcg='+ids.a+'&portal_bridge='+ids.ownerA,saved=null,closed=false}={}){
+function gamePage({url=game+'/#/boosters?dcg='+ids.a+'&portal_bridge='+ids.ownerA,saved=null,closed=false,resolveTo=null}={}){
  const dom=new JSDOM('',{url,runScripts:'outside-only'}),w=dom.window;let sid=ids.admin,reads=0;
+ const sequence=[],scopes=[];
  w.crypto.randomUUID=crypto.randomUUID;const token=()=>['eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9',Buffer.from(JSON.stringify({session_id:sid})).toString('base64url'),'FICTION'].join('.');
- const portal={closed,postMessage(m,origin){assert.equal(origin,site);if(m.action!=='read')return;reads++;queueMicrotask(()=>{const event=new w.MessageEvent('message',{origin:site,data:{kind:'dcg-session-response',nonce:m.nonce,request:m.request,session:{access_token:token(),session_id:sid,expires_at:9999999999,user:{id:ids.shared}}}});Object.defineProperty(event,'source',{value:portal});w.dispatchEvent(event);});}};
- Object.defineProperty(w,'opener',{value:portal});w.fetch=async(u,init)=>{assert.equal(u,'https://supabase.deadelustv.com/auth/v1/user');assert.equal(init.headers.Authorization,'Bearer '+token());return{ok:true,json:async()=>({id:ids.shared,user_metadata:{preferred_username:'Viewer fictif'}})};};
+ const portal={closed,postMessage(m,origin){assert.equal(origin,site);if(m.action!=='read')return;reads++;sequence.push('broker');scopes.push(m.dcg);queueMicrotask(()=>{const event=new w.MessageEvent('message',{origin:site,data:{kind:'dcg-session-response',nonce:m.nonce,request:m.request,session:{access_token:token(),session_id:sid,expires_at:9999999999,user:{id:ids.shared}}}});Object.defineProperty(event,'source',{value:portal});w.dispatchEvent(event);});}};
+ Object.defineProperty(w,'opener',{value:portal});w.fetch=async(u,init)=>{
+  if(u==='https://supabase.deadelustv.com/rest/v1/rpc/tcg_dcg_invitation_by_code'){
+   assert.ok(resolveTo);assert.equal(JSON.parse(init.body).p_code,'k7m2p4');
+   assert.equal(init.redirect,'error');sequence.push('resolve');return{ok:true,json:async()=>({dcg_id:resolveTo})};
+  }
+  sequence.push('auth');assert.equal(u,'https://supabase.deadelustv.com/auth/v1/user');assert.equal(init.headers.Authorization,'Bearer '+token());return{ok:true,json:async()=>({id:ids.shared,user_metadata:{preferred_username:'Viewer fictif'}})};};
  if(saved)w.sessionStorage.setItem('dcg:portal-window-binding',saved);w.eval(source);
- return{w,dom,get reads(){return reads;},binding:()=>w.sessionStorage.getItem('dcg:portal-window-binding'),changeSession(){sid=ids.ownerB;},close(){dom.window.close();}};
+ return{w,dom,sequence,scopes,get reads(){return reads;},binding:()=>w.sessionStorage.getItem('dcg:portal-window-binding'),changeSession(){sid=ids.ownerB;},close(){dom.window.close();}};
 }
 test('game navigation then F5 restores only a portal binding, without persisting either token',async()=>{
  const first=gamePage();let saved;try{const b=await first.w.DCGSession.connectGame();assert.equal((await b.auth.getUser()).data.user.id,ids.shared);first.w.history.replaceState(null,'','#/catalogue?dcg='+ids.a+'&collection='+ids.b);first.w.dispatchEvent(new first.w.HashChangeEvent('hashchange'));saved=first.binding();assert.doesNotMatch(saved,/access_token|refresh_token|FICTION|eyJ/);assert.match(saved,/catalogue/);}finally{first.close();}
@@ -27,4 +33,112 @@ test('portal F5 rebinds only a previously approved direct child and same Auth se
  w.DEADELUSTV_AUTH={getClient:async()=>client};w.sessionStorage.setItem('dcg:portal-approved-windows',saved);w.eval(source);
  function send(target){const e=new w.MessageEvent('message',{origin:game,data:{kind:'dcg-session-request',nonce,dcg:ids.a,request:crypto.randomUUID(),action:'read'}});Object.defineProperty(e,'source',{value:target});w.dispatchEvent(e);}
  try{child.messages=[];child.opener={};send(child);await tick();assert.equal(child.messages.length,0);child.opener=w;send(child);await tick();assert.equal(child.messages.length,1);assert.equal(child.messages[0].value.session.session_id,ids.admin);}finally{w.close();}
+});
+
+
+test('short scoped URL resolves the real DCG before broker exchange, then reloads without a visible UUID or nonce',async()=>{
+ const first=gamePage({url:game+'/#/boosters?chaine=k7m2p4&portal_bridge='+ids.ownerA,resolveTo:ids.a});
+ let saved;
+ try{
+  assert.equal(first.w.DCGSession.dcgRoute.dcgId,null);
+  await first.w.DCGSession.connectGame();
+  assert.deepEqual(first.sequence,['resolve','broker','auth']);
+  assert.deepEqual(first.scopes,[ids.a]);
+  assert.equal(first.w.DCGSession.dcgRoute.dcgId,ids.a);
+  assert.equal(first.w.location.hash,'#/boosters?chaine=k7m2p4');
+  saved=first.binding();
+  assert.doesNotMatch(saved,/access_token|refresh_token|FICTION|eyJ/);
+ }finally{first.close();}
+ const reload=gamePage({url:game+'/#/boosters?chaine=k7m2p4',saved,resolveTo:ids.a});
+ try{
+  await reload.w.DCGSession.connectGame();
+  assert.deepEqual(reload.scopes,[ids.a]);
+  assert.equal(reload.w.DCGSession.dcgRoute.dcgCode,'k7m2p4');
+ }finally{reload.close();}
+ const mismatch=gamePage({url:game+'/#/boosters?chaine=k7m2p4',saved,resolveTo:ids.b});
+ try{
+  await assert.rejects(mismatch.w.DCGSession.connectGame(),/Contexte DCG différent/);
+  assert.deepEqual(mismatch.sequence,['resolve']);
+  assert.equal(mismatch.w.DCGSession.dcgRoute.dcgId,null);
+ }finally{mismatch.close();}
+});
+
+test('global Streamer bridge retains its null authorization scope across a short draft URL and Twitch callback',async()=>{
+ const first=gamePage({url:game+'/#/streamer?portal_bridge='+ids.ownerA});
+ let saved;
+ try{
+  await first.w.DCGSession.connectGame();
+  first.w.DCGSession.rememberCode(ids.a,'k7m2p4');
+  first.w.history.replaceState(null,'','#/streamer-creation?chaine=k7m2p4');
+  first.w.dispatchEvent(new first.w.HashChangeEvent('hashchange'));
+  assert.equal(first.w.DCGSession.dcgRoute.dcgId,ids.a);
+  assert.deepEqual(first.scopes,[null]);
+  saved=first.binding();
+ }finally{first.close();}
+ const callback=gamePage({url:game+'/?streamer_oauth=return#/streamer-creation',saved,resolveTo:ids.a});
+ try{
+  await callback.w.DCGSession.connectGame();
+  assert.deepEqual(callback.scopes,[null]);
+  assert.equal(callback.w.DCGSession.dcgRoute.dcgId,ids.a);
+  assert.equal(callback.w.location.hash,'#/streamer-creation?chaine=k7m2p4');
+ }finally{callback.close();}
+});
+
+
+test('route filters survive the fixed portal round-trip with the short DCG code',async()=>{
+ const {runInNewContext}=require('node:vm');
+ const cases=[
+  ['catalogue',{collection:ids.b,possession:'owned'}],['communes',{booster:ids.b}],
+  ['marche',{enchere:ids.b}],['echanges',{offre:ids.b}],['actualites',{id:ids.b}],
+  ['streamer-cartes',{personal:'1'}],['laboratoire',{tab:'skins'}],['mes-cartes',{tab:'skins'}]
+ ];
+ for(const [route,fields] of cases){
+  const query=new URLSearchParams({chaine:'k7m2p4',...fields,access_token:'FICTION',ignored:'value'});
+  const location=new URL(game+'/#/'+route+'?'+query), w={};
+  let destination;
+  location.replace=url=>{destination=url;};
+  runInNewContext(source,{URL,URLSearchParams,window:w,location});
+  const clean=w.DCGSession.routeFilters(route,query);
+  assert.deepEqual(Object.fromEntries(clean),fields);
+  const href=new URL(w.DCGSession.href(ids.a,route,{dcgCode:'k7m2p4',...Object.fromEntries(query)}));
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(href.hash.split('?')[1])),{chaine:'k7m2p4',...fields});
+  await assert.rejects(w.DCGSession.connectGame(),/portail/);
+  assert.equal(destination,site+'/#tcg/ouvrir/k7m2p4/'+route+'/'+Object.entries(fields).flat().join('/'));
+ }
+ const d=gamePage();
+ try{
+  const invalid=new URLSearchParams([['enchere',ids.a],['enchere',ids.b],['offre',ids.b]]);
+  assert.equal(d.w.DCGSession.routeFilters('marche',invalid).size,0);
+  assert.equal(d.w.DCGSession.routeFilters('laboratoire',{tab:'offre'}).size,0);
+ }finally{d.close();}
+});
+
+test('a deep-link filter is retained in the verified binding and recovers after OAuth',async()=>{
+ const url=game+'/#/echanges?chaine=k7m2p4&offre='+ids.b+'&portal_bridge='+ids.ownerA;
+ const first=gamePage({url,resolveTo:ids.a});
+ let saved;
+ try{
+  await first.w.DCGSession.connectGame();
+  first.w.history.replaceState(null,'','#/marche?chaine=k7m2p4&enchere='+ids.b+'&ignored=value');
+  first.w.DCGSession.saveRoute();
+  saved=first.binding();
+  assert.equal(JSON.parse(saved).uiHash,'#/marche?chaine=k7m2p4&enchere='+ids.b);
+ }finally{first.close();}
+ const resumed=gamePage({url:game+'/?streamer_oauth=return#/streamer-creation',saved,resolveTo:ids.a});
+ try{
+  await resumed.w.DCGSession.connectGame();
+  assert.equal(resumed.w.location.hash,'#/marche?chaine=k7m2p4&enchere='+ids.b);
+  assert.deepEqual(resumed.scopes,[ids.a]);
+ }finally{resumed.close();}
+});
+
+test('signed-out discovery opens only the anonymous short-code preview',async()=>{
+ const s=page({hash:'#phasmophobia',user:null});
+ try{
+  const child=await s.w.DCGSession.openGame(null,'rejoindre',{dcgCode:'k7m2p4'});
+  assert.equal(child.location.href,game+'/#/rejoindre?chaine=k7m2p4');
+  assert.equal(child.messages.length,0);
+  assert.equal(s.w.sessionStorage.getItem('dcg:portal-approved-windows'),null);
+  assert.ok(!s.calls.some(call=>call.name==='tcg_dcg_join_by_code'));
+ }finally{s.close();}
 });

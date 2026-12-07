@@ -1,10 +1,43 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,tick,until}=require('./helpers/portal-dcg-dom.cjs');
+const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 test('home preserves the existing hero, Pass placement and actual registry; no historical fallback',async()=>{const s=page();try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===2);const root=s.d.querySelector('#dcg-portal-root');assert.match(root.textContent,/Collectionne les Communautés Twitch/);assert.equal(root.querySelectorAll('.portal-role-card').length,2);assert.equal(root.querySelectorAll('[data-dcg]').length,2);assert.ok(root.querySelector('#daily-pass-root').compareDocumentPosition(root.querySelector('#dcg-annuaire'))&4);assert.ok(s.calls.some(c=>c.name==='tcg_portal_directory'));assert.ok(s.calls.some(c=>c.name==='tcg_portal'&&c.args.p_action==='memberships'));assert.doesNotMatch(read('public/modules/dcg/config.js'),/99977368|accountSpaceId|spaces:|discoveryOwner|deadelustv['"]/i);}finally{s.close();}});
 test('Mes DCG is personal, never joins through a read and does not require creating a card',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===1);assert.equal(s.d.querySelector('[data-dcg]').dataset.dcg,ids.a);assert.ok(!s.calls.some(c=>c.name==='tcg_ensure_my_viewer'||c.args.p_action==='join'));await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);}finally{s.close();}});
 test('anonymous account access reuses the site login and public discovery',async()=>{const s=page({user:null});try{await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,2);s.d.querySelector('[data-portal-login]').click();assert.equal(s.signed,1);}finally{s.close();}});
 test('empty and unavailable directory never invent a central community',async()=>{for(const fail of [false,true]){const s=page({user:null,directory:[],rpc:(n,a,normal)=>n==='tcg_portal_directory'?(fail?{data:null,error:Error('private diagnostic')}:{data:[],error:null}):normal(n,a)});try{await tick();assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,0);assert.match(s.d.querySelector('#dcg-decouverte').textContent,fail?/indisponible/:/Aucune communauté/);assert.doesNotMatch(s.d.querySelector('#dcg-decouverte').textContent,/private diagnostic|DeadelusTV/);}finally{s.close();}}});
 test('search is global, accent insensitive and keeps personal cards unchanged',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);s.d.querySelector('[data-portal-search-open]').click();const field=s.d.querySelector('[data-portal-search]');field.value='ETOILE';field.dispatchEvent(new s.w.Event('input',{bubbles:true}));assert.equal(s.d.querySelectorAll('[data-portal-search-result]').length,1);assert.match(s.d.querySelector('[data-portal-search-results]').textContent,/Étoile A/);assert.equal(s.d.querySelectorAll('[data-dcg]').length,1);assert.equal(s.d.querySelector('[data-portal-search]'),field);s.d.querySelector('[data-portal-search-close]').click();assert.equal(s.d.querySelector('dialog').open,false);}finally{s.close();}});
+test('registry, directory, search and return links display the canonical short scope',async()=>{
+ const s=page({user:ids.onlyA,search:'?dcg_return='+ids.a});
+ try{
+  await until(()=>s.d.querySelector('[data-portal-return] a')&&s.d.querySelector('[data-dcg]')&&s.d.querySelector('[data-discovery-dcg]'));
+  const member=s.d.querySelector('[data-dcg]'),directory=s.d.querySelector('[data-discovery-dcg="'+ids.a+'"]');
+  assert.equal(new URL(member.href).hash,'#/boosters?chaine='+codes.a);
+  assert.equal(new URL(directory.href).hash,'#/rejoindre?chaine='+codes.a);
+  assert.equal(s.d.querySelector('[data-portal-return] a').href,member.href);
+  assert.equal(new URL(s.w.location.href).searchParams.get('dcg_return'),codes.a);
+  s.d.querySelector('[data-portal-search-open]').click();
+  assert.equal(s.d.querySelector('[data-portal-search-result="'+ids.a+'"]').href,directory.href);
+  assert.ok(s.calls.some(c=>c.name==='tcg_dcg_route_codes'&&c.args.p_dcg_ids.includes(ids.a)));
+ }finally{s.close();}
+});
+test('a missing route migration retains the legacy URL without inventing codes',async()=>{
+ const s=page({rpc:(name,args,normal)=>name==='tcg_dcg_route_codes'?{error:{code:'PGRST202'}}:normal(name,args)});
+ try{
+  await until(()=>s.d.querySelector('[data-dcg]')&&s.d.querySelector('[data-discovery-dcg]'));
+  assert.equal(new URL(s.d.querySelector('[data-dcg="'+ids.a+'"]').href).hash,'#/boosters?dcg='+ids.a);
+  assert.equal(new URL(s.d.querySelector('[data-discovery-dcg="'+ids.a+'"]').href).hash,'#/rejoindre?dcg='+ids.a);
+ }finally{s.close();}
+});
+test('anonymous discovery opens the short invitation preview without a session bridge',async()=>{
+ const s=page({user:null});
+ try{
+  await until(()=>s.d.querySelector('[data-discovery-dcg="'+ids.a+'"]'));
+  s.d.querySelector('[data-discovery-dcg="'+ids.a+'"]').click();
+  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+  assert.equal(new URL(s.windows[0].location.href).hash,'#/rejoindre?chaine='+codes.a);
+  assert.equal(s.signed,0);
+  assert.ok(!s.calls.some(c=>c.name==='tcg_dcg_join_by_code'||c.args.p_action==='join'));
+ }finally{s.close();}
+});
 test('stock, XP and live use each explicit DCG and preserve unknown live states',async()=>{const s=page();try{await until(()=>s.d.querySelector('[data-dcg="'+ids.a+'"] [data-portal-stock="alkahest"]')?.textContent==='200');await until(()=>s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-stock="alkahest"]')?.textContent==='300');assert.equal(s.d.querySelector('[data-dcg="'+ids.a+'"] [data-portal-stock="booster"]').textContent,'7');assert.equal(s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-stock="booster"]').textContent,'9');await until(()=>!s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-live]').hidden);assert.equal(s.d.querySelector('[data-dcg="'+ids.a+'"] [data-portal-live]').hidden,true);assert.deepEqual(new Set(s.calls.filter(c=>c.args.p_rpc==='tcg_my_xp').map(c=>c.args.p_dcg_id)),new Set([ids.a,ids.b]));}finally{s.close();}});
 test('profile home preserves detailed Pass and four personal statistics with evidence period',async()=>{const s=page({hash:'#tcg/mon-compte'});try{await until(()=>s.d.querySelectorAll('.portal-stat-card').length===4);assert.equal(s.d.querySelectorAll('[data-general-xp]').length,1);assert.equal(s.passes.at(-1).opts.view,'details');assert.match(s.d.querySelector('[data-portal-stats]').textContent,/12|120/);assert.match(s.d.querySelector('[data-portal-stats]').textContent,/depuis le/);assert.ok(s.calls.some(c=>c.name==='tcg_portal_stats'));}finally{s.close();}});
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
@@ -12,7 +45,7 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'viewer-invite-2','portal-client':'dcg-block3-1',profile:'dcg-block3-1',common:'dcg-block3-1',portal:'viewer-invite-2'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-route-code-1','portal-client':'dcg-route-code-1',profile:'dcg-route-code-1',common:'dcg-route-code-1',portal:'dcg-route-code-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -67,26 +100,25 @@ test('short invitation previews the community then resumes the same route throug
   s.d.querySelector('#dcg-portal-root [data-portal-login]').click();
   assert.equal(s.signed,1);
   await s.auth(ids.shared);
-  s.w.dispatchEvent(new s.w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:true,userId:ids.shared}}));
   s.d.querySelector('[data-portal-invitation-continue]').click();
   await until(()=>s.windows[0]?.location.href.startsWith('https://'));
   const url=new URL(s.windows[0].location.href), params=new URLSearchParams(url.hash.split('?')[1]);
   assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');
   assert.equal(url.search,'');
   assert.equal(url.hash.split('?')[0],'#/rejoindre');
-  assert.equal(params.get('dcg'),ids.a);
+  assert.equal(params.get('dcg'),null);
   assert.equal(params.get('chaine'),'k7m2p4');
   assert.match(params.get('portal_bridge'),/^[0-9a-f-]{36}$/);
   assert.equal(params.get('invitation'),null);
   assert.doesNotMatch(url.href,/access_token|refresh_token|FICTION|NEVER_/);
-  assert.equal(s.calls.length,1);
+  assert.deepEqual(s.calls.map(({name})=>name),['tcg_dcg_invitation_by_code','tcg_dcg_invitation_by_code']);
  }finally{s.close();}
 });
 
-test('legacy invitation retains its UUID pair and rejects another or closed community',async()=>{
+test('legacy invitation validates its UUID pair before upgrading the destination to a short code',async()=>{
  for(const [dcg,registration_open,allowed] of [[ids.a,true,true],[ids.b,true,false],[ids.a,false,false]]){
-  const s=page({hash:'#tcg/rejoindre/'+ids.a+'/'+ids.ownerA,rpc:(name,args)=>{
-   assert.equal(name,'tcg_dcg_invitation');
+  const s=page({hash:'#tcg/rejoindre/'+ids.a+'/'+ids.ownerA,rpc:(name,args,normal)=>{
+   if(name!=='tcg_dcg_invitation')return normal(name,args);
    assert.equal(args.p_dcg_id,ids.a);
    assert.equal(args.p_invitation,ids.ownerA);
    return {data:{dcg_id:dcg,display_name:'Étoile A',registration_open,launched:false},error:null};
@@ -99,9 +131,62 @@ test('legacy invitation retains its UUID pair and rejects another or closed comm
    link.click();
    await until(()=>s.windows[0]?.location.href.startsWith('https://'));
    const params=new URLSearchParams(new URL(s.windows[0].location.href).hash.split('?')[1]);
-   assert.equal(params.get('dcg'),ids.a);
-   assert.equal(params.get('invitation'),ids.ownerA);
-   assert.equal(params.get('chaine'),null);
+   assert.equal(params.get('dcg'),null);
+   assert.equal(params.get('invitation'),null);
+   assert.equal(params.get('chaine'),codes.a);
+  }finally{s.close();}
+ }
+});
+
+test('fresh scoped URL can resume through login even when the community has closed registration',async()=>{
+ const path='#tcg/ouvrir/'+codes.b+'/catalogue/collection/'+ids.ownerB+'/possession/owned';
+ const s=page({hash:path,user:null,rpc:(name,args,normal)=>name==='tcg_dcg_invitation_by_code'
+  ?{data:{dcg_id:ids.b,display_name:'Boréal B',registration_open:false,launched:true},error:null}:normal(name,args)});
+ try{
+  await until(()=>s.d.querySelector('#dcg-portal-root [data-portal-login]'));
+  assert.match(s.d.querySelector('#dcg-portal-root h1').textContent,/Ouvrir Boréal B/);
+  assert.doesNotMatch(s.d.querySelector('#dcg-portal-root').textContent,/Les inscriptions sont ouvertes/);
+  s.d.querySelector('#dcg-portal-root [data-portal-login]').click();
+  assert.equal(s.signed,1);
+  assert.equal(s.w.location.hash,path);
+  await s.auth(ids.shared);
+  s.d.querySelector('[data-portal-invitation-continue]').click();
+  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+  const url=new URL(s.windows[0].location.href),params=new URLSearchParams(url.hash.split('?')[1]);
+  assert.equal(url.hash.split('?')[0],'#/catalogue');
+  assert.equal(params.get('chaine'),codes.b);
+  assert.equal(params.get('dcg'),null);
+  assert.equal(params.get('collection'),ids.ownerB);
+  assert.equal(params.get('possession'),'owned');
+  assert.ok(params.get('portal_bridge'));
+  assert.deepEqual(s.calls.map(({name})=>name),['tcg_dcg_invitation_by_code','tcg_dcg_invitation_by_code']);
+ }finally{s.close();}
+});
+
+test('resume refuses unknown routes and route parameters before any lookup',async()=>{
+ for(const tail of ['https://example.invalid','rejoindre','catalogue/booster/'+ids.a,'catalogue/possession/owned/possession/owned']){
+  const s=page({hash:'#tcg/ouvrir/'+codes.a+'/'+tail,user:null});
+  try{
+   await tick();
+   assert.match(s.d.querySelector('#dcg-portal-root').textContent,/Lien indisponible/);
+   assert.equal(s.calls.length,0);
+   assert.equal(s.windows.length,0);
+  }finally{s.close();}
+ }
+});
+
+test('notification links resume the market, trade or news entry with its original filter',async()=>{
+ for(const [route,key] of [['marche','enchere'],['echanges','offre'],['actualites','id']]){
+  const s=page({hash:'#tcg/ouvrir/'+codes.a+'/'+route+'/'+key+'/'+ids.ownerA});
+  try{
+   await until(()=>s.d.querySelector('[data-portal-invitation-continue]'));
+   s.d.querySelector('[data-portal-invitation-continue]').click();
+   await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+   const url=new URL(s.windows[0].location.href),params=new URLSearchParams(url.hash.split('?')[1]);
+   assert.equal(url.hash.split('?')[0],'#/'+route);
+   assert.equal(params.get('chaine'),codes.a);
+   assert.equal(params.get(key),ids.ownerA);
+   assert.equal(params.get('dcg'),null);
   }finally{s.close();}
  }
 });

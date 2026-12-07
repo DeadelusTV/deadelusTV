@@ -14,7 +14,7 @@
  function personal(){
   if(!owner)return '<p>Connecte-toi avec Twitch pour retrouver tes cartes et tes portefeuilles.</p>';
   if(!state)return '<p>Rejoins un DCG et accepte le règlement en vigueur pour utiliser les collections communes.</p><a class="button-outline" href="#tcg">Retrouver les communautés →</a>';
-  const boosters=state.boosters.map(b=>'<a class="button-primary" href="'+esc(window.DCGSession.href(b.wallet_dcg,'communes',{booster:b.id}))+'">Ouvrir mon booster commun →</a>').join('')||'<p>Aucun booster commun à ouvrir.</p>';
+  const boosters=state.boosters.map(b=>'<a class="button-primary" href="'+esc(window.DCGSession.href(b.wallet_dcg,'communes',{booster:b.id,dcgCode:b.dcgCode}))+'">Ouvrir mon booster commun →</a>').join('')||'<p>Aucun booster commun à ouvrir.</p>';
   const copies=state.copies.map(c=>'<article class="portal-owned-card">'+card(c.display)+'<p>'+esc(c.display.name)+'</p></article>').join('')||'<p>Aucune carte commune possédée.</p>';
   const trades=state.trades.map(t=>'<article><p>Échange de deux cartes communes à rareté égale</p>'+(t.recipient===owner?'<button class="button-primary" data-common-command="accept_trade" data-id="'+esc(t.id)+'">Accepter</button>':'')+'<button class="button-outline" data-common-command="cancel_trade" data-id="'+esc(t.id)+'">Annuler</button></article>').join('');
   const votes=state.ballots.map(b=>'<form data-common-vote="'+esc(b.id)+'"><h3>'+esc(b.title)+'</h3><p>Une voix définitive par propriétaire Streamer. Le scrutin ne publie aucune collection automatiquement.</p><label>Collection<select name="choice" required>'+b.options.map(id=>'<option value="'+esc(id)+'"'+(b.choice===id?' selected':'')+'>'+esc(b.labels?.[id]||'Collection indisponible')+'</option>').join('')+'</select></label><button class="button-outline" '+(!state.can_vote||b.choice||operation?'disabled':'')+'>'+(b.choice?'Vote enregistré':'Confirmer mon vote')+'</button></form>').join('')||'<p>Aucun vote ouvert.</p>';
@@ -46,6 +46,11 @@
     if(results[0].status==='fulfilled')state=results[0].value;
     if(results[1].status==='fulfilled')spaces=results[1].value;
     if(results[2].status==='fulfilled')admin=results[2].value;
+    if(state?.boosters.length){
+     const codes=new Map(spaces.map(space=>[space.id,space.dcgCode]));
+     const extra=await c.routeCodes(state.boosters.filter(b=>!codes.has(b.wallet_dcg)).map(b=>b.wallet_dcg));if(!valid(run,id))return;
+     state={...state,boosters:state.boosters.map(b=>({...b,dcgCode:codes.get(b.wallet_dcg)||extra.get(b.wallet_dcg)}))};
+    }
    }
    paint();
   }catch{if(host?.isConnected&&run===serial){error='Lecture des collections communes indisponible.';paint();}}
