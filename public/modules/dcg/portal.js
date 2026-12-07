@@ -86,13 +86,13 @@
       <p>Rejoins les constellations de tes streamers préférés, et collectionne leurs cartes. Découvre des cartes exclusives au fil des événements et des nouvelles collections !</p>
     </div>
     <div class="portal-roles">
-      <div class="portal-role-card portal-role-streamer">
+      <button class="portal-role-card portal-role-streamer" type="button" data-portal-streamer>
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
           <rect x="24" y="7" width="16" height="32" rx="8"/>
           <path d="M17 30a15 15 0 0 0 30 0M32 45v10m-9 0h18M14 15a13 13 0 0 0 0 12m36-12a13 13 0 0 1 0 12"/>
         </svg>
-        <span>Je suis Streamer</span>
-      </div>
+        <span data-portal-streamer-label>Je suis Streamer</span>
+      </button>
       <button class="portal-role-card" type="button" data-portal-viewer${hideViewerRole()?' hidden':''}>
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
           <path d="M5 32s10-16 27-16 27 16 27 16-10 16-27 16S5 32 5 32Z"/>
@@ -101,6 +101,7 @@
         <span>Je suis Viewer</span>
       </button>
     </div>
+    <p data-portal-streamer-status role="status" hidden></p>
   </section>
     ${pass()}<section class="portal-directory" id="dcg-annuaire" aria-labelledby="dcg-directory-title"><div class="portal-section-top"><div><span class="overline">MES COMMUNAUTÉS</span><h2 id="dcg-directory-title">Mes DCG</h2><p>Retrouve les communautés où tu joues.</p></div>${directoryActions()}</div><div class="portal-spaces" data-portal-spaces>${directory()}</div></section>
     <section class="portal-discovery" id="dcg-decouverte" aria-labelledby="dcg-discovery-title">${discoveryContents()}</section>${searchDialog()}`;
@@ -334,6 +335,7 @@
   function paintMySpaces(){if(currentPage!=='accueil')return;
     const viewer=root.querySelector('[data-portal-viewer]');
     if(viewer)viewer.hidden=hideViewerRole();
+    paintStreamerEntry();
     if(!accountUser||!mySpaces.length)clearStocks();mountGeneralXP();const list=root.querySelector('[data-portal-spaces]');const html=directory();if(list&&directoryStates.get(list)!==html){list.innerHTML=html;directoryStates.set(list,html);}stockWidget?.sync();syncLive();}
   async function readSpaceXP(client,run,userId){
     await Promise.allSettled(mySpaces.map(async space=>{try{
@@ -347,6 +349,38 @@
   const viewerReturnKey='dcg-viewer-directory-until';
   let viewerUntil=0;
   try{viewerUntil=Number(sessionStorage.getItem(viewerReturnKey));}catch{}
+  const streamerReturnKey='dcg-streamer-entry-until';
+  let streamerUntil=0,streamerOpening=false,streamerError='';
+  try{streamerUntil=Number(sessionStorage.getItem(streamerReturnKey));}catch{}
+  function rememberStreamer(until){
+    streamerUntil=until;
+    try{
+      if(until)sessionStorage.setItem(streamerReturnKey,String(until));
+      else sessionStorage.removeItem(streamerReturnKey);
+    }catch{}
+  }
+  function paintStreamerEntry(){
+    const node=root.querySelector('[data-portal-streamer]'),status=root.querySelector('[data-portal-streamer-status]');
+    if(!node||!status)return;
+    node.disabled=streamerOpening;
+    node.querySelector('[data-portal-streamer-label]').textContent=streamerUntil>Date.now()&&
+      (accountUser||window.DEADELUSTV_AUTH?.userId)?'Continuer en Streamer':'Je suis Streamer';
+    status.hidden=!streamerError;status.textContent=streamerError;
+  }
+  async function enterStreamer(){
+    if(streamerOpening)return;
+    streamerOpening=true;streamerError='';paintStreamerEntry();
+    try{
+      if(accountUser||window.DEADELUSTV_AUTH?.userId){
+        await window.DCGSession.openGame(null,'streamer');
+        rememberStreamer(0);
+      }else{
+        rememberStreamer(Date.now()+15*60*1000);
+        if(await window.DEADELUSTV_AUTH.signIn()===false)rememberStreamer(0);
+      }
+    }catch{streamerError='L’espace Streamer n’a pas pu s’ouvrir. Autorise le nouvel onglet et réessaie.';}
+    finally{streamerOpening=false;paintStreamerEntry();}
+  }
   function rememberViewer(until){
     viewerUntil=until;
     try{
@@ -406,7 +440,15 @@
     invitation=null;
     currentPage=parts[0]==='mon-compte'?'mon-compte':pages.includes(page)?page:'accueil';
     accountUser=null;accountError=false;accountLoading=currentPage==='mon-compte';mySpaces=[];myError=false;myLoading=currentPage==='accueil'&&hasSessionHint();paint();
-    if(currentPage==='accueil')void loadDiscovery();
+    if(currentPage==='accueil'){
+      const current=new URL(location.href);
+      if(current.searchParams.get('streamer_entry')==='1'){
+        rememberStreamer(Date.now()+15*60*1000);
+        current.searchParams.delete('streamer_entry');
+        history.replaceState(history.state,'',current.href);
+      }
+      paintStreamerEntry();void loadDiscovery();
+    }
     if(accountLoading)void readAccount(run);
     if(myLoading)void readMySpaces(run);
   }
@@ -439,6 +481,7 @@
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
     if(event.target.closest('[data-portal-invitation-continue]'))void openInvitation();
     if(event.target.closest('[data-portal-viewer]'))void enterViewer();
+    if(event.target.closest('[data-portal-streamer]'))void enterStreamer();
     if(event.target.closest('[data-portal-login]'))void window.DEADELUSTV_AUTH?.signIn();
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();

@@ -4,7 +4,7 @@ function gamePage({url=game+'/#/boosters?dcg='+ids.a+'&portal_bridge='+ids.owner
  const dom=new JSDOM('',{url,runScripts:'outside-only'}),w=dom.window;let sid=ids.admin,reads=0;
  w.crypto.randomUUID=crypto.randomUUID;const token=()=>['eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9',Buffer.from(JSON.stringify({session_id:sid})).toString('base64url'),'FICTION'].join('.');
  const portal={closed,postMessage(m,origin){assert.equal(origin,site);if(m.action!=='read')return;reads++;queueMicrotask(()=>{const event=new w.MessageEvent('message',{origin:site,data:{kind:'dcg-session-response',nonce:m.nonce,request:m.request,session:{access_token:token(),session_id:sid,expires_at:9999999999,user:{id:ids.shared}}}});Object.defineProperty(event,'source',{value:portal});w.dispatchEvent(event);});}};
- Object.defineProperty(w,'opener',{value:portal});w.fetch=async(u,init)=>{assert.equal(u,'https://eodtxlhnfzyapkyvvxdi.supabase.co/auth/v1/user');assert.equal(init.headers.Authorization,'Bearer '+token());return{ok:true,json:async()=>({id:ids.shared,user_metadata:{preferred_username:'Viewer fictif'}})};};
+ Object.defineProperty(w,'opener',{value:portal});w.fetch=async(u,init)=>{assert.equal(u,'https://supabase.deadelustv.com/auth/v1/user');assert.equal(init.headers.Authorization,'Bearer '+token());return{ok:true,json:async()=>({id:ids.shared,user_metadata:{preferred_username:'Viewer fictif'}})};};
  if(saved)w.sessionStorage.setItem('dcg:portal-window-binding',saved);w.eval(source);
  return{w,dom,get reads(){return reads;},binding:()=>w.sessionStorage.getItem('dcg:portal-window-binding'),changeSession(){sid=ids.ownerB;},close(){dom.window.close();}};
 }
