@@ -45,6 +45,14 @@
 #page-tcg .portal-role-card > span{position:relative;white-space:nowrap;}
 #page-tcg [data-portal-viewer][hidden]{display:none;}
 #page-tcg [data-portal-viewer]{cursor:pointer;}
+#page-tcg [data-portal-search-open]{
+  transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease;
+}
+#page-tcg [data-portal-search-open]:enabled:is(:hover,:focus-visible){
+  border-color:var(--gold-light);
+  background-color:#211d17;
+  box-shadow:0 0 16px color-mix(in srgb,var(--gold-light) 24%,transparent);
+}
 #page-tcg .portal-search-pulse{animation:portal-search-pulse 850ms ease-out 500ms 2;}
 @keyframes portal-search-pulse{50%{box-shadow:0 0 0 6px #eac58060;}}
 @media(prefers-reduced-motion:reduce){#page-tcg .portal-search-pulse{animation-name:portal-search-highlight;}@keyframes portal-search-highlight{from,to{outline:2px solid var(--gold-light);}}}
@@ -251,7 +259,7 @@
 }
 @media (prefers-reduced-motion:reduce){
 #page-tcg .portal-space,#page-tcg .portal-streamer-pill,#page-tcg .portal-role-card,#page-tcg .portal-role-card::before{transition: none;}
-#page-tcg .dcg-portal-nav a,#page-tcg .dcg-portal-nav a::before{transition:none;}
+#page-tcg .dcg-portal-nav a,#page-tcg .dcg-portal-nav a::before,#page-tcg [data-portal-search-open]{transition:none;}
 }
 
 
