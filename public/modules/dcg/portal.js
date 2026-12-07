@@ -4,6 +4,8 @@
   const root=document.getElementById('dcg-portal-root');if(!root)return;
   const config=window.DEADELUSTV_DCG_CONFIG;
   let accountSection='accueil';
+  let invitation=null;
+  const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
   let currentPage=null,generation=0,accountUser=null,accountLoading=false,accountError=false;
   let latestStatsRequest=0;
   let xpWidget=null,xpHost=null,xpUser=null;
@@ -215,7 +217,57 @@
     }
   }
   const common=()=>'<section data-common-root></section>';
-  const renderers = {accueil:home, regles:rules, 'mon-compte':account, 'collections-communes':common};
+  function routeInvitation(parts){
+    const [,first,second]=parts;
+    if(parts.length===2&&/^[a-z0-9]{6}$/i.test(first)&&/[a-z]/i.test(first))return {code:first.toLowerCase()};
+    if(parts.length===3&&uuid(first)&&uuid(second))return {dcg:first,token:second};
+    if(parts.length===3&&first==='chaine'&&/^[0-9]{1,32}$/.test(second))return {channel:second};
+    return null;
+  }
+  function invitationPage(){
+    const view=invitation;
+    if(view?.loading)return heading('INVITATION VIEWER','Rejoindre un DCG')+'<p role="status">Vérification de l’invitation…</p>';
+    if(!view?.data)return heading('INVITATION VIEWER','Invitation indisponible')+'<p>Ce lien ne donne accès à aucune inscription.</p><a class="button-outline" href="#tcg">Retour au portail</a>';
+    const h=heading('INVITATION VIEWER','Rejoindre '+esc(view.data.display_name));
+    if(!view.data.registration_open)return h+'<p>Les inscriptions de ce DCG sont fermées.</p>';
+    const action=view.userId?'<button class="button-primary" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>Continuer vers le DCG</button>'
+      :'<button class="button-primary" data-portal-login>Connexion avec Twitch</button>';
+    return h+'<section class="panel portal-message"><p>Les inscriptions sont ouvertes. Tu pourras choisir de créer ta carte Viewer après avoir rejoint ce DCG.</p>'+action+
+      (view.error?'<p role="alert">'+esc(view.error)+'</p>':'')+'</section>';
+  }
+  async function loadInvitation(run,view){
+    try{
+      const client=await window.DEADELUSTV_AUTH.getClient();
+      const entry=view.entry;
+      const reply=entry.code?await client.rpc('tcg_dcg_invitation_by_code',{p_code:entry.code}):entry.token
+        ?await client.rpc('tcg_dcg_invitation',{p_dcg_id:entry.dcg,p_invitation:entry.token}):await client.rpc('tcg_portal_directory');
+      if(reply.error)throw reply.error;
+      let data=reply.data;
+      if(entry.channel){
+        const matches=Array.isArray(data)?data.filter(item=>item?.broadcaster_id===entry.channel):[];
+        data=matches.length===1?matches[0]:null;
+      }
+      if(!uuid(data?.dcg_id)||typeof data.display_name!=='string'||typeof data.registration_open!=='boolean'||entry.dcg&&data.dcg_id!==entry.dcg)throw Error('Invitation invalide');
+      const session=await client.auth.getSession().catch(()=>null);
+      if(run!==generation||currentPage!=='rejoindre')return;
+      view.data=data;
+      view.userId=session?.data?.session?.user?.id||null;
+    }catch{
+      if(run!==generation||currentPage!=='rejoindre')return;
+      view.data=null;
+    }
+    view.loading=false;paint();
+  }
+  async function openInvitation(){
+    const view=invitation;
+    if(currentPage!=='rejoindre'||!view?.data?.registration_open||!view.userId||view.opening)return;
+    view.opening=true;view.error='';paint();
+    try{
+      await window.DCGSession.openGame(view.data.dcg_id,'rejoindre',{inviteCode:view.entry.code,invitation:view.entry.token});
+    }catch(error){view.error=error.message||'Impossible d’ouvrir le DCG.';}
+    finally{if(currentPage==='rejoindre'&&invitation===view){view.opening=false;paint();}}
+  }
+  const renderers = {accueil:home, regles:rules, 'mon-compte':account, 'collections-communes':common, rejoindre:invitationPage};
   const nav = () => '<nav class="dcg-portal-nav" aria-label="Navigation du portail DCG">'+pages.map(page=>'<a href="'+(page==='accueil'?'#tcg':'#tcg/'+page)+'"'+(page===currentPage?' aria-current="page"':'')+'>'+titles[page]+'</a>').join('')+'</nav>';
   function mountGeneralXP(){
     const profile=currentPage==='mon-compte'&&accountSection==='accueil';
@@ -343,13 +395,22 @@
     closeSearch(false);
     if(page==='connexion-pass')window.history.replaceState(window.history.state,'','#tcg');
     const parts=page.split('/');accountSection=parts[0]==='mon-compte'&&['constellations','cartes'].includes(parts[1])?parts[1]:'accueil';
-    const run=++generation;currentPage=parts[0]==='mon-compte'?'mon-compte':pages.includes(page)?page:'accueil';
+    const run=++generation;
+    if(parts[0]==='rejoindre'){
+      currentPage='rejoindre';accountUser=null;
+      const entry=routeInvitation(parts);
+      invitation={entry,loading:Boolean(entry)};
+      paint();if(entry)void loadInvitation(run,invitation);
+      return;
+    }
+    invitation=null;
+    currentPage=parts[0]==='mon-compte'?'mon-compte':pages.includes(page)?page:'accueil';
     accountUser=null;accountError=false;accountLoading=currentPage==='mon-compte';mySpaces=[];myError=false;myLoading=currentPage==='accueil'&&hasSessionHint();paint();
     if(currentPage==='accueil')void loadDiscovery();
     if(accountLoading)void readAccount(run);
     if(myLoading)void readMySpaces(run);
   }
-  function cancel(){window.DCGCommon?.unmount();clearLive();clearStocks();clearPassGain();window.DCGProfile?.unmount();window.DCGDailyPass?.unmount();xpWidget?.destroy();xpWidget=null;xpHost=null;xpUser=null;closeSearch(false);generation++;currentPage=null;accountUser=null;mySpaces=[];myLoading=false;myError=false;accountLoading=false;accountError=false;root.replaceChildren();}
+  function cancel(){window.DCGCommon?.unmount();clearLive();clearStocks();clearPassGain();window.DCGProfile?.unmount();window.DCGDailyPass?.unmount();xpWidget?.destroy();xpWidget=null;xpHost=null;xpUser=null;closeSearch(false);generation++;currentPage=null;invitation=null;accountUser=null;mySpaces=[];myLoading=false;myError=false;accountLoading=false;accountError=false;root.replaceChildren();}
   function updateSearch(field){const results=root.querySelector('[data-portal-search-results]');if(results)results.innerHTML=searchResults(field.value);}
   root.addEventListener('input',event=>{if(event.target.matches('[data-portal-search]'))updateSearch(event.target);});
   root.addEventListener('submit',event=>{if(event.target.matches('[data-portal-search-form]')){event.preventDefault();updateSearch(event.target.querySelector('input'));}});
@@ -376,13 +437,16 @@
     if(event.target.closest('[data-portal-search-close]'))closeSearch();
     if(event.target.closest('[data-portal-search-result]'))closeSearch(false);
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
+    if(event.target.closest('[data-portal-invitation-continue]'))void openInvitation();
     if(event.target.closest('[data-portal-viewer]'))void enterViewer();
     if(event.target.closest('[data-portal-login]'))void window.DEADELUSTV_AUTH?.signIn();
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();
     if(event.target.closest('[data-portal-my-retry]')){myLoading=true;myError=false;paintMySpaces();void readMySpaces(++generation);}
   });
-  window.addEventListener('deadelustv:auth-change',event=>{signedInHint=event.detail?.authenticated===true;accountUser=null;mySpaces=[];myError=false;if(currentPage==='mon-compte')render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);else if(currentPage==='accueil'){const run=++generation;myLoading=signedInHint;paintMySpaces();if(myLoading)void readMySpaces(run);}});
+  window.addEventListener('deadelustv:auth-change',event=>{signedInHint=event.detail?.authenticated===true;
+    if(currentPage==='rejoindre'&&invitation){invitation.userId=signedInHint?event.detail.userId:null;paint();return;}
+    accountUser=null;mySpaces=[];myError=false;if(currentPage==='mon-compte')render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);else if(currentPage==='accueil'){const run=++generation;myLoading=signedInHint;paintMySpaces();if(myLoading)void readMySpaces(run);}});
   window.addEventListener('tcg:daily-pass-change',event=>{
     if(event.detail?.gains?.length)void loadProfileStats();
     if(currentPage==='accueil'&&accountUser&&event.detail?.gains?.length){

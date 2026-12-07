@@ -9,6 +9,22 @@
  if(test&&[site,game].some(value=>{const u=new URL(value);return u.protocol!=='http:'||!['127.0.0.1','localhost'].includes(u.hostname);}))throw Error('Origines locales explicites requises.');
  const project='https://eodtxlhnfzyapkyvvxdi.supabase.co',key='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
  const uid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+ const inviteCode=x=>typeof x==='string'&&/^[a-z0-9]{6}$/i.test(x)&&/[a-z]/i.test(x);
+ function invitePath(code,dcg,invitation){
+  if(inviteCode(code)&&(!dcg||uid(dcg))&&!invitation)return 'tcg/rejoindre/'+code.toLowerCase();
+  if(!code&&uid(dcg)&&uid(invitation))return 'tcg/rejoindre/'+dcg+'/'+invitation;
+  if(typeof code==='string'&&/^[0-9]{1,32}$/.test(code)&&!dcg&&!invitation)return 'tcg/rejoindre/chaine/'+code;
+  return null;
+ }
+ function returnToInvitation(code,dcg,invitation){
+  const path=invitePath(code,dcg,invitation);if(!path)return false;
+  const url=new URL(site);url.hash=path;location.assign(url.href);return true;
+ }
+ function guestInvitation(params){
+  if(location.hash.split('?')[0]!=='#/rejoindre'||[...params.keys()].some(k=>!['chaine','dcg','invitation'].includes(k)||params.getAll(k).length!==1))return false;
+  return Boolean(invitePath(params.get('chaine'),params.get('dcg'),params.get('invitation')));
+ }
+ let viewerBridgeReady=false;
  const peers=new Map();let epoch=0;
  const globalRoutes=new Set(['streamer','admin','admin-cartes','admin-collections']);
  const bridgeKey='dcg:portal-window-binding';
@@ -22,18 +38,27 @@
  function safeHash(){
   const [route,query='']=location.hash.split('?');if(!/^#\/[a-z-]+$/.test(route))return '#/streamer';
   const from=new URLSearchParams(query),to=new URLSearchParams();for(const key of ['dcg','collection','booster'])if(uid(from.get(key)))to.set(key,from.get(key));
+  if(route==='#/rejoindre'){
+   if(inviteCode(from.get('chaine')))to.set('chaine',from.get('chaine').toLowerCase());
+   if(uid(from.get('invitation')))to.set('invitation',from.get('invitation'));
+  }
   if(from.get('possession')==='owned')to.set('possession','owned');return route+(to.size?'?'+to:'');
  }
  function href(id,path='boosters',options={}){
   if(!(uid(id)||id===null&&globalRoutes.has(path))||!['boosters','profil','catalogue','streamer','admin','admin-cartes','admin-collections','streamer-creation','rejoindre','communes'].includes(path))throw Error('Destination DCG invalide.');
   return game+'/#/'+path+'?'+new URLSearchParams({...id?{dcg:id}:path.startsWith('admin')?{central:'1'}:{},...(path==='communes'&&uid(options.booster)?{booster:options.booster}:{}),
-   ...(path==='catalogue'&&uid(options.collection)?{collection:options.collection}:{}),...(path==='catalogue'&&options.possession==='owned'?{possession:'owned'}:{})});
+   ...(path==='catalogue'&&uid(options.collection)?{collection:options.collection}:{}),...(path==='catalogue'&&options.possession==='owned'?{possession:'owned'}:{}),
+   ...(path==='rejoindre'&&inviteCode(options.inviteCode)?{chaine:options.inviteCode.toLowerCase()}:{}),
+   ...(path==='rejoindre'&&uid(options.invitation)&&!inviteCode(options.inviteCode)?{invitation:options.invitation}:{})});
  }
  async function openGame(id,path='boosters',options={}){
   const nonce=crypto.randomUUID(),url=new URL(href(id,path,options));url.hash+='&portal_bridge='+nonce;
   const child=window.open('about:blank','dcg-'+nonce);if(!child)throw Error('Autorise l’ouverture du DCG dans un nouvel onglet.');
   try{const client=await window.DEADELUSTV_AUTH.getClient(),r=await client.auth.getUser();
-   if(r.error||!uid(r.data?.user?.id)){child.location.href=href(id,path,options);return child;}
+   if(r.error||!uid(r.data?.user?.id)){
+    if(path==='rejoindre'&&(inviteCode(options.inviteCode)||uid(options.invitation)))throw Error('Connecte-toi au portail pour poursuivre cette invitation.');
+    child.location.href=href(id,path,options);return child;
+   }
    for(const [target]of peers)if(target.closed)peers.delete(target);
    if(peers.size>=64)throw Error('Ferme un ancien onglet DCG avant de continuer.');
    const p={nonce,dcg:id,actor:r.data.user.id,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
@@ -69,23 +94,26 @@
    let u;try{u=new URL(link.href);}catch{return;}if(u.origin!==game)return;
    const [route,query='']=u.hash.slice(2).split('?'),id=new URLSearchParams(query).get('dcg');if(!uid(id)&&!(globalRoutes.has(route)&&id===null))return;
    const p=new URLSearchParams(query);
-   e.preventDefault();void openGame(id,route,{booster:p.get('booster'),collection:p.get('collection'),possession:p.get('possession')}).catch(error=>{const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=error.message;link.after(p);});
+   e.preventDefault();void openGame(id,route,{booster:p.get('booster'),collection:p.get('collection'),possession:p.get('possession'),inviteCode:p.get('chaine'),invitation:p.get('invitation')}).catch(error=>{const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=error.message;link.after(p);});
   });
  }
  async function connectGame(){
   const params=new URLSearchParams(location.hash.split('?')[1]||'');let nonce=params.get('portal_bridge'),dcg=params.get('dcg'),saved=null;
   if(location.origin!==game)return null;
+  const guest=guestInvitation(params);
   try{saved=JSON.parse(sessionStorage.getItem(bridgeKey));}catch{}
-  if(!nonce&&saved?.version===1&&saved.site===site&&saved.game===game&&uid(saved.nonce)&&(uid(saved.dcg)||saved.dcg===null)){
+  if(!nonce&&(!guest||uid(dcg)&&saved?.dcg===dcg)&&saved?.version===1&&saved.site===site&&saved.game===game&&uid(saved.nonce)&&(uid(saved.dcg)||saved.dcg===null)){
    nonce=saved.nonce;dcg=saved.dcg;
    if(new URLSearchParams(location.search).get('streamer_oauth')==='return'&&/^#\/[a-z-]+(?:\?[^#]*)?$/.test(saved.uiHash||''))history.replaceState(history.state,'',location.pathname+location.search+saved.uiHash);
   }
-  if(!nonce){if(uid(dcg)||location.hash.split('?')[0]==='#/streamer'||new URLSearchParams(location.search).has('streamer_oauth'))throw Error('Ouvre ce parcours depuis le portail pour conserver ta session Viewer.');return null;}
+  if(!nonce){
+   if(guest&&!new URLSearchParams(location.search).has('streamer_oauth'))return null;
+   if(uid(dcg)||location.hash.split('?')[0]==='#/streamer'||new URLSearchParams(location.search).has('streamer_oauth'))throw Error('Ouvre ce parcours depuis le portail pour conserver ta session Viewer.');return null;}
   if(!uid(nonce)||!(uid(dcg)||dcg===null)||!window.opener)throw Error('Retourne au portail pour rouvrir ce DCG.');
   const remember=()=>{try{sessionStorage.setItem(bridgeKey,JSON.stringify({version:1,site,game,nonce,dcg,uiHash:safeHash()}));}catch{}};
   let current=null,actor=null,stopped=false;const pending=new Map(),listeners=new Set();
   const notify=event=>{for(const fn of listeners)fn(event,current);};
-  function ended(){stopped=true;current=null;try{sessionStorage.removeItem(bridgeKey);}catch{}for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Session du portail interrompue.'));}pending.clear();notify('SIGNED_OUT');}
+  function ended(){stopped=true;current=null;viewerBridgeReady=false;try{sessionStorage.removeItem(bridgeKey);}catch{}for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Session du portail interrompue.'));}pending.clear();notify('SIGNED_OUT');}
   window.addEventListener('message',e=>{
    if(e.origin!==site||e.source!==window.opener||e.data?.nonce!==nonce)return;
    if(e.data.kind==='dcg-session-ended'){ended();return;}
@@ -97,13 +125,13 @@
   });
   function read(){
    if(stopped||window.opener.closed){if(!stopped)ended();return Promise.reject(Error('Rouvre ce DCG depuis le portail.'));}
-   const request=crypto.randomUUID();return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(request);current=null;notify('SIGNED_OUT');reject(Error('Portail indisponible.'));},8000);pending.set(request,{resolve,reject,timer});window.opener.postMessage({kind:'dcg-session-request',nonce,dcg,request,action:'read'},site);});
+   const request=crypto.randomUUID();return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(request);current=null;viewerBridgeReady=false;notify('SIGNED_OUT');reject(Error('Portail indisponible.'));},8000);pending.set(request,{resolve,reject,timer});window.opener.postMessage({kind:'dcg-session-request',nonce,dcg,request,action:'read'},site);});
   }
   async function getUser(){
    try{const s=await read();const response=await fetch(project+'/auth/v1/user',{headers:{apikey:key,Authorization:'Bearer '+s.access_token},cache:'no-store',credentials:'omit'});
     const user=response.ok?await response.json():null;if(!uid(user?.id)||user.id!==s.user.id||sessionId(s.access_token)!==s.session_id||actor&&actor!==user.id)throw Error('Identité invalide');
-    actor=user.id;current={...s,user};return{data:{user},error:null};
-   }catch(e){current=null;return{data:{user:null},error:e};}
+    actor=user.id;current={...s,user};viewerBridgeReady=true;return{data:{user},error:null};
+   }catch(e){current=null;viewerBridgeReady=false;return{data:{user:null},error:e};}
   }
   const verified=await getUser();if(verified.error)throw verified.error;
   remember();window.addEventListener('hashchange',()=>{if(!stopped)remember();});
@@ -112,7 +140,7 @@
    signOut:async()=>{window.opener.postMessage({kind:'dcg-session-request',nonce,dcg,request:crypto.randomUUID(),action:'signout'},site);ended();return{error:null};}};
   return{auth,accessToken:async()=>{const s=await read();return s.access_token;}};
  }
- window.DCGSession=Object.freeze({href,openGame,connectGame,site,game,returnToPortal:dcg=>{const u=new URL(site);if(uid(dcg))u.searchParams.set('dcg_return',dcg);u.hash='tcg';location.assign(u.href);}});
+ window.DCGSession=Object.freeze({href,openGame,connectGame,site,game,returnToInvitation,get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:dcg=>{const u=new URL(site);if(uid(dcg))u.searchParams.set('dcg_return',dcg);u.hash='tcg';location.assign(u.href);}});
  // The same canonical portal links also work in the explicit two-origin local fixture.
  if(test&&location.origin===game)document.addEventListener('DOMContentLoaded',()=>{
   const sync=()=>{for(const link of document.querySelectorAll('a[href^="https://deadelustv.pages.dev/#tcg"]'))link.href=site+'/'+new URL(link.href).hash;};

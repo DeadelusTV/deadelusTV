@@ -10,7 +10,7 @@ test('profile home preserves detailed Pass and four personal statistics with evi
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
-test('asset revisions, component mounting and scoped CSS are preserved',()=>{const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');for(const file of ['config','portal-session','portal-client','profile','common','portal'])assert.match(html,new RegExp(file+'\\.js\\?rev='+(file==='portal-session'?'admin-origin-2':file==='portal'?'viewer-entry-2':'dcg-block3-1')));assert.equal((html.match(/modules\/dcg\/portal-client\.js/g)||[]).length,1);assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);});
+test('asset revisions, component mounting and scoped CSS are preserved',()=>{const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');for(const file of ['config','portal-session','portal-client','profile','common','portal'])assert.match(html,new RegExp(file+'\\.js\\?rev='+(['portal-session','portal'].includes(file)?'viewer-invite-1':'dcg-block3-1')));assert.equal((html.match(/modules\/dcg\/portal-client\.js/g)||[]).length,1);assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);});
 
 test('Viewer signs in and centres the directory; only empty membership gets the search pulse',async()=>{
  for(const empty of [false,true]){
@@ -27,6 +27,59 @@ test('Viewer signs in and centres the directory; only empty membership gets the 
    assert.equal(viewer.hidden,!empty);
    if(empty){viewer.click();await until(()=>scrolls===2);assert.equal(s.signed,1);}
    await s.auth(null);assert.equal(viewer.hidden,false);
+  }finally{s.close();}
+ }
+});
+
+
+test('short invitation previews the community then resumes the same route through portal Auth',async()=>{
+ const s=page({hash:'#tcg/rejoindre/K7m2P4',user:null,rpc:(name,args)=>{
+  assert.equal(name,'tcg_dcg_invitation_by_code');
+  assert.equal(args.p_code,'k7m2p4');
+  return {data:{dcg_id:ids.a,display_name:'Étoile & Boréal',registration_open:true,launched:false},error:null};
+ }});
+ try{
+  await until(()=>s.d.querySelector('#dcg-portal-root [data-portal-login]'));
+  assert.match(s.d.querySelector('#dcg-portal-root h1').textContent,/Étoile & Boréal/);
+  assert.equal(s.d.querySelector('[data-portal-invitation-continue]'),null);
+  s.d.querySelector('#dcg-portal-root [data-portal-login]').click();
+  assert.equal(s.signed,1);
+  await s.auth(ids.shared);
+  s.w.dispatchEvent(new s.w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:true,userId:ids.shared}}));
+  s.d.querySelector('[data-portal-invitation-continue]').click();
+  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+  const url=new URL(s.windows[0].location.href), params=new URLSearchParams(url.hash.split('?')[1]);
+  assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');
+  assert.equal(url.search,'');
+  assert.equal(url.hash.split('?')[0],'#/rejoindre');
+  assert.equal(params.get('dcg'),ids.a);
+  assert.equal(params.get('chaine'),'k7m2p4');
+  assert.match(params.get('portal_bridge'),/^[0-9a-f-]{36}$/);
+  assert.equal(params.get('invitation'),null);
+  assert.doesNotMatch(url.href,/access_token|refresh_token|FICTION|NEVER_/);
+  assert.equal(s.calls.length,1);
+ }finally{s.close();}
+});
+
+test('legacy invitation retains its UUID pair and rejects another or closed community',async()=>{
+ for(const [dcg,registration_open,allowed] of [[ids.a,true,true],[ids.b,true,false],[ids.a,false,false]]){
+  const s=page({hash:'#tcg/rejoindre/'+ids.a+'/'+ids.ownerA,rpc:(name,args)=>{
+   assert.equal(name,'tcg_dcg_invitation');
+   assert.equal(args.p_dcg_id,ids.a);
+   assert.equal(args.p_invitation,ids.ownerA);
+   return {data:{dcg_id:dcg,display_name:'Étoile A',registration_open,launched:false},error:null};
+  }});
+  try{
+   await tick();
+   const link=s.d.querySelector('[data-portal-invitation-continue]');
+   assert.equal(Boolean(link),allowed);
+   if(!link){assert.equal(s.windows.length,0);continue;}
+   link.click();
+   await until(()=>s.windows[0]?.location.href.startsWith('https://'));
+   const params=new URLSearchParams(new URL(s.windows[0].location.href).hash.split('?')[1]);
+   assert.equal(params.get('dcg'),ids.a);
+   assert.equal(params.get('invitation'),ids.ownerA);
+   assert.equal(params.get('chaine'),null);
   }finally{s.close();}
  }
 });
