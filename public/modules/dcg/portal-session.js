@@ -16,9 +16,13 @@
   if(typeof code==='string'&&/^[0-9]{1,32}$/.test(code)&&!dcg&&!invitation)return 'tcg/rejoindre/chaine/'+code;
   return null;
  }
+ function invitationHref(code,dcg,invitation){
+  const path=invitePath(code,dcg,invitation);if(!path)return null;
+  const url=new URL(site);url.hash=path;return url.href;
+ }
  function returnToInvitation(code,dcg,invitation){
-  const path=invitePath(code,dcg,invitation);if(!path)return false;
-  const url=new URL(site);url.hash=path;location.assign(url.href);return true;
+  const url=invitationHref(code,dcg,invitation);if(!url)return false;
+  location.assign(url);return true;
  }
  function guestInvitation(params){
   if(location.hash.split('?')[0]!=='#/rejoindre'||[...params.keys()].some(k=>!['chaine','dcg','invitation'].includes(k)||params.getAll(k).length!==1))return false;
@@ -30,7 +34,7 @@
  const routes=new Set(['aide','actualites','admin','admin-cartes','admin-citations','admin-clips','admin-collections','admin-comptes','admin-drops','admin-echanges','admin-encheres','admin-finitions','admin-parametres','admin-rarete','admin-actualites','boosters','catalogue','communes','echanges','laboratoire','marche','mes-cartes','preparer-tcg','profil','rejoindre','streamer','streamer-creation','streamer-cartes','streamer-viewers','validation-viewer']);
  const canOpenRoute=route=>routes.has(route);
  const uuidFilters=new Map([['catalogue','collection'],['communes','booster'],['marche','enchere'],['echanges','offre'],['actualites','id']]);
- const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']]]);
+ const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']],['profil',['carte','viewer']]]);
  function routeFilters(route,params){
   const source=new URLSearchParams(params), valid=new URLSearchParams();
   const uuidField=uuidFilters.get(route);
@@ -125,14 +129,22 @@
   }
   u.hash='tcg';return u.href;
  }
- async function openGame(id,path='boosters',options={}){
+ function viewerSessionError(){
+  const error=Error('Reconnecte-toi avec Twitch pour continuer.');
+  error.code='viewer_session_unverified';
+  return error;
+ }
+ async function openGame(id,path='boosters',options={},beforeOpen){
   const code=optionCode(id,path,options), nonce=crypto.randomUUID(),url=new URL(href(id,path,options));
   url.hash+='&portal_bridge='+nonce;
   const child=window.open('about:blank','dcg-'+nonce);if(!child)throw Error('Autorise l’ouverture du DCG dans un nouvel onglet.');
   try{const client=await window.DEADELUSTV_AUTH.getClient(),r=await client.auth.getUser();
-   if(r.error||!uid(r.data?.user?.id)){
+   const viewerId=r.data?.user?.id;
+   const verified=!r.error&&uid(viewerId);
+   if(options.expectedViewerId&&(!verified||viewerId!==options.expectedViewerId))throw viewerSessionError();
+   if(!verified){
     if((code&&path!=='rejoindre')||(path==='rejoindre'&&uid(options.invitation)))throw Error('Connecte-toi au portail pour poursuivre.');
-    child.location.href=href(id,path,options);return child;
+    child.location.href=code&&path==='rejoindre'?invitationHref(code):href(id,path,options);return child;
    }
    if(code){
     const resolved=await resolveCode(code,client);
@@ -141,7 +153,15 @@
    }
    for(const [target]of peers)if(target.closed)peers.delete(target);
    if(peers.size>=64)throw Error('Ferme un ancien onglet DCG avant de continuer.');
-   const p={nonce,dcg:id,actor:r.data.user.id,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
+   if(beforeOpen){
+    if(child.closed)throw Error('L’onglet du DCG a été fermé. Réessaie.');
+    const openingEpoch=epoch;
+    await beforeOpen();
+    const current=await client.auth.getUser();
+    if(current.error||current.data?.user?.id!==viewerId||epoch!==openingEpoch)throw viewerSessionError();
+    if(child.closed)throw Error('L’onglet du DCG a été fermé. Ouvre ton profil depuis cette page.');
+   }
+   const p={nonce,dcg:id,actor:viewerId,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
   }catch(e){child.close();throw e;}
  }
  if(location.origin===site){
@@ -195,7 +215,10 @@
    }
   }
   if(!nonce){
-   if(guest&&!oauthReturn)return null;
+   if(guest&&!oauthReturn){
+    location.replace(invitationHref(params.get('chaine'),params.get('dcg'),params.get('invitation')));
+    return null;
+   }
    if(code&&canOpenRoute(route)&&route!=='rejoindre'){
     location.replace(portalHref(null));throw Error('Ouvre ce parcours depuis le portail pour conserver ta session Viewer.');
    }
@@ -255,7 +278,7 @@
    signOut:async()=>{window.opener.postMessage({kind:'dcg-session-request',nonce,dcg,request:crypto.randomUUID(),action:'signout'},site);ended();return{error:null};}};
   return{auth,accessToken:async()=>{const s=await read();return s.access_token;}};
  }
- window.DCGSession=Object.freeze({href,openGame,connectGame,site,game,returnToInvitation,canOpenRoute,routeFilters,rememberCode,saveRoute:()=>saveRoute(),get dcgRoute(){return routeContext();},get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:(dcg,entry)=>location.assign(portalHref(dcg,entry))});
+ window.DCGSession=Object.freeze({href,openGame,connectGame,site,game,invitationHref,returnToInvitation,canOpenRoute,routeFilters,rememberCode,saveRoute:()=>saveRoute(),get dcgRoute(){return routeContext();},get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:(dcg,entry)=>location.assign(portalHref(dcg,entry))});
  // The same canonical portal links also work in the explicit two-origin local fixture.
  if(test&&location.origin===game)document.addEventListener('DOMContentLoaded',()=>{
   const sync=()=>{for(const link of document.querySelectorAll('a[href^="https://deadelustv.pages.dev/#tcg"]'))link.href=site+'/'+new URL(link.href).hash;};

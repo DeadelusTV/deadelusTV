@@ -144,6 +144,7 @@
 #page-tcg .portal-message h2{font: 600 29px Georgia,serif; margin: 15px 0;}
 #page-tcg .portal-message p{font-size: 14px; line-height: 1.9; color: #c0b7a7; max-width: 760px;}
 #page-tcg .portal-message .button-primary{margin-top: 9px;}
+#page-tcg .portal-viewer-rule-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;color:#c0b7a7;margin:0 0 16px;}
 #page-tcg .portal-account-section{margin: 30px 0;}
 #page-tcg .portal-account-space{display: flex; align-items: center; gap: 25px; border: 1px solid var(--border); border-radius: 18px; padding: 26px; background: #111319d9;}
 #page-tcg .portal-account-space img{object-fit: contain; flex-shrink: 0;}
