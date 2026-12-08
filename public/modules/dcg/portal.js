@@ -291,10 +291,13 @@
       if(!uuid(data?.dcg_id)||typeof data.display_name!=='string'||typeof data.registration_open!=='boolean'||entry.dcg&&data.dcg_id!==entry.dcg)throw Error('Invitation invalide');
       const dcgCode=entry.code||(data.registration_open?(await portal.routeCodes([data.dcg_id])).get(data.dcg_id):undefined);
       const session=await client.auth.getSession().catch(()=>null);
+      const sessionUserId=session?.data?.session?.user?.id;
+      const verified=uuid(sessionUserId)&&!session.error?await client.auth.getUser().catch(()=>null):null;
       if(run!==generation||!openingPage())return;
       view.data=data;
       view.dcgCode=dcgCode;
-      view.userId=session?.data?.session?.user?.id||null;
+      view.userId=verified&&!verified.error&&verified.data?.user?.id===sessionUserId?sessionUserId:null;
+      if(sessionUserId&&!view.userId)view.error='Reconnecte-toi avec Twitch pour continuer.';
     }catch{
       if(run!==generation||!openingPage())return;
       view.data=null;
@@ -308,8 +311,11 @@
     try{
       const {dcgCode,entry}=view;
       const options=entry.route?{...entry.options,dcgCode}:dcgCode?{dcgCode,inviteCode:dcgCode}:{invitation:entry.token};
-      await window.DCGSession.openGame(view.data.dcg_id,entry.route||'rejoindre',options);
-    }catch(error){view.error=error.message||'Impossible d’ouvrir le DCG.';}
+      await window.DCGSession.openGame(view.data.dcg_id,entry.route||'rejoindre',{...options,expectedViewerId:view.userId});
+    }catch(error){
+      if(error.code==='viewer_session_unverified')view.userId=null;
+      view.error=error.message||'Impossible d’ouvrir le DCG.';
+    }
     finally{if(openingPage()&&invitation===view){view.opening=false;paint();}}
   }
   const renderers = {accueil:home, regles:rules, 'mon-compte':account, 'collections-communes':common, rejoindre:invitationPage, ouvrir:invitationPage};

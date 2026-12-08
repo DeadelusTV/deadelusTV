@@ -130,7 +130,14 @@
   url.hash+='&portal_bridge='+nonce;
   const child=window.open('about:blank','dcg-'+nonce);if(!child)throw Error('Autorise l’ouverture du DCG dans un nouvel onglet.');
   try{const client=await window.DEADELUSTV_AUTH.getClient(),r=await client.auth.getUser();
-   if(r.error||!uid(r.data?.user?.id)){
+   const viewerId=r.data?.user?.id;
+   const verified=!r.error&&uid(viewerId);
+   if(options.expectedViewerId&&(!verified||viewerId!==options.expectedViewerId)){
+    const error=Error('Reconnecte-toi avec Twitch pour continuer.');
+    error.code='viewer_session_unverified';
+    throw error;
+   }
+   if(!verified){
     if((code&&path!=='rejoindre')||(path==='rejoindre'&&uid(options.invitation)))throw Error('Connecte-toi au portail pour poursuivre.');
     child.location.href=href(id,path,options);return child;
    }
@@ -141,7 +148,7 @@
    }
    for(const [target]of peers)if(target.closed)peers.delete(target);
    if(peers.size>=64)throw Error('Ferme un ancien onglet DCG avant de continuer.');
-   const p={nonce,dcg:id,actor:r.data.user.id,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
+   const p={nonce,dcg:id,actor:viewerId,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
   }catch(e){child.close();throw e;}
  }
  if(location.origin===site){
