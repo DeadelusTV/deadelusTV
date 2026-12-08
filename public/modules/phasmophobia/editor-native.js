@@ -23,7 +23,7 @@
   const pendingImages=new Map(), failedImages=new Map();
   const isPrivateImage=value=>!!BACKEND?.validImageRef?.(value);
   const today = () => new Date().toISOString().slice(0,10);
-  let seq=0, drafts=[], selected=null, timer=null, savedRange=null;
+  let seq=0, drafts=[], selected=null, timer=null, savedRange=null, savedBackward=false;
 
   const el = (tag, css, content) => {
     const node=document.createElement(tag);
@@ -517,6 +517,7 @@
   function showDraft(id,save=true){
     if(timer)store();
     selected=id;const d=current();if(!d)return;
+    savedRange=null;savedBackward=false;
     buildDoc(root,d.doc);
     for(const input of document.querySelectorAll('#editor-form [data-field]'))input.value=d[input.dataset.field]||'';
     $('#editor-cover-upload').value='';
@@ -559,17 +560,48 @@
     }
   }
   function command(command,value){
-    root.focus({preventScroll:true});
-    try{
-      const ok=document.execCommand(command,false,value||undefined);
-      if(!ok)report('Commande non disponible dans ce navigateur : '+command+'.');
-      else report('');
-      changed();updateToolbar();
-    }catch(error){report('Mise en forme indisponible : '+String(error.message||error));}
+    const apply=()=>{
+      root.focus({preventScroll:true});
+      const backward=command!=='undo'&&command!=='redo'&&selectionBackward();
+      try{
+        const ok=document.execCommand(command,false,value||undefined);
+        if(!ok)report('Commande non disponible dans ce navigateur : '+command+'.');
+        else report('');
+        if(backward&&selectionInside()&&!window.getSelection().isCollapsed&&!selectionBackward()){
+          const range=window.getSelection().getRangeAt(0);
+          window.getSelection().setBaseAndExtent(range.endContainer,range.endOffset,range.startContainer,range.startOffset);
+        }
+        rememberSelection();changed();updateToolbar();
+      }catch(error){report('Mise en forme indisponible : '+String(error.message||error));}
+    };
+    if(command==='undo'||command==='redo')apply();
+    else preserveScroll(apply);
   }
   function selectionInside(){
     const selection=window.getSelection();
-    return selection?.rangeCount&&root.contains(selection.anchorNode);
+    return selection?.rangeCount&&root.contains(selection.anchorNode)&&root.contains(selection.focusNode);
+  }
+  function selectionBackward(){
+    const selection=window.getSelection();
+    if(!selection?.rangeCount||selection.isCollapsed)return false;
+    const range=selection.getRangeAt(0);
+    return selection.anchorNode===range.endContainer&&selection.anchorOffset===range.endOffset;
+  }
+  function rememberSelection(){
+    if(!selectionInside())return;
+    savedRange=window.getSelection().getRangeAt(0).cloneRange();
+    savedBackward=selectionBackward();
+  }
+  function preserveScroll(action){
+    const positions=[];
+    for(let node=root;node;node=node.parentElement)
+      positions.push({node,top:node.scrollTop,left:node.scrollLeft});
+    try{return action();}
+    finally{
+      // Neutraliser le défilement du focus et l'ancrage après un changement de hauteur.
+      for(const {node,top,left} of positions)
+        if(node.scrollTop!==top||node.scrollLeft!==left)node.scrollTo({top,left,behavior:'instant'});
+    }
   }
   function listLevel(item){
     let level=0;
@@ -733,22 +765,35 @@
     event.preventDefault();
     changeListLevel(event.shiftKey);
   });
-  root.addEventListener('input',changed);
+  root.addEventListener('input',()=>{rememberSelection();changed();updateToolbar();});
   root.addEventListener('keyup',updateToolbar);
   document.addEventListener('selectionchange',()=>{
     if(selectionInside()){
-      const selection=window.getSelection();
-      savedRange=selection.getRangeAt(0).cloneRange();
+      rememberSelection();
       updateToolbar();
     }
   });
   toolbar.addEventListener('mousedown',event=>{
+    rememberSelection();
     if(event.target.closest('button'))event.preventDefault();
+    const select=event.target.closest('select');
+    if(select)select.focus({preventScroll:true});
   });
   function restoreSelection(){
-    if(!savedRange||!root.contains(savedRange.startContainer))return;
-    const selection=window.getSelection();
-    selection.removeAllRanges();selection.addRange(savedRange);
+    if(!savedRange||!root.contains(savedRange.startContainer)||!root.contains(savedRange.endContainer))return;
+    preserveScroll(()=>{
+      root.focus({preventScroll:true});
+      const selection=window.getSelection();
+      // Réinstaller le même curseur efface les styles actifs pour la prochaine saisie.
+      const live=selection.rangeCount?selection.getRangeAt(0):null;
+      if(live&&live.startContainer===savedRange.startContainer&&live.startOffset===savedRange.startOffset&&
+        live.endContainer===savedRange.endContainer&&live.endOffset===savedRange.endOffset&&
+        (live.collapsed||selectionBackward()===savedBackward))return;
+      selection.setBaseAndExtent(savedBackward?savedRange.endContainer:savedRange.startContainer,
+        savedBackward?savedRange.endOffset:savedRange.startOffset,
+        savedBackward?savedRange.startContainer:savedRange.endContainer,
+        savedBackward?savedRange.startOffset:savedRange.endOffset);
+    });
   }
   toolbar.addEventListener('click',event=>{
     const button=event.target.closest('[data-format]');
@@ -1043,7 +1088,7 @@
     try{await store();}finally{saveButton.disabled=false;}
   });
   window.addEventListener('pagehide',()=>{const d=current();if(d)d.doc=readEditor();if(timer)store();});
-  root.dataset.editorRelease='20261028.6';
+  root.dataset.editorRelease='20261209.1';
   root.setAttribute('contenteditable','true');
   root.setAttribute('spellcheck','true');
   root.setAttribute('role','textbox');

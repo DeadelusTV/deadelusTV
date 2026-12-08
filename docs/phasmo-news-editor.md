@@ -62,6 +62,32 @@ Le bucket `phasmo-news-draft-images` est **privé** ; `phasmo-news-published-ima
 6. Isoler la production du preview : vérifier qu'aucun brouillon ou article de test ne se retrouve sur `main`.
 7. Vérifier le responsive, la navigation, et absence de modification des autres modules.
 
+## Maintenance — défilement et styles, 9 décembre 2026
+
+Signalement du 8 décembre 2026, vidéo de 13 h 41 : remontées lors du changement de type de texte et réactivation du gras/soulignement pendant leur désactivation successive.
+
+- Le focus revient dans l'éditeur avec `preventScroll` avant la restauration de la sélection. Les positions de défilement de la page et des conteneurs sont conservées pendant la restauration et la mise en forme, y compris les changements de hauteur des titres.
+- Une sélection toujours en place n'est plus réinstallée à chaque clic : cela conserve les styles choisis pour la prochaine saisie. Les deux extrémités, le sens de sélection et les boutons sont synchronisés avec la sélection native. Le souvenir de sélection est réinitialisé à l'ouverture d'un autre brouillon.
+- Les annulations et rétablissements gardent leur historique et leur défilement natifs. Les URL du chargeur et du moteur portent la version `20261209.1`.
+
+### BUG 01 — recette du défilement
+
+Tests navigateur sur un article de 100 paragraphes : changements répétés entre texte normal, titre de section et sous-titre ; curseur et sélection inversée ; restauration après perte de sélection ; conservation de la position de défilement et de la ligne visible. Un scénario au clavier couvre aussi une largeur de 390 px.
+
+### BUG 02 — recette des mises en forme
+
+Les six ordres de désactivation par paires entre gras, soulignement et italique sont couverts. Les tests vérifient les états réels et visuels, la reprise en texte normal, la conservation du texte déjà stylé, la sauvegarde et la réouverture locales. Un autre scénario couvre la mise en forme d'un texte sélectionné et les trois styles ensemble ; le clavier et l'annulation/rétablissement sont également contrôlés.
+
+### Exécuter les tests
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:phasmo-editor
+```
+
+Le workflow `check-phasmo-editor.yml` lance ces scénarios sur les PR concernées. Le serveur de test sert l'interface et le moteur du dépôt avec des brouillons locaux dans un profil de navigateur isolé, sans authentification ni requête de production. Il ne valide donc pas une sauvegarde distante authentifiée ; celle-ci reste à contrôler dans la recette utilisateur. Pour utiliser un Chrome déjà installé : `PHASMO_BROWSER_CHANNEL=chrome npm run test:phasmo-editor` (syntaxe shell POSIX).
+
 ## À ne pas confondre
 
 - **Livre de preuves interactif** : encore en cours sur la branche Phasmo V2, non déployé comme produit final.
