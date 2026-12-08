@@ -6,14 +6,14 @@
  const fail=error=>({data:null,error:error instanceof Error?error:Error(String(error))});
  function space(row,dcgCode,route){
   if(!id(row.dcg_id)||!/^\d+$/.test(row.broadcaster_id)||typeof row.display_name!=='string')throw Error('Communauté invalide');
-  const options=route==='rejoindre'?{dcgCode,inviteCode:dcgCode}:{dcgCode};
-  return{...row,id:row.dcg_id,dcgCode,name:row.display_name,broadcasterId:row.broadcaster_id,avatar:/^https:\/\//.test(row.avatar_url||'')?row.avatar_url:'modules/dcg/assets/rules-avatar.svg',gameBase:config().gameBase,href:window.DCGSession.href(row.dcg_id,route,options),status:row.launched?'Ouvert':'En préparation'};
+  const href=route==='rejoindre'?window.DCGSession.invitationHref(dcgCode||row.broadcaster_id):window.DCGSession.href(row.dcg_id,route,{dcgCode});
+  return{...row,id:row.dcg_id,dcgCode,name:row.display_name,broadcasterId:row.broadcaster_id,avatar:/^https:\/\//.test(row.avatar_url||'')?row.avatar_url:'modules/dcg/assets/rules-avatar.svg',gameBase:config().gameBase,href,status:row.launched?'Ouvert':'En préparation'};
  }
  async function client(){
   const raw=await window.DEADELUSTV_AUTH.getClient();
   async function own(work){const first=await raw.auth.getUser(),s=await raw.auth.getSession(),actor=first.data?.user?.id,token=s.data?.session?.access_token;
    if(first.error||s.error||!id(actor)||!token||s.data.session.user.id!==actor)throw Error('Connexion requise');
-   const result=await work(actor),last=await raw.auth.getSession();
+   const result=await work(actor,token),last=await raw.auth.getSession();
    if(last.error||last.data?.session?.user?.id!==actor||last.data?.session?.access_token!==token)throw Error('Compte ou session modifiés');return result;}
   async function routeCodes(dcgs){
    const ids=[...new Set(dcgs)];if(ids.some(dcg=>!id(dcg)))throw Error('Communauté invalide');
@@ -44,6 +44,43 @@
    return r.items;
   }
   async function memberships(){return own(async actor=>directorySpaces(await memberRows(actor)));}
+  async function joinInvitation(dcgId,entry,rules,expectedViewerId,isCurrent){
+   const {version,accepted}=rules;
+   if(!id(dcgId)||!Number.isInteger(version)||version<1)throw Error('Invitation ou règlement invalide.');
+
+   let name='tcg_portal',args={p_action:'join',p_payload:{dcg_id:dcgId}};
+   if(entry.token!=null){
+    if(!id(entry.token))throw Error('Invitation invalide.');
+    name='tcg_dcg_join';
+    args={p_dcg_id:dcgId,p_invitation:entry.token};
+   }else if(entry.code!=null){
+    if(!isCode(entry.code))throw Error('Invitation invalide.');
+    name='tcg_dcg_join_by_code';
+    args={p_code:entry.code};
+   }else if(!/^\d{1,32}$/.test(entry.channel||''))throw Error('Invitation invalide.');
+
+   return own(async (actor,token)=>{
+    if(actor!==expectedViewerId){
+     const error=Error('Reconnecte-toi avec Twitch pour continuer.');
+     error.code='viewer_session_unverified';
+     throw error;
+    }
+    if(!isCurrent())throw Error('L’invitation a changé.');
+    const authorization='Bearer '+token;
+    if(accepted!==true){
+     const reply=await raw.rpc('tcg_accept_rule',{p_audience:'viewer',p_version:version}).setHeader('Authorization',authorization);
+     if(reply.error)throw reply.error;
+     if(reply.data?.ok!==true||reply.data.audience!=='viewer'||reply.data.version!==version)throw Error('Acceptation du règlement non confirmée.');
+    }
+    if(!isCurrent())throw Error('L’invitation a changé.');
+    const reply=await raw.rpc(name,args).setHeader('Authorization',authorization);
+    if(reply.error)throw reply.error;
+    const membership=name==='tcg_portal'?reply.data?.data:reply.data;
+    if(reply.data?.actor_id!==actor||membership?.actor_id!==actor||membership.dcg_id!==dcgId||membership.membership!=='active')throw Error('Inscription au DCG non confirmée.');
+    if(!isCurrent())throw Error('L’invitation a changé.');
+    return membership;
+   });
+  }
   async function scoped(dcg,name,args={}){return own(async actor=>{if(!id(dcg))throw Error('DCG explicite requis');const r=await raw.rpc('tcg_dcg_rpc',{p_dcg_id:dcg,p_rpc:name,p_args:args});if(r.error)throw r.error;if(r.data?.actor_id!==actor||r.data?.dcg_id!==dcg)throw Error('Réponse étrangère');return{data:r.data.data,error:null};});}
   async function rpc(name,args={}){try{
    if(name==='tcg_portal_discovery'){const r=await raw.rpc('tcg_portal_directory');if(r.error||!Array.isArray(r.data))throw r.error||Error('Annuaire indisponible');return{data:await directorySpaces(r.data,'rejoindre'),error:null};}
@@ -63,7 +100,7 @@
   async function common(action,payload={}){return own(async actor=>{const r=await raw.rpc('tcg_common',{p_action:action,p_payload:payload});if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Réponse étrangère');return r.data;});}
   async function inventory(query){return own(async actor=>{const r=await raw.rpc('tcg_portal_inventory',query);if(r.error||r.data?.actor_id!==actor||!Array.isArray(r.data.items))throw r.error||Error('Inventaire étranger');return r.data;});}
   async function admin(action,payload={},request){return own(async actor=>{const r=await raw.rpc(action==='state'?'tcg_common_admin':'tcg_common_admin_save',action==='state'?{p_action:action,p_payload:payload}:{p_action:action,p_payload:payload,p_request_id:request});if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Réponse centrale étrangère');return r.data;});}
-  return Object.freeze({admin,inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,portal,scoped,routeCodes,raw});
+  return Object.freeze({admin,inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,portal,joinInvitation,scoped,routeCodes,raw});
  }
  window.DCGPortal=Object.freeze({client,space,isCode});
 })();

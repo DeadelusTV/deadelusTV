@@ -1,4 +1,4 @@
-'use strict';const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');const{JSDOM}=require('jsdom');const{page,read,ids,tick}=require('./helpers/portal-dcg-dom.cjs');
+'use strict';const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),vm=require('node:vm');const{JSDOM}=require('jsdom');const{page,read,ids,tick}=require('./helpers/portal-dcg-dom.cjs');
 const source=read('public/modules/dcg/portal-session.js'),game='https://tcg.yekelle-boulet.workers.dev',site='https://deadelustv.pages.dev';
 function gamePage({url=game+'/#/boosters?dcg='+ids.a+'&portal_bridge='+ids.ownerA,saved=null,closed=false,resolveTo=null}={}){
  const dom=new JSDOM('',{url,runScripts:'outside-only'}),w=dom.window;let sid=ids.admin,reads=0;
@@ -132,13 +132,39 @@ test('a deep-link filter is retained in the verified binding and recovers after 
  }finally{resumed.close();}
 });
 
-test('signed-out discovery opens only the anonymous short-code preview',async()=>{
+test('signed-out fallback sends a short invitation to the portal without a bridge',async()=>{
  const s=page({hash:'#phasmophobia',user:null});
  try{
   const child=await s.w.DCGSession.openGame(null,'rejoindre',{dcgCode:'k7m2p4'});
-  assert.equal(child.location.href,game+'/#/rejoindre?chaine=k7m2p4');
+  assert.equal(child.location.href,site+'/#tcg/rejoindre/k7m2p4');
   assert.equal(child.messages.length,0);
   assert.equal(s.w.sessionStorage.getItem('dcg:portal-approved-windows'),null);
   assert.ok(!s.calls.some(call=>call.name==='tcg_dcg_join_by_code'));
  }finally{s.close();}
+});
+
+test('old Worker invitations replace the current page with the corresponding portal invitation',async()=>{
+ for(const [query,target] of [
+  ['chaine=k7m2p4','tcg/rejoindre/k7m2p4'],
+  ['dcg='+ids.a+'&invitation='+ids.ownerA,'tcg/rejoindre/'+ids.a+'/'+ids.ownerA],
+  ['chaine=11001','tcg/rejoindre/chaine/11001'],
+  ['chaine=k7m2p4&chaine=n4z8q2',null]
+ ]){
+  const redirects=[],window={};
+  const location={hash:'#/rejoindre?'+query,search:'',origin:game,hostname:new URL(game).hostname,
+   replace(href){redirects.push(href);}};
+  vm.runInNewContext(source,{URL,URLSearchParams,window,location,sessionStorage:{getItem:()=>null}});
+  assert.equal(await window.DCGSession.connectGame(),null);
+  assert.deepEqual(redirects,target?[site+'/#'+target]:[]);
+ }
+});
+
+test('verified profile bridge keeps the one-time card editor destination',async()=>{
+ const first=gamePage({url:game+'/#/profil?chaine=k7m2p4&carte=viewer&portal_bridge='+ids.ownerA,resolveTo:ids.a});
+ try{
+  await first.w.DCGSession.connectGame();
+  assert.equal(first.w.location.hash,'#/profil?chaine=k7m2p4&carte=viewer');
+  assert.equal(JSON.parse(first.binding()).uiHash,'#/profil?chaine=k7m2p4&carte=viewer');
+  assert.deepEqual(first.scopes,[ids.a]);
+ }finally{first.close();}
 });

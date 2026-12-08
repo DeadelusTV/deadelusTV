@@ -10,7 +10,7 @@ async function until(fn,message='UI condition timed out'){for(let i=0;i<150;i++)
 function page(options={}){
  const errors=[],v=new VirtualConsole();v.on('jsdomError',e=>{if(!/navigation|canvas|scrollTo|scrollIntoView/i.test(e.message))errors.push(e);});
  const dom=new JSDOM(read('public/index.html'),{url:'https://deadelustv.pages.dev/'+(options.search||'')+(options.hash||'#tcg'),runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:v});
- const w=dom.window,d=w.document,calls=[],passes=[],windows=[];let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
+ const w=dom.window,d=w.document,calls=[],passes=[],windows=[],signedRequests=[],acceptedRules=new Map();let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
  w.DEADELUSTV_CONFIG={};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.crypto.randomUUID=crypto.randomUUID;
  w.DEADELUSTV_TWITCH={sync(){}};
  w.DEADELUSTV_CREW={render(){},cancel(){}};w.DEADELUSTV_PAVILLON={render(){},cancel(){}};
@@ -26,6 +26,19 @@ function page(options={}){
   if(name==='tcg_portal_directory')return{data:options.directory||rows,error:null};
   if(name==='tcg_dcg_route_codes')return{data:args.p_dcg_ids.filter(dcg_id=>codesById[dcg_id]).map(dcg_id=>({dcg_id,code:codesById[dcg_id]})),error:null};
   if(name==='tcg_dcg_invitation_by_code')return{data:rows.find(row=>codesById[row.dcg_id]===args.p_code)||null,error:null};
+  if(name==='tcg_rule_state'){
+   const acceptedVersion=acceptedRules.get(actor)??null;
+   return{data:{signed_in:Boolean(actor),audience:'viewer',version:2,available:true,title:'Règlement Viewer fictif',
+    body:'Texte du règlement <fictif>.',accepted_version:acceptedVersion,accepted:acceptedVersion===2},error:null};
+  }
+  if(name==='tcg_accept_rule'){
+   acceptedRules.set(actor,args.p_version);
+   return{data:{ok:true,audience:'viewer',version:args.p_version},error:null};
+  }
+  if(name==='tcg_dcg_join_by_code'||name==='tcg_dcg_join'){
+   const dcg=args.p_dcg_id||rows.find(row=>codesById[row.dcg_id]===args.p_code)?.dcg_id;
+   return{data:{actor_id:actor,dcg_id:dcg,membership:'active'},error:null};
+  }
   if(name==='tcg_portal'){
    let data;if(args.p_action==='memberships')data={items:owned()};
    else if(args.p_action==='live')data={dcg_id:args.p_payload.dcg_id,broadcaster_id:rows.find(s=>s.dcg_id===args.p_payload.dcg_id).broadcaster_id,online:args.p_payload.dcg_id===ids.b};
@@ -47,7 +60,16 @@ function page(options={}){
   throw Error('Historical or unexpected RPC refused: '+name);
  };
  const raw={auth:{getUser:options.getUser||(async()=>({data:{user:actor?{id:actor,user_metadata:{preferred_username:'Compte fictif'}}:null},error:null})),getSession:async()=>({data:{session:actor?{user:{id:actor},access_token:token,refresh_token:'NEVER_TRANSFER_THIS'}:null},error:null}),signOut:async()=>{actor=null;return{error:null};}},
-  rpc:async(name,args={})=>{calls.push({name,args});return options.rpc?options.rpc(name,args,normal):normal(name,args);},
+  rpc(name,args={}){
+   const headers={};
+   const result=Promise.resolve().then(()=>{
+    calls.push({name,args});
+    if(headers.Authorization)signedRequests.push({name,authorization:headers.Authorization});
+    return options.rpc?options.rpc(name,args,normal):normal(name,args);
+   });
+   result.setHeader=(key,value)=>{headers[key]=value;return result;};
+   return result;
+  },
   functions:{invoke:async(name,args)=>{calls.push({name,args});return{data:{actor_id:actor,data:{status:'recorded',step:1,gains:[]}},error:null};}},
   from(){throw Error('Historical table read refused');}};
  w.DEADELUSTV_AUTH={get userId(){return actor;},getClient:async()=>raw,signIn(){signed++;}};
@@ -55,7 +77,7 @@ function page(options={}){
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
  for(const file of ['config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
  w.eval(read('public/assets/app.js'));
- return{w,d,dom,calls,passes,windows,errors,raw,offer,ids,rows,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
+ return{w,d,dom,calls,passes,windows,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
   async go(hash){w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));await tick();},
   async auth(id){actor=id;if(id)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');else w.localStorage.clear();w.dispatchEvent(new w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:!!id,userId:id}}));await tick();},
   close(){w.DCGPortalView?.cancel?.();w.DCGCommon?.unmount();w.DCGProfile?.unmount();dom.window.close();}};
