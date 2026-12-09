@@ -182,3 +182,30 @@ Retour à fournir : navigateur/version, date et heure Europe/Paris, identifiant 
 - Destination : https://www.deadelustv.com/phasmophobia/discord-news ; la page d’abonnement est servie séparément sur le site officiel.
 - Le bouton est placé hors du conteneur privé de rédaction : visible sans connexion Twitch et sans rôle News. L’abonnement se poursuit sur Discord avec les autorisations nécessaires sur le serveur choisi.
 - Reprise ciblée sur main et alignement du bouton sur developpement/phasmo-v2 ; aucune modification des permissions de rédaction, des articles ou des brouillons.
+
+## Raccordement du relais Discord au Supabase du VPS
+
+Le relais `deadelustv-news.service` lit les articles publiés avec l’adresse Supabase et la clé publique configurées dans `/etc/deadelustv-news/config.json`. Le 9 décembre 2026, cette configuration pointait encore vers Supabase Cloud. L’article Edgefield du 8 décembre figurait dans le flux du VPS.
+
+Lancer d’abord le contrôle en lecture seule sur le VPS, avec le script copié depuis le dépôt.
+
+```bash
+sudo python3 scripts/reconfigurer-relais-news.py
+```
+
+Le script récupère la clé publique utilisée par la page News officielle, vérifie le flux du VPS et indique les articles présents uniquement dans ce flux.
+
+Pour appliquer le raccordement, arrêter la minuterie et laisser le cycle d’envoi en cours se terminer. Le script vérifie l’état des deux unités, sauvegarde le fichier JSON avec des permissions privées et remplace les deux valeurs Supabase. L’opération conserve les abonnements et l’historique d’envoi utilisés par le relais.
+
+```bash
+sudo systemctl stop deadelustv-news.timer
+sudo systemctl show deadelustv-news.service --property=ActiveState --value
+sudo python3 scripts/reconfigurer-relais-news.py --apply
+sudo python3 scripts/reconfigurer-relais-news.py
+```
+
+Lorsque l’équipe souhaite reprendre la diffusion, relancer la minuterie. Elle peut envoyer les articles encore inédits au prochain cycle.
+
+```bash
+sudo systemctl start deadelustv-news.timer
+```
