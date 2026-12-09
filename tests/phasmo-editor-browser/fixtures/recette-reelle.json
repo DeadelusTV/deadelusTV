@@ -1,0 +1,1023 @@
+{
+  "schemaVersion": 2,
+  "status": "draft",
+  "note": "Recette privée, à importer dans un nouveau brouillon. Validation utilisateur en attente. Ne pas publier.",
+  "article": {
+    "title": "RECETTE PRIVÉE — Éditeur Phasmo — 2026-12-09",
+    "slug": "recette-privee-editeur-phasmo-20261209",
+    "excerpt": "Brouillon de recette des correctifs de défilement et de styles, non destiné à être publié.",
+    "publishedAt": "2026-12-09",
+    "translator": "Recette utilisateur",
+    "sourceUrl": "",
+    "cover": "",
+    "document": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Brouillon privé de recette — version 20261209.1"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Styles déjà présents : "
+            },
+            {
+              "type": "text",
+              "text": "gras et souligné",
+              "marks": [
+                {
+                  "type": "bold"
+                },
+                {
+                  "type": "underline"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " ; "
+            },
+            {
+              "type": "text",
+              "text": "italique",
+              "marks": [
+                {
+                  "type": "italic"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " ; texte normal."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 001 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 002 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 003 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 004 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 005 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 006 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 007 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 008 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 009 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 010 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 011 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 012 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 013 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 014 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 015 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 016 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 017 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 018 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 019 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 020 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 021 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 022 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 023 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 024 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 025 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 026 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 027 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 028 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 029 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 030 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 031 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 032 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 033 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 034 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 035 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 036 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 037 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 038 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 039 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 040 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 041 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 042 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 043 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 044 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 045 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 046 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 047 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 048 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 049 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 050 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 051 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 052 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 053 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 054 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 055 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 056 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 057 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 058 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 059 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 060 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 061 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 062 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 063 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 064 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 065 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 066 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 067 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 068 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 069 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 070 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 071 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 072 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 073 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 074 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 075 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 076 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 077 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 078 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 079 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 080 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 081 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 082 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 083 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 084 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 085 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 086 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 087 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 088 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 089 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 090 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 091 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 092 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 093 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 094 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 095 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 096 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 097 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 098 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 099 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "REPÈRE 100 — Ligne de recette à modifier. Vérifier le curseur, la sélection, la visibilité et les changements de style sans perdre sa place dans cet article long."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Zone de recette des listes et médias"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Premier élément"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Second élément"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Ajouter ici les marqueurs de sauvegarde et les médias privés de recette."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
