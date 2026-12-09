@@ -12,8 +12,11 @@ import subprocess
 import tempfile
 from urllib import error, parse, request
 
+from relais_news_compat import adapter_validateur
+
 
 CONFIG = Path("/etc/deadelustv-news/config.json")
+RELAY = Path("/opt/deadelustv-news/discord-news.py")
 NEWS_JS = "https://www.deadelustv.com/modules/phasmophobia/news.js"
 CLOUD = "https://eodtxlhnfzyapkyvvxdi.supabase.co"
 VPS = "https://supabase.deadelustv.com"
@@ -65,8 +68,10 @@ def articles(endpoint, key):
     return result
 
 
-def sauvegarder_et_remplacer(original, config, metadata):
-    with tempfile.NamedTemporaryFile(dir=CONFIG.parent, prefix=".config-avant-vps-", delete=False) as saved:
+def sauvegarder_et_remplacer(path, original, replacement, metadata):
+    with tempfile.NamedTemporaryFile(
+        dir=path.parent, prefix=f".{path.stem}-avant-vps-", delete=False
+    ) as saved:
         saved.write(original)
         saved.flush()
         os.fsync(saved.fileno())
@@ -74,16 +79,16 @@ def sauvegarder_et_remplacer(original, config, metadata):
 
     staged = None
     try:
-        with tempfile.NamedTemporaryFile(dir=CONFIG.parent, prefix=".config-vps-", delete=False) as target:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.stem}-vps-", delete=False) as target:
             staged = Path(target.name)
-            target.write((json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode())
+            target.write(replacement)
             target.flush()
             os.fchown(target.fileno(), metadata.st_uid, metadata.st_gid)
             os.fchmod(target.fileno(), stat.S_IMODE(metadata.st_mode))
             os.fsync(target.fileno())
-        if CONFIG.read_bytes() != original:
-            raise ValueError("La configuration a changé pendant le contrôle. Relancer le relevé.")
-        os.replace(staged, CONFIG)
+        if path.read_bytes() != original:
+            raise ValueError(f"{path.name} a changé pendant le contrôle. Relancer le relevé.")
+        os.replace(staged, path)
     finally:
         if staged is not None:
             staged.unlink(missing_ok=True)
@@ -104,6 +109,14 @@ def main(apply):
 
     key = public_key()
     destination = articles(VPS, key)
+    relay_metadata = RELAY.lstat()
+    if not stat.S_ISREG(relay_metadata.st_mode):
+        raise ValueError("Le programme du relais doit être un fichier ordinaire.")
+    relay = RELAY.read_bytes()
+    compatible = adapter_validateur(relay.decode("utf-8")).encode("utf-8")
+    config_changed = endpoint != VPS or config["publishable_key"] != key
+    relay_changed = compatible != relay
+
     print(f"Source actuelle → {endpoint}")
     print(f"Supabase VPS → {len(destination)} articles publiés")
     if endpoint == CLOUD:
@@ -112,8 +125,12 @@ def main(apply):
         for slug in sorted(destination.keys() - cloud.keys()):
             print(f"Uniquement sur le VPS → {slug}")
 
-    if endpoint == VPS and config["publishable_key"] == key:
-        print("Le relais est déjà raccordé au VPS.")
+    if relay_changed:
+        print("Validateur du relais → prise en charge du JWT anon à appliquer.")
+    else:
+        print("Validateur du relais → JWT anon accepté.")
+    if not config_changed and not relay_changed:
+        print("Le relais est raccordé au VPS et son validateur accepte la clé publique.")
         return
     if not apply:
         print("Contrôle terminé. L’option --apply applique le raccordement.")
@@ -126,9 +143,14 @@ def main(apply):
         if state != "inactive":
             raise ValueError(f"{unit} doit être à l’état inactive avant l’application.")
 
-    config.update(supabase_url=VPS, publishable_key=key)
-    backup = sauvegarder_et_remplacer(original, config, metadata)
-    print(f"Raccordement enregistré. Sauvegarde → {backup}")
+    if relay_changed:
+        backup = sauvegarder_et_remplacer(RELAY, relay, compatible, relay_metadata)
+        print(f"Validateur mis à jour. Sauvegarde → {backup}")
+    if config_changed:
+        config.update(supabase_url=VPS, publishable_key=key)
+        replacement = (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode()
+        backup = sauvegarder_et_remplacer(CONFIG, original, replacement, metadata)
+        print(f"Raccordement enregistré. Sauvegarde → {backup}")
 
 
 if __name__ == "__main__":
@@ -138,7 +160,7 @@ if __name__ == "__main__":
         main(parser.parse_args().apply)
     except error.HTTPError as failure:
         raise SystemExit(f"Lecture HTTP interrompue (HTTP {failure.code}).") from None
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as failure:
+    except (OSError, ValueError, KeyError, TypeError, SyntaxError, subprocess.SubprocessError) as failure:
         if type(failure) is ValueError:
             raise SystemExit(str(failure)) from None
         raise SystemExit("Vérification interrompue. Vérifier le fichier du relais et l’accès HTTPS.") from None
