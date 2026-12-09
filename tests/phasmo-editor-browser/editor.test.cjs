@@ -5,7 +5,7 @@ const path = require('node:path');
 const { before, after, test } = require('node:test');
 const { chromium } = require('playwright');
 
-const publicRoot = path.resolve(__dirname, '../public');
+const publicRoot = path.resolve(process.env.PHASMO_EDITOR_PUBLIC_ROOT || path.join(__dirname, '../../public'));
 const editorPath = '/modules/phasmophobia/editor-private.html';
 const storageKey = 'deadelustv.phasmo.editor.wysiwyg.v1';
 let server, browser, origin;
@@ -50,10 +50,17 @@ function draft(content) {
 
 async function openEditor(t, content, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport });
-  t.after(() => context.close());
   const page = await context.newPage();
-  await page.route('**/*', route => route.request().url().startsWith(origin + '/')
-    ? route.continue() : route.abort());
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'no uncaught editor errors'); });
+  await page.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith(origin + '/')) return route.continue();
+    if (url.startsWith('https://media.example.test/')) return route.fulfill({ contentType: 'image/gif',
+      body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') });
+    return route.abort();
+  });
   await page.addInitScript(({ key, value }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
   }, { key: storageKey, value: draft(content) });
@@ -174,6 +181,155 @@ test('BUG 01: restore a cleared selection after the style menu took focus', asyn
   assert.equal(state.anchor, 15);
   assert.equal(state.focus, 5);
   assert.equal(state.tag, 'H3');
+});
+
+for (const [command, tag, type] of [['bullet-list', 'ul', 'bulletList'], ['ordered-list', 'ol', 'orderedList']]) {
+  test(`non-regression: ${command}, nested list, preview and reopen`, async t => {
+    const page = await openEditor(t, [paragraph('Premier'), paragraph('Second'), paragraph('Après')]);
+    await page.evaluate(() => {
+      const root = document.querySelector('#wys-editor');
+      root.focus();
+      getSelection().setBaseAndExtent(root.children[0].firstChild, 0, root.children[1].firstChild, 6);
+    });
+    await format(page, command);
+    // Chromium may initially wrap the list in a paragraph; the saved document normalizes it.
+    assert.equal(await page.locator(`#wys-editor ${tag} > li`).count(), 2);
+    await page.locator(`#wys-editor ${tag} > li`).nth(1).click();
+    await format(page, 'indent-list');
+    assert.equal(await page.locator(`#wys-editor ${tag} ${tag} li`).count(), 1);
+    await format(page, 'outdent-list');
+    assert.equal(await page.locator(`#wys-editor ${tag} > li`).count(), 2);
+    assert.equal(await page.locator(`#wys-editor ${tag} ${tag} li`).count(), 0);
+    await page.locator('#editor-save-now').click();
+    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).drafts[0].doc, storageKey);
+    assert.equal(saved.content[0].type, type);
+    assert.equal(saved.content[0].content.length, 2);
+    await page.locator('#editor-mode-preview').click();
+    assert.equal(await page.locator(`#wys-preview-body ${tag} > li`).count(), 2);
+    await page.reload();
+    await page.waitForSelector('#wys-editor[contenteditable="true"]');
+    assert.equal(await page.locator(`#wys-editor > ${tag} > li`).count(), 2);
+    assert.match(await page.locator('#wys-editor').innerText(), /Après/);
+  });
+}
+
+test('non-regression: links and all alignments survive save and reopen', async t => {
+  const page = await openEditor(t, [paragraph('Lien utile'), paragraph('Texte restant')]);
+  await selectText(page, 0, 0, 4);
+  page.once('dialog', dialog => dialog.accept('https://www.kineticgames.co.uk/news'));
+  await format(page, 'link');
+  assert.equal(await page.locator('#wys-editor a').innerText(), 'Lien');
+  for (const alignment of ['center', 'right', 'left']) {
+    await format(page, 'align-' + alignment);
+    assert.equal(await page.locator('#wys-editor > p').first().evaluate(node => node.style.textAlign), alignment);
+  }
+  await page.locator('#editor-save-now').click();
+  await page.reload();
+  await page.waitForSelector('#wys-editor[contenteditable="true"]');
+  assert.equal(await page.locator('#wys-editor a').getAttribute('href'), 'https://www.kineticgames.co.uk/news');
+  assert.equal(await page.locator('#wys-editor > p').last().innerText(), 'Texte restant');
+});
+
+test('non-regression: metadata, plain-text paste, draft switch and deletion stay isolated', async t => {
+  const page = await openEditor(t, [paragraph('Original : ')]);
+  await page.locator('[data-field="title"]').fill('Recette Phasmo décembre');
+  assert.equal(await page.locator('[data-field="slug"]').inputValue(), 'recette-phasmo-decembre');
+  await page.locator('[data-field="slug"]').fill('recette-privee');
+  await page.locator('[data-field="title"]').fill('Titre modifié');
+  assert.equal(await page.locator('[data-field="slug"]').inputValue(), 'recette-privee');
+  for (const [field, value] of Object.entries({ excerpt: 'Résumé de recette', publishedAt: '2026-12-09',
+    translator: 'Recette', sourceUrl: 'https://www.kineticgames.co.uk/news' }))
+    await page.locator(`[data-field="${field}"]`).fill(value);
+  await selectText(page, 0, 11);
+  await page.evaluate(() => {
+    const clipboard = new DataTransfer();
+    clipboard.setData('text/plain', 'Collage sûr');
+    clipboard.setData('text/html', '<b>HTML indésirable</b>');
+    document.querySelector('#wys-editor').dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+  });
+  assert.match(await page.locator('#wys-editor').innerText(), /Collage sûr/);
+  assert.equal(await page.locator('#wys-editor b, #wys-editor strong').count(), 0);
+  await page.locator('#editor-save-now').click();
+  await page.locator('#editor-new').click();
+  const secondId = await page.locator('[data-draft-id][aria-current="true"]').getAttribute('data-draft-id');
+  await page.keyboard.type('Autre brouillon');
+  await page.locator('#editor-save-now').click();
+  await page.locator('[data-draft-id="regression"]').click();
+  assert.match(await page.locator('#wys-editor').innerText(), /Original.*Collage sûr/);
+  assert.equal(await page.locator('[data-field="title"]').inputValue(), 'Titre modifié');
+  assert.equal(await page.locator('[data-field="translator"]').inputValue(), 'Recette');
+  await page.locator(`[data-draft-id="${secondId}"]`).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#editor-delete').click();
+  assert.equal(await page.locator('[data-draft-id]').count(), 1);
+  await page.reload();
+  await page.waitForSelector('#wys-editor[contenteditable="true"]');
+  assert.match(await page.locator('#wys-editor').innerText(), /Collage sûr/);
+  assert.equal(await page.locator('[data-field="slug"]').inputValue(), 'recette-privee');
+});
+
+test('non-regression: cover, image URL and YouTube card survive preview and reopen', async t => {
+  const page = await openEditor(t, [paragraph('Avant les médias')]);
+  await page.locator('[data-field="cover"]').fill('https://media.example.test/couverture.gif');
+  await page.locator('[data-field="cover"]').dispatchEvent('change');
+  await selectText(page, 0, 16);
+  page.once('dialog', dialog => dialog.accept('https://media.example.test/image.gif'));
+  await page.locator('#wys-image-url').click();
+  assert.equal(await page.locator('#wys-editor img').count(), 1);
+  page.once('dialog', dialog => dialog.accept('https://youtu.be/abcdefghijk'));
+  await page.locator('#wys-video-youtube').click();
+  await page.keyboard.type('Après la vidéo');
+  assert.equal(await page.locator('#wys-editor [data-youtube-id="abcdefghijk"]').count(), 1);
+  await page.locator('#editor-save-now').click();
+  await page.reload();
+  await page.waitForSelector('#wys-editor[contenteditable="true"]');
+  assert.equal(await page.locator('#wys-editor img[src="https://media.example.test/image.gif"]').count(), 1);
+  assert.match(await page.locator('#wys-editor').innerText(), /Après la vidéo/);
+  await page.locator('#editor-mode-preview').click();
+  assert.equal(await page.locator('#wys-preview-heading img.phasma-news-article-cover').count(), 1);
+  assert.equal(await page.locator('#wys-preview-body [data-youtube-id="abcdefghijk"]').count(), 1);
+  assert.equal(await page.locator('#wys-preview-body iframe').count(), 0);
+  await page.locator('#wys-preview-body .phasma-youtube-play').click();
+  assert.match(await page.locator('#wys-preview-body iframe').getAttribute('src'), /youtube-nocookie\.com\/embed\/abcdefghijk/);
+});
+
+test('non-regression: JSON export/import creates a copy and rejects malformed input', async t => {
+  const page = await openEditor(t, [paragraph('Contenu à exporter')]);
+  await selectText(page, 0, 0, 7);
+  await format(page, 'bold');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#editor-export').click();
+  const download = await downloadPromise;
+  const bytes = await fs.readFile(await download.path());
+  const exported = JSON.parse(bytes.toString());
+  assert.equal(exported.schemaVersion, 2);
+  assert.equal(exported.status, 'draft');
+  assert.equal(exported.article.document.content[0].content[0].marks[0].type, 'bold');
+  await page.locator('#editor-import-file').setInputFiles({ name: 'recette.json', mimeType: 'application/json', buffer: bytes });
+  await page.waitForFunction(() => document.querySelectorAll('[data-draft-id]').length === 2);
+  assert.notEqual(await page.locator('[data-draft-id][aria-current="true"]').getAttribute('data-draft-id'), 'regression');
+  assert.equal(await page.locator('#wys-editor strong').innerText(), 'Contenu');
+  await page.locator('#editor-import-file').setInputFiles({ name: 'invalide.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await page.waitForFunction(() => !document.querySelector('#wys-editor-error').hidden);
+  assert.match(await page.locator('#wys-editor-error').innerText(), /Format non reconnu/);
+  assert.equal(await page.locator('[data-draft-id]').count(), 2);
+});
+
+test('real acceptance fixture imports as a separate private draft with all 100 markers', async t => {
+  const page = await openEditor(t, [paragraph('Brouillon initial à conserver')]);
+  await page.locator('#editor-import-file').setInputFiles(path.join(__dirname, 'fixtures/recette-reelle.json'));
+  await page.waitForFunction(() => document.querySelectorAll('[data-draft-id]').length === 2);
+  const content = await page.locator('#wys-editor').innerText();
+  assert.equal((content.match(/REPÈRE \d{3}/g) || []).length, 100);
+  assert.match(content, /REPÈRE 100/);
+  assert.equal(await page.locator('[data-field="title"]').inputValue(), 'RECETTE PRIVÉE — Éditeur Phasmo — 2026-12-09');
+  const selected = await page.evaluate(key => {
+    const data = JSON.parse(localStorage.getItem(key));
+    return data.drafts.find(draft => draft.id === data.selectedId);
+  }, storageKey);
+  assert.equal(selected.publishedId, null);
+  await page.locator('[data-draft-id="regression"]').click();
+  assert.equal(await page.locator('#wys-editor').innerText(), 'Brouillon initial à conserver');
 });
 
 test('BUG 02: existing selected text keeps independent bold, italic and underline', async t => {

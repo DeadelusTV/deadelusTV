@@ -7,9 +7,7 @@ on:
       - 'public/modules/phasmophobia/editor-*'
       - 'public/modules/phasmophobia/news.css'
       - 'public/assets/styles.css'
-      - 'scripts/test_phasmo_editor_browser.cjs'
-      - 'package.json'
-      - 'package-lock.json'
+      - 'tests/phasmo-editor-browser/**'
       - '.github/workflows/check-phasmo-editor.yml'
   push:
     branches: [main]
@@ -17,9 +15,7 @@ on:
       - 'public/modules/phasmophobia/editor-*'
       - 'public/modules/phasmophobia/news.css'
       - 'public/assets/styles.css'
-      - 'scripts/test_phasmo_editor_browser.cjs'
-      - 'package.json'
-      - 'package-lock.json'
+      - 'tests/phasmo-editor-browser/**'
       - '.github/workflows/check-phasmo-editor.yml'
 
 permissions:
@@ -33,6 +29,9 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/phasmo-editor-browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -42,4 +41,4 @@ jobs:
       - name: Installer Chromium
         run: npx playwright install --with-deps chromium
       - name: Tester le focus, le defilement, les styles et les sauvegardes locales
-        run: npm run test:phasmo-editor
+        run: npm test

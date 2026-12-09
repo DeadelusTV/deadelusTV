@@ -81,12 +81,50 @@ Les six ordres de désactivation par paires entre gras, soulignement et italique
 ### Exécuter les tests
 
 ```sh
+cd tests/phasmo-editor-browser
 npm ci
 npx playwright install chromium
-npm run test:phasmo-editor
+npm test
 ```
 
-Le workflow `check-phasmo-editor.yml` lance ces scénarios sur les PR concernées. Le serveur de test sert l'interface et le moteur du dépôt avec des brouillons locaux dans un profil de navigateur isolé, sans authentification ni requête de production. Il ne valide donc pas une sauvegarde distante authentifiée ; celle-ci reste à contrôler dans la recette utilisateur. Pour utiliser un Chrome déjà installé : `PHASMO_BROWSER_CHANNEL=chrome npm run test:phasmo-editor` (syntaxe shell POSIX).
+Le workflow `check-phasmo-editor.yml` lance ces scénarios sur les PR concernées. Le serveur de test sert l'interface et le moteur du dépôt avec des brouillons locaux dans un profil de navigateur isolé, sans authentification ni requête de production. Il ne valide donc pas une sauvegarde distante authentifiée ; celle-ci reste à contrôler dans la recette utilisateur. Pour utiliser un Chrome déjà installé : `PHASMO_BROWSER_CHANNEL=chrome npm test` (syntaxe shell POSIX). Les dépendances sont isolées dans `tests/phasmo-editor-browser` pour préserver les fichiers npm du chantier TCG. `PHASMO_EDITOR_PUBLIC_ROOT` permet de rejouer la même recette sur une copie vérifiée des ressources servies, toujours sur le serveur local isolé.
+
+### Compatibilité avec les chantiers en cours
+
+Vérification du 9 décembre 2026 sur `main` à `2124de5` : la PR #81 est fusionnable ; les PR ouvertes #42 et #37 modifient le carnet, #33 les horaires des workflows, sans fichier commun avec ce correctif. Le chantier Contact n'a pas non plus de recouvrement. Les dépendances de test ont été isolées pour supprimer les conflits npm initialement introduits avec `developpement/tcg-attente`.
+
+Les branches longues TCG et Phasmo V2 divergent déjà de `main` sur l'accueil et certains fichiers partagés. Une simulation `git merge-tree` confirme ces conflits antérieurs : cette livraison ne fusionne aucune de ces branches. La future reprise de Phasmo V2 devra également réconcilier la version du chargeur `editor-private.js` en conservant le moteur corrigé et la séparation preview/production. L'absence de conflit pour la PR #81 vers `main` ne constitue donc pas une validation d'une fusion globale de ces anciennes branches.
+
+### Non-régression automatisée complémentaire
+
+La recette navigateur comporte 19 scénarios : les 12 contrôles du correctif, plus listes à puces et numérotées avec sous-listes/retraits, liens et alignements, métadonnées et slug, collage en texte brut, changement et suppression isolée des brouillons, couverture et image par URL, carte YouTube avec chargement au clic, export/import JSON et rejet d'un JSON invalide. Un scénario valide aussi l'import des 100 repères du brouillon de recette réelle. Les sauvegardes locales, réouvertures, aperçus et erreurs JavaScript non interceptées sont contrôlés. Les médias externes sont simulés dans le navigateur de test ; l'envoi réel des fichiers privés relève de la recette ci-dessous.
+
+### Recette réelle avec un compte habilité — validation utilisateur requise
+
+**Statut : en attente d'exécution et de validation par l'utilisateur.** Une fusion ou un workflow vert ne clôt pas ce chantier. Version attendue : **20261209.1**.
+
+Préparation : ouvrir [le bureau officiel](https://www.deadelustv.com/modules/phasmophobia/editor-private.html), se connecter avec le compte Twitch habilité et actualiser avec Ctrl+F5. Utiliser uniquement un nouveau brouillon privé nommé « RECETTE PRIVÉE — Éditeur Phasmo — 2026-12-09 ». Un [brouillon JSON de 100 paragraphes](../tests/phasmo-editor-browser/fixtures/recette-reelle.json) est prêt à importer via **Importer un JSON** ; il crée une copie distincte et ne publie rien. Garder ce brouillon pour le retour de recette.
+
+Pour un relevé facultatif de version, après ouverture de l'éditeur, la console du navigateur peut lire `document.querySelector('#wys-editor')?.dataset.editorRelease` : résultat attendu `20261209.1`. Le marqueur public [deployment-version.json](https://www.deadelustv.com/data/deployment-version.json) permet de relever le commit et l'opération GitHub déployés.
+
+| ID | Manipulation réelle | Résultat attendu | Résultat utilisateur |
+|---|---|---|---|
+| R01 | Se connecter, charger les brouillons, importer le JSON de recette. | Les brouillons existants restent présents ; une nouvelle copie privée est créée et s'enregistre sans erreur. | À exécuter |
+| R02 | Descendre au repère 40, placer le curseur, changer successivement Texte normal → Titre de section → Sous-titre → Texte normal, puis recommencer au repère 80. | Aucun saut de page ; la ligne reste visible et le curseur reste sur la même ligne. | À exécuter |
+| R03 | Sélectionner une partie d'une ligne, puis plusieurs lignes, dans les deux sens ; appliquer les trois types de texte. | Le texte sélectionné et ses limites sont conservés ; la mise en forme s'applique au bon endroit. | À exécuter |
+| R04 | Activer gras et soulignement, taper « DOUBLE A », désactiver gras puis soulignement, taper « NORMAL A ». | Les boutons s'éteignent indépendamment ; NORMAL A est normal ; DOUBLE A garde les deux styles. | À exécuter |
+| R05 | Refaire R04 en désactivant soulignement puis gras ; refaire avec italique et avec les trois styles. | Aucun style précédemment désactivé ne se réactive ; les boutons correspondent au texte réellement saisi. | À exécuter |
+| R06 | Ajouter « SAUVEGARDE MANUELLE » avec l'heure, modifier résumé/crédit, cliquer **Enregistrer** et attendre **Brouillon et images enregistrés sur Supabase** ; faire F5 et rouvrir ce brouillon. | Le marqueur, les métadonnées et tous les styles sont relus du serveur à l'identique. Le message seul ne suffit pas à valider ce test. | À exécuter |
+| R07 | Ajouter « AUTOSAUVEGARDE » avec l'heure sans cliquer Enregistrer ; attendre la confirmation, fermer l'onglet puis rouvrir le bureau officiel. | Le brouillon contient la dernière modification et les changements de styles, sans dépendre de l'onglet précédent. | À exécuter |
+| R08 | Ajouter une image du PC dans le corps et une couverture, puis un GIF/WebP animé si disponible ; attendre la confirmation, faire F5. | Les images privées et la couverture reviennent ; l'animation d'origine est conservée. Aucun message d'envoi ou de sauvegarde refusé. | À exécuter |
+| R09 | Créer puces, numéros et une sous-liste, puis remonter d'un niveau ; centrer/aligner un paragraphe, ajouter un lien ; utiliser Annuler/Rétablir et coller du texte. | Listes, liens, alignements et texte restent corrects en rédaction, aperçu et après F5. | À exécuter |
+| R10 | Ajouter une vidéo YouTube/Shorts par URL et une image HTTPS ; passer en aperçu puis revenir en rédaction. | Les médias et le texte voisin restent présents ; la vidéo attend un clic pour charger son lecteur. | À exécuter |
+| R11 | Exporter le brouillon puis réimporter le JSON. | Une seconde copie est créée ; le brouillon initial reste intact. Les images privées restent des références et ne sont pas incluses dans le JSON. | À exécuter |
+| R12 | Ouvrir un autre brouillon puis revenir à celui de recette, vérifier les publications existantes en lecture. | Aucun texte ni aucune sélection de l'autre brouillon n'affecte celui de recette ; les publications existantes ne sont pas modifiées. | À exécuter |
+
+La recette ne demande pas de publier ni de retirer un article réel. Les tests de logique de publication/retrait sont exécutés séparément ; leurs écritures publiques ne font pas partie de cette recette de brouillon privé.
+
+Retour à fournir : navigateur/version, date et heure Europe/Paris, identifiant ou titre du brouillon de recette, résultats R01–R12, éventuel message exact et numéro de repère concerné. Ne transmettre ni jeton de session ni mot de passe. Décision de clôture : **à renseigner par l'utilisateur après les essais réels**.
 
 ## À ne pas confondre
 

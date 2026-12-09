@@ -2,7 +2,7 @@
   "name": "deadelustv-browser-regressions",
   "private": true,
   "scripts": {
-    "test:phasmo-editor": "node --test scripts/test_phasmo_editor_browser.cjs"
+    "test": "node --test editor.test.cjs"
   },
   "devDependencies": {
     "playwright": "1.65.2"
