@@ -341,6 +341,67 @@
       background: radial-gradient(circle,#fff9d4ee,#fff1b9b6 13%,#efd19d60 35%,transparent 66%);
     }
     .daily-pass--visual .day.is-settling .claim-flash { animation: pass-xp-flash .53s ease-out forwards; }
+    .daily-pass--visual .day-trace {
+      --pass-trace-gap: 6.66%;
+      --pass-trace-distance: calc(100% / var(--portal-pass-scale, 1) - 100% + var(--pass-trace-gap));
+      --pass-trace-stroke: clamp(3px, .5cqi, 5px);
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      color: #fff0b0;
+      pointer-events: none;
+    }
+    .daily-pass--visual .day-trace--linked { --pass-trace-lead: 250ms; }
+    .daily-pass--visual .day-trace-outline {
+      position: absolute;
+      top: 50%;
+      left: calc(var(--pass-trace-gap) / 2);
+      width: calc(100% - var(--pass-trace-gap));
+      height: auto;
+      overflow: visible;
+      transform: translateY(-50%);
+      fill: none;
+      stroke: currentColor;
+      stroke-width: var(--pass-trace-stroke);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 2px #ffc44d) drop-shadow(0 0 5px #ffbd537d);
+    }
+    .daily-pass--visual .day-trace-link,
+    .daily-pass--visual .day-trace-tail {
+      position: absolute;
+      top: calc(50% - var(--pass-trace-stroke) / 2);
+      height: var(--pass-trace-stroke);
+      transform-origin: left center;
+    }
+    .daily-pass--visual .day-trace-link {
+      left: calc(var(--pass-trace-gap) / 2 - var(--pass-trace-distance));
+      width: var(--pass-trace-distance);
+      background: currentColor;
+      box-shadow: 0 0 5px #ffbd537d;
+    }
+    .daily-pass--visual .day-trace-tail {
+      left: calc(100% - var(--pass-trace-gap) / 2);
+      width: var(--pass-trace-distance);
+      background: linear-gradient(90deg, currentColor, transparent);
+    }
+    .daily-pass--visual .day-trace.is-drawing .day-trace-link {
+      animation: pass-trace-link 250ms ease-out var(--pass-trace-delay) both;
+    }
+    .daily-pass--visual .day-trace.is-drawing .day-trace-outline path {
+      animation: pass-trace-outline 1s ease-in-out calc(var(--pass-trace-delay) + var(--pass-trace-lead, 0ms)) both;
+    }
+    .daily-pass--visual .day-trace.is-drawing .day-trace-tail {
+      animation: pass-trace-link 300ms ease-out calc(var(--pass-trace-delay) + var(--pass-trace-lead, 0ms) + 1s) both;
+    }
+    @keyframes pass-trace-outline {
+      from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+      to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+    }
+    @keyframes pass-trace-link {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
     .daily-pass--visual [data-status] { color: #edc27b; }
     @keyframes pass-xp-glitter {
       0%,11%,64%,100% { opacity: 0; scale: .52; }

@@ -147,6 +147,8 @@
 
   // Décor du ZIP validé : géométrie et rythmes identiques, calculés une fois.
   const mineralCache = new Map(), sparkleCache = new Map(), playedAnimations = new Set();
+  const traceDuration = 1550;
+  let claimTrace = null;
   let motion = null, motionTimers = [], inView = true, viewObserver = null;
   const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   function stopMotion() {
@@ -179,13 +181,14 @@
     sparkleCache.set(day, markup); return markup;
   }
   const rewardText = reward => reward.kind === 'dust' ? '+'+reward.amount+' Alkahests' : reward.booster_count+' booster'+(reward.booster_count > 1 ? 's' : '')+' de '+reward.card_count+' cartes';
-  function confirmedAnimation(data) {
+  function confirmedAnimation(data, traceClaim = false) {
     const target = data?.claimed_visit || data;
     if (bulk || !root || !isSite() || !owner || !Number.isInteger(target?.step) || target.step < 1 || target.step > 10 || target.cycle !== data.cycle || !data.gains?.length || data.status !== 'recorded') return;
     const key = JSON.stringify([owner,target.date,target.cycle,target.step]);
     if (playedAnimations.has(key)) return;
     playedAnimations.add(key);
     if (reducedMotion()) return;
+    if (traceClaim) claimTrace = {step:target.step, cycle:data.cycle, date:data.date, startedAt:performance.now()};
     stopMotion(); motion = {step:target.step, key, context:JSON.stringify([owner,data.date,data.cycle,data.step]), stage:'charging'}; render(data);
     motionTimers.push(window.setTimeout(() => {
       if (!root || !motion) return;
@@ -227,7 +230,10 @@
       const detail = collected ? 'récompense reçue' : ready ? 'gain à vérifier' : visited ? 'présence enregistrée' : 'à venir';
       return {day, visitId:individual ? receipt?.id : null, reward:receipt?.reward || reward, collected, ready, visited, pulse, detail};
     });
-    const days = states.map(({day,visitId,reward,collected,ready,visited,pulse,detail}) => {
+    // Reprendre le tracé au même instant quand les effets existants redessinent les losanges.
+    const traceElapsed = claimTrace && claimTrace.cycle === data?.cycle && claimTrace.date === data?.date
+      ? performance.now() - claimTrace.startedAt : traceDuration;
+    const days = states.map(({day,visitId,reward,collected,ready,visited,pulse,detail}, index) => {
       const texture = mineral(day), state = day === step ? 'current' : visited ? 'complete' : 'upcoming';
       const classes = ['day','daily-pass-day','daily-pass-day--'+state];
       if (visited) classes.push('is-on');
@@ -239,9 +245,18 @@
       const dayControl = ready
         ? '<button class="claim-hit" type="button" data-daily-pass-claim'+(visitId ? ' data-visit-id="'+escape(visitId)+'"' : '')+' data-reward-day="'+day+'" aria-label="Récupérer la récompense du jour '+day+'"'+(pending || bulk ? ' disabled aria-busy="true"' : '')+'>'+dayNumber+'</button>'
         : dayNumber;
+      const linked = Boolean(states[index-1]?.collected);
+      const drawing = day === claimTrace?.step && traceElapsed < traceDuration;
+      const trace = collected ? '<span aria-hidden="true" class="day-trace'+(linked ? ' day-trace--linked' : '')+(drawing ? ' is-drawing' : '')+'"'+
+        (drawing ? ' style="--pass-trace-delay:-'+traceElapsed+'ms"' : '')+'>'+
+        (linked ? '<span class="day-trace-link"></span>' : '')+
+        '<svg class="day-trace-outline" width="100" height="100" viewBox="0 0 100 100" focusable="false">'+
+        '<path pathLength="1" vector-effect="non-scaling-stroke" d="M0 50 50 0 100 50"/>'+
+        '<path pathLength="1" vector-effect="non-scaling-stroke" d="M0 50 50 100 100 50"/></svg>'+
+        (day < states.length && !states[index+1].collected ? '<span class="day-trace-tail"></span>' : '')+'</span>' : '';
       return '<li class="'+classes.join(' ')+'" data-day="'+day+'"'+(visitId ? ' data-pass-visit="'+escape(visitId)+'"' : '')+(day === step ? ' aria-current="step"' : '')+
         ' aria-label="Jour '+day+' : '+escape(rewardText(reward))+' — '+detail+'"'+(texture ? ' style="--mineral:url('+texture+')"' : '')+
-        '><span class="diamond" aria-hidden="true"></span>'+dayControl+sparkles(day)+'</li>';
+        '><span class="diamond" aria-hidden="true"></span>'+dayControl+sparkles(day)+trace+'</li>';
     }).join('');
     const rewardList = states.map(({day,visitId,reward,detail,ready}) => '<li aria-label="Jour '+day+' : '+escape(rewardText(reward))+' — '+detail+'" title="'+escape(rewardText(reward))+'">'+
       (ready ? '<button class="daily-pass-reward-claim" type="button" data-daily-pass-claim'+(visitId ? ' data-visit-id="'+escape(visitId)+'"' : '')+' data-reward-day="'+day+'" aria-label="Récupérer la récompense du jour '+day+'"'+(pending || bulk ? ' disabled aria-busy="true"' : '')+'>' : '')+
@@ -288,7 +303,7 @@
   async function refresh(force = false, claim = false, visitId = null, batchToken = null) {
     const session = identity();
     if (session.id !== owner) {
-      stopMotion(); playedAnimations.clear(); closeAutoDialog(); owner = session.id; ++generation; snapshot = null; pending = null; bulk = null; retryAt = 0; verifyAt = 0; tabSyncPending = false;
+      stopMotion(); claimTrace = null; playedAnimations.clear(); closeAutoDialog(); owner = session.id; ++generation; snapshot = null; pending = null; bulk = null; retryAt = 0; verifyAt = 0; tabSyncPending = false;
       render(null, '');
     }
     if (!owner || document.visibilityState === 'hidden' || pending || bulk && batchToken !== bulk || !force && Date.now() < retryAt) return;
@@ -343,7 +358,7 @@
       const alreadyClaimed = claim && !gains.length && (snapshot.claimed_visit ? snapshot.claimed_visit.claimed : snapshot.channels?.some(c => c.status === 'claimed'));
       render(snapshot, message || (snapshot.status === 'supporter_verification_required' ? 'Impossible de vérifier ton sub DeadelusTV pour le moment. Ta récompense reste à récupérer ; réessaie dans quelques instants.' : '') || (alreadyClaimed ? 'Récompense déjà récupérée.' : ''));
       if (!batchToken && !claim) showAutoNotices(snapshot);
-      if (!batchToken) confirmedAnimation(snapshot);
+      if (!batchToken) confirmedAnimation(snapshot, claim);
       if (gains.length && !batchToken) {
         window.dispatchEvent(new CustomEvent('tcg:daily-pass-change', {detail:{gains,visit:snapshot.claimed_visit}}));
         if (gains.some(g => g.kind === 'dust')) window.dispatchEvent(new Event('tcg:dust-change'));
