@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const navigation = window.DEADELUSTV_PAYPAL_NAVIGATION;
   const gameEndpoint = '/api/paypal/subscription';
   const portalEndpoint = 'https://tcg.yekelle-boulet.workers.dev' + gameEndpoint;
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -24,17 +25,8 @@
 
   function approvalFor(state, payload) {
     const item = currentSubscription(subscriptions(state));
-    const raw = payload?.creation?.approvalUrl;
-    if (item?.intentId !== payload?.creation?.intentId || !continuable(item) || typeof raw !== 'string') return null;
-    try {
-      const url = new URL(raw);
-      const tokens = url.searchParams.getAll('ba_token');
-      if (url.origin !== 'https://www.paypal.com' || url.pathname !== '/webapps/billing/subscriptions'
-          || url.username || url.password || url.hash || tokens.length !== 1 || !/^BA-[A-Z0-9]{1,128}$/.test(tokens[0])) return null;
-      return url.origin + url.pathname + '?ba_token=' + encodeURIComponent(tokens[0]);
-    } catch {
-      return null;
-    }
+    if (item?.intentId !== payload?.creation?.intentId || !continuable(item)) return null;
+    return navigation.approvalUrl(payload.creation.approvalUrl);
   }
 
   function requestId(view, action, previous = 'initial') {
@@ -114,6 +106,7 @@
 
   async function pay() {
     if (!dialog.open || activeView) return;
+    const source = window.location.href;
     const siteAuth = endpoint === portalEndpoint ? window.DEADELUSTV_AUTH : null;
     const gameAuth = endpoint === gameEndpoint ? window.TCGAuth : null;
     const view = {endpoint, controller: new AbortController(), requests};
@@ -150,7 +143,7 @@
       if (!view.current()) return;
       if (!approval) throw Error('unavailable');
       status.textContent = 'Ouverture de PayPal…';
-      window.location.assign(approval);
+      navigation.openApproval(approval, source);
     } catch (error) {
       if (current()) {
         status.textContent = error.message === 'session'
