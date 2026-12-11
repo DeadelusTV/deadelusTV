@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,tick,until}=require('./helpers/portal-dcg-dom.cjs');
+const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 test('home preserves the existing hero, Pass placement and actual registry; no historical fallback',async()=>{const s=page();try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===2);const root=s.d.querySelector('#dcg-portal-root');assert.match(root.textContent,/Collectionne les Communautés Twitch/);assert.equal(root.querySelectorAll('.portal-role-card').length,2);assert.equal(root.querySelectorAll('[data-dcg]').length,2);assert.ok(root.querySelector('#daily-pass-root').compareDocumentPosition(root.querySelector('#dcg-annuaire'))&4);assert.ok(s.calls.some(c=>c.name==='tcg_portal_directory'));assert.ok(s.calls.some(c=>c.name==='tcg_portal'&&c.args.p_action==='memberships'));assert.doesNotMatch(read('public/modules/dcg/config.js'),/99977368|accountSpaceId|spaces:|discoveryOwner|deadelustv['"]/i);}finally{s.close();}});
 test('Mes DCG is personal, never joins through a read and does not require creating a card',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===1);assert.equal(s.d.querySelector('[data-dcg]').dataset.dcg,ids.a);assert.ok(!s.calls.some(c=>c.name==='tcg_ensure_my_viewer'||c.args.p_action==='join'));await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);}finally{s.close();}});
 test('anonymous account access reuses the site login and public discovery',async()=>{const s=page({user:null});try{await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,2);s.d.querySelector('[data-portal-login]').click();assert.equal(s.signed,1);}finally{s.close();}});
@@ -46,7 +46,7 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'viewer-join-direct-1',profile:'dcg-route-code-1',common:'dcg-route-code-1',portal:'viewer-reglement-conduite-1'};
+ const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'viewer-reglement-statique-1',profile:'dcg-route-code-1',common:'dcg-route-code-1',portal:'viewer-reglement-statique-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -89,12 +89,9 @@ test('Viewer and Streamer keep independent login intents; search pulse stays lim
 });
 
 
-test('the invitation keeps Twitch and the rules on Pages, then opens the card editor after joining',async()=>{
+test('the invitation displays static rules after Twitch login and opens the card editor with only a join request',async()=>{
  let completeJoin;
  const s=page({hash:'#tcg/rejoindre/K7m2P4',user:null,rpc:(name,args,normal)=>{
-  if(name==='tcg_rule_state')return normal(name,args).then(result=>({
-   ...result,data:{...result.data,body:'- **Respecte les autres.** Texte avec <img src=x>.\r\n- **Joue honnêtement.** Les arnaques sont interdites.'}
-  }));
   if(name==='tcg_dcg_join_by_code')return new Promise(resolve=>{completeJoin=()=>resolve(normal(name,args));});
   if(name!=='tcg_dcg_invitation_by_code')return normal(name,args);
   assert.equal(args.p_code,'k7m2p4');
@@ -114,9 +111,12 @@ test('the invitation keeps Twitch and the rules on Pages, then opens the card ed
   assert.equal(accept.textContent,'Accepter');
   assert.ok(accept.classList.contains('portal-invitation-action'));
   const displayed=s.d.querySelector('.portal-viewer-rule-text');
-  assert.deepEqual([...displayed.querySelectorAll('ul > li > strong')].map(node=>node.textContent),['Respecte les autres.','Joue honnêtement.']);
-  assert.match(displayed.querySelector('li').textContent,/Texte avec <img src=x>\./);
-  assert.equal(displayed.querySelector('img'),null);
+  assert.equal(displayed.previousElementSibling.textContent,'Règlement Viewer');
+  assert.deepEqual([...displayed.querySelectorAll('ul > li > strong')].map(node=>node.textContent),[
+   'Respecte les autres.','Garde les échanges amicaux.','Joue honnêtement.','Respecte la vie privée.',
+   'En cas de problème, contacte la modération.'
+  ]);
+  assert.match(displayed.textContent,/signale-le en privé à l’équipe via le formulaire de contact/);
   assert.equal(s.signedRequests.length,0);
   accept.click();
   assert.equal(s.windows[0].location.href,'about:blank');
@@ -134,9 +134,9 @@ test('the invitation keeps Twitch and the rules on Pages, then opens the card ed
   assert.match(params.get('portal_bridge'),/^[0-9a-f-]{36}$/);
   assert.equal(params.get('invitation'),null);
   assert.doesNotMatch(url.href,/access_token|refresh_token|FICTION|NEVER_/);
-  assert.deepEqual(s.signedRequests.map(({name})=>name),['tcg_accept_rule','tcg_dcg_join_by_code']);
+  assert.deepEqual(s.signedRequests.map(({name})=>name),['tcg_dcg_join_by_code']);
   assert.match(s.signedRequests[0].authorization,/^Bearer .*\.FICTION$/);
-  assert.equal(s.signedRequests[0].authorization,s.signedRequests[1].authorization);
+  assert.ok(!s.calls.some(({name})=>name==='tcg_rule_state'||name==='tcg_accept_rule'));
  }finally{s.close();}
 });
 
@@ -240,37 +240,21 @@ test('fresh scoped URL can resume through login even when the community has clos
  }finally{s.close();}
 });
 
-test('an unpublished rule keeps join closed and a newer rule needs a new explicit acceptance',async()=>{
- let version=null;
+test('a closed short-code invitation keeps join unavailable to a signed-in viewer',async()=>{
  const s=page({hash:'#tcg/rejoindre/'+codes.a,rpc:(name,args,normal)=>{
-  if(name==='tcg_rule_state')return{data:{signed_in:true,audience:'viewer',available:version!==null,
-   version,title:'Règlement v'+version,body:'Règles Viewer fictives.',accepted:false},error:null};
-  if(name==='tcg_accept_rule'&&args.p_version===2){
-   version=3;
-   return{error:{message:'Version du règlement obsolète ou indisponible'}};
-  }
-  return normal(name,args);
+  if(name!=='tcg_dcg_invitation_by_code')return normal(name,args);
+  return {data:{...rows[0],registration_open:false},error:null};
  }});
  try{
   const root=s.d.querySelector('#dcg-portal-root');
-  await until(()=>root.textContent.includes('Le règlement Viewer n’est pas publié'));
+  await until(()=>root.textContent.includes('Les inscriptions de ce DCG sont fermées.'));
   assert.equal(root.querySelector('[data-portal-invitation-continue]'),null);
   assert.equal(s.signedRequests.length,0);
-  version=2;
-  await s.go('#tcg/rejoindre/'+codes.a);
-  await until(()=>root.querySelector('[data-portal-invitation-continue]'));
-  root.querySelector('[data-portal-invitation-continue]').click();
-  await until(()=>root.textContent.includes('Le règlement a changé'));
-  assert.equal(s.windows[0].closed,true);
-  assert.equal(s.signedRequests.length,1);
-  assert.match(root.textContent,/Règlement v3/);
-  root.querySelector('[data-portal-invitation-continue]').click();
-  await until(()=>s.windows[1]?.location.href.includes('#/profil'));
-  assert.deepEqual(s.calls.filter(c=>c.name==='tcg_accept_rule').map(c=>c.args.p_version),[2,3]);
+  assert.equal(s.windows.length,0);
  }finally{s.close();}
 });
 
-test('a closed child can be reopened after joining without accepting or joining again',async()=>{
+test('a closed child can be reopened after joining without joining again',async()=>{
  let completeJoin;
  const s=page({hash:'#tcg/rejoindre/'+codes.a,rpc:(name,args,normal)=>name==='tcg_dcg_join_by_code'
   ?new Promise(resolve=>{completeJoin=()=>resolve(normal(name,args));}):normal(name,args)});
@@ -284,11 +268,11 @@ test('a closed child can be reopened after joining without accepting or joining 
   await until(()=>root.textContent.includes('Ouvrir mon profil'));
   root.querySelector('[data-portal-invitation-continue]').click();
   await until(()=>s.windows[1]?.location.href.includes('#/profil'));
-  assert.deepEqual(s.signedRequests.map(c=>c.name),['tcg_accept_rule','tcg_dcg_join_by_code']);
+  assert.deepEqual(s.signedRequests.map(c=>c.name),['tcg_dcg_join_by_code']);
  }finally{s.close();}
 });
 
-test('a refused admission preserves acceptance and keeps the signup on the invitation',async()=>{
+test('a refused admission keeps the rules on the invitation and retries only the signup',async()=>{
  let denied=true;
  const s=page({hash:'#tcg/rejoindre/'+codes.a,rpc:(name,args,normal)=>{
   if(name==='tcg_dcg_join_by_code'&&denied)return{error:{message:'Compte de recette Viewer non admis',code:'42501'}};
@@ -301,12 +285,12 @@ test('a refused admission preserves acceptance and keeps the signup on the invit
   await until(()=>root.querySelector('[role="alert"]'));
   assert.match(root.querySelector('[role="alert"]').textContent,/compte Twitch n’est pas autorisé/);
   assert.equal(root.querySelector('[data-portal-invitation-continue]').textContent,'Accepter');
-  assert.equal(root.querySelector('.portal-viewer-rule-text').textContent,'Texte du règlement <fictif>.');
+  assert.equal(root.querySelectorAll('.portal-viewer-rule-text li').length,5);
   assert.equal(s.windows[0].closed,true);
   denied=false;
   root.querySelector('[data-portal-invitation-continue]').click();
   await until(()=>s.windows[1]?.location.href.includes('#/profil'));
-  assert.deepEqual(s.signedRequests.map(c=>c.name),['tcg_accept_rule','tcg_dcg_join_by_code','tcg_dcg_join_by_code']);
+  assert.deepEqual(s.signedRequests.map(c=>c.name),['tcg_dcg_join_by_code','tcg_dcg_join_by_code']);
  }finally{s.close();}
 });
 

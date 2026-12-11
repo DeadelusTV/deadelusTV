@@ -264,11 +264,14 @@
     return filters.size===params.size?{code,route,options:Object.fromEntries(filters)}:null;
   }
   const openingPage=()=>currentPage==='rejoindre'||currentPage==='ouvrir';
-  function viewerRuleBody(body){
-    const items=body.trim().split(/\r?\n/).map(line=>line.match(/^- \*\*(.+?)\*\* (.+)$/));
-    if(!items.every(Boolean))return esc(body);
-    return '<ul>'+items.map(([,title,text])=>'<li><strong>'+esc(title)+'</strong> '+esc(text)+'</li>').join('')+'</ul>';
-  }
+  const viewerRules=
+    '<h2>Règlement Viewer</h2><div class="portal-viewer-rule-text"><ul>'+
+    "<li><strong>Respecte les autres.</strong> Les insultes, les menaces, le harcèlement et les propos discriminatoires sont interdits.</li>"+
+    "<li><strong>Garde les échanges amicaux.</strong> Chacun collectionne à son rythme. Si quelqu’un refuse un échange, accepte sa réponse sans insister.</li>"+
+    "<li><strong>Joue honnêtement.</strong> Les arnaques, la triche et l’exploitation volontaire de bugs sont interdites.</li>"+
+    "<li><strong>Respecte la vie privée.</strong> Demande l’accord de la personne avant de partager un message privé, une photo ou des informations qui la concernent.</li>"+
+    "<li><strong>En cas de problème, contacte la modération.</strong> Si tu subis ou observes un comportement déplacé, signale-le en privé à l’équipe via le formulaire de contact.</li>"+
+    '</ul></div>';
   function invitationPage(){
     const view=invitation;
     const resume=currentPage==='ouvrir',tag=resume?'ACCÈS AU DCG':'INVITATION VIEWER',verb=resume?'Ouvrir':'Rejoindre';
@@ -283,28 +286,11 @@
     }else if(resume||view.joined){
       const label=resume?'Continuer vers le DCG':'Ouvrir mon profil';
       action='<button type="button" class="button-primary" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
-    }else if(view.rules?.available){
-      const rule=view.rules;
-      action='<h2>'+esc(rule.title)+'</h2><div class="portal-viewer-rule-text">'+viewerRuleBody(rule.body)+'</div>'+
-        '<button type="button" class="button-primary portal-invitation-action" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>Accepter</button>';
-    }else if(view.rules){
-      action='<p>Le règlement Viewer n’est pas publié. L’inscription reste fermée.</p>';
     }else{
-      action='<p>Le règlement Viewer est momentanément indisponible.</p>'+
-        '<button type="button" class="button-outline" data-portal-invitation-retry>Réessayer</button>';
+      action=viewerRules+'<button type="button" class="button-primary portal-invitation-action" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>Accepter</button>';
     }
     return h+'<section class="panel portal-message">'+action+
       (view.error?'<p role="alert">'+esc(view.error)+'</p>':'')+'</section>';
-  }
-  async function readInvitationRule(client){
-    try{
-      const response=await client.rpc('tcg_rule_state',{p_audience:'viewer'});
-      const rule=response.data;
-      if(response.error||rule?.signed_in!==true||rule.audience!=='viewer'||typeof rule.available!=='boolean')return null;
-      if(!rule.available)return {available:false};
-      if(!Number.isSafeInteger(rule.version)||rule.version<1||typeof rule.title!=='string'||typeof rule.body!=='string')return null;
-      return {...rule,accepted:rule.accepted===true&&rule.accepted_version===rule.version};
-    }catch{return null;}
   }
   async function loadInvitation(run,view){
     try{
@@ -324,12 +310,10 @@
       const sessionUserId=session?.data?.session?.user?.id;
       const verified=uuid(sessionUserId)&&!session.error?await client.auth.getUser().catch(()=>null):null;
       const userId=verified&&!verified.error&&verified.data?.user?.id===sessionUserId?sessionUserId:null;
-      const rules=userId&&!entry.route&&data.registration_open?await readInvitationRule(client):null;
       if(run!==generation||!openingPage())return;
       view.data=data;
       view.dcgCode=dcgCode;
       view.userId=userId;
-      view.rules=rules;
       if(sessionUserId&&!view.userId)view.error='Reconnecte-toi avec Twitch pour continuer.';
     }catch{
       if(run!==generation||!openingPage())return;
@@ -345,7 +329,6 @@
   async function openInvitation(){
     const view=invitation;
     if(!openingPage()||!view?.data||!view.userId||view.opening||!view.entry.route&&!view.data.registration_open)return;
-    if(!view.entry.route&&!view.joined&&!view.rules?.available)return;
     const viewerId=view.userId;
     const current=()=>invitation===view&&view.userId===viewerId;
     view.opening=true;view.error='';paint();
@@ -356,7 +339,7 @@
       }else{
         const beforeOpen=view.joined?undefined:async()=>{
           const portal=await window.DCGPortal.client();
-          await portal.joinInvitation(view.data.dcg_id,{...entry,code:dcgCode},view.rules,viewerId,current);
+          await portal.joinInvitation(view.data.dcg_id,{...entry,code:dcgCode},viewerId,current);
           if(!current())throw Error('L’invitation a changé. Réessaie.');
           view.joined=true;
         };
@@ -366,16 +349,10 @@
       if(!current())return;
       const detail=error.message||'';
       if(error.code==='viewer_session_unverified'||/^(Connexion requise|Compte ou session modifiés)$/.test(detail)){
-        view.userId=null;view.rules=null;
+        view.userId=null;
       }
       if(!view.entry.route&&!view.joined&&view.userId){
-        const obsolete=/Version du règlement obsolète|Current Viewer rules acceptance required/i.test(detail);
-        const portal=await window.DCGPortal.client().catch(()=>null);
-        const rules=portal?await readInvitationRule(portal.raw):null;
-        if(rules||obsolete)view.rules=rules;
-        if(obsolete){
-          view.error='Le règlement a changé. Lis la version actuelle pour continuer.';
-        }else if(/Compte de recette Viewer non admis/i.test(detail)){
+        if(/Compte de recette Viewer non admis/i.test(detail)){
           view.error='Ce compte Twitch n’est pas autorisé pour le test Viewer. Demande l’accès à l’équipe.';
         }else{
           view.error=detail||'Impossible de rejoindre ce DCG.';
@@ -596,7 +573,6 @@
     if(event.target.closest('[data-portal-search-result]'))closeSearch(false);
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
     if(event.target.closest('[data-portal-invitation-continue]'))void openInvitation();
-    if(event.target.closest('[data-portal-invitation-retry]'))reloadInvitation();
     if(event.target.closest('[data-portal-viewer]'))void enterViewer();
     if(event.target.closest('[data-portal-streamer]'))void enterStreamer();
     if(event.target.closest('[data-portal-login]'))void window.DEADELUSTV_AUTH?.signIn();

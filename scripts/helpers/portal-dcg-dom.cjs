@@ -10,7 +10,7 @@ async function until(fn,message='UI condition timed out'){for(let i=0;i<150;i++)
 function page(options={}){
  const errors=[],v=new VirtualConsole();v.on('jsdomError',e=>{if(!/navigation|canvas|scrollTo|scrollIntoView/i.test(e.message))errors.push(e);});
  const dom=new JSDOM(read('public/index.html'),{url:'https://deadelustv.pages.dev/'+(options.search||'')+(options.hash||'#tcg'),runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:v});
- const w=dom.window,d=w.document,calls=[],passes=[],windows=[],signedRequests=[],acceptedRules=new Map();let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
+ const w=dom.window,d=w.document,calls=[],passes=[],windows=[],signedRequests=[];let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
  w.DEADELUSTV_CONFIG={};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.crypto.randomUUID=crypto.randomUUID;
  w.DEADELUSTV_TWITCH={sync(){}};
  w.DEADELUSTV_CREW={render(){},cancel(){}};w.DEADELUSTV_PAVILLON={render(){},cancel(){}};
@@ -26,15 +26,6 @@ function page(options={}){
   if(name==='tcg_portal_directory')return{data:options.directory||rows,error:null};
   if(name==='tcg_dcg_route_codes')return{data:args.p_dcg_ids.filter(dcg_id=>codesById[dcg_id]).map(dcg_id=>({dcg_id,code:codesById[dcg_id]})),error:null};
   if(name==='tcg_dcg_invitation_by_code')return{data:rows.find(row=>codesById[row.dcg_id]===args.p_code)||null,error:null};
-  if(name==='tcg_rule_state'){
-   const acceptedVersion=acceptedRules.get(actor)??null;
-   return{data:{signed_in:Boolean(actor),audience:'viewer',version:2,available:true,title:'Règlement Viewer fictif',
-    body:'Texte du règlement <fictif>.',accepted_version:acceptedVersion,accepted:acceptedVersion===2},error:null};
-  }
-  if(name==='tcg_accept_rule'){
-   acceptedRules.set(actor,args.p_version);
-   return{data:{ok:true,audience:'viewer',version:args.p_version},error:null};
-  }
   if(name==='tcg_dcg_join_by_code'||name==='tcg_dcg_join'){
    const dcg=args.p_dcg_id||rows.find(row=>codesById[row.dcg_id]===args.p_code)?.dcg_id;
    return{data:{actor_id:actor,dcg_id:dcg,membership:'active'},error:null};
