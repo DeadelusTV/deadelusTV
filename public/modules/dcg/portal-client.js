@@ -85,9 +85,9 @@
   }catch(e){return fail(e);}}
   async function invoke(name,options={}){try{
    if(name!=='tcg-daily-pass')throw Error('Transport non autorisé');
-   const all=await own(memberRows);if(!all.length)throw Error('Aucune inscription éligible');
-   const b=options.body||{},action=b.action||'visit';
-   return await own(async actor=>{const r=await raw.functions.invoke('tcg-dcg-portal',{body:{action,dcg_id:all[0].dcg_id,payload:Object.fromEntries(Object.entries(b).filter(([k])=>k!=='action'))}});if(r.error)throw r.error;if(r.data?.actor_id!==actor)throw Error('Réponse étrangère');return{data:r.data.data,error:null};});
+   return await own((_,token)=>raw.functions.invoke(name,{
+    body:options.body??{},headers:{Authorization:'Bearer '+token}
+   }));
   }catch(e){return fail(e);}}
   async function common(action,payload={}){return own(async actor=>{const r=await raw.rpc('tcg_common',{p_action:action,p_payload:payload});if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Réponse étrangère');return r.data;});}
   async function inventory(query){return own(async actor=>{const r=await raw.rpc('tcg_portal_inventory',query);if(r.error||r.data?.actor_id!==actor||!Array.isArray(r.data.items))throw r.error||Error('Inventaire étranger');return r.data;});}

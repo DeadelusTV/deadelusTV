@@ -1,7 +1,35 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto');const{page,read,ids,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 test('portal client rejects foreign actor or DCG and never reads a historical table',async()=>{for(const foreign of ['actor','dcg']){const s=page({user:ids.onlyA,rpc:async(n,a,normal)=>{const r=await normal(n,a);if(n==='tcg_dcg_rpc')r.data[foreign==='actor'?'actor_id':'dcg_id']=foreign==='actor'?ids.ownerB:ids.b;return r;}});try{const c=await s.w.DCGPortal.client();await assert.rejects(c.scoped(ids.a,'tcg_my_boosters'));const r=await c.rpc('tcg_inventory_groups');assert.ok(r.error);assert.equal(s.calls.some(x=>x.name==='tcg_inventory_groups'),false);}finally{s.close();}}});
 test('a response arriving after token or account change is discarded',async()=>{let release;const s=page({hash:'#phasmophobia',rpc:(n,a,normal)=>n==='tcg_dcg_rpc'?new Promise(r=>release=()=>normal(n,a).then(r)):normal(n,a)});try{const c=await s.w.DCGPortal.client(),r=c.scoped(ids.a,'tcg_my_boosters');await until(()=>release);s.setToken('NEW_FICTITIOUS_TOKEN');release();await assert.rejects(r,/session/);}finally{s.close();}});
-test('site Pass travels through contextual server transport, never historical credits',async()=>{const s=page({hash:'#phasmophobia'});try{const c=await s.w.DCGPortal.client();const r=await c.functions.invoke('tcg-daily-pass',{body:{action:'claim',visit_id:ids.b}});assert.equal(r.error,null);const call=s.calls.find(c=>c.name==='tcg-dcg-portal');assert.deepEqual(JSON.parse(JSON.stringify(call.args.body)),{action:'claim',dcg_id:ids.a,payload:{visit_id:ids.b}});assert.ok(!s.calls.some(c=>c.name==='tcg_record_site_daily_pass'));}finally{s.close();}});
+test('the site Pass uses only its dedicated VPS function and the verified session',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  const client=await s.w.DCGPortal.client(),calls=[];
+  const {access_token:token}=(await s.raw.auth.getSession()).data.session;
+  const actions=[{}, {action:'claim',visit_id:ids.b}, {action:'verify_follow'}, {action:'ack_auto',notice_ids:[1]}, {}];
+  const responses=[{status:'recorded',step:1,gains:[]},{status:'recorded',gains:[]},
+   {ok:true,checked_count:1},{status:'acknowledged',count:1},{status:'not_registered',gains:[]}];
+  let reply;
+  s.raw.functions.invoke=async(name,options)=>{calls.push(JSON.parse(JSON.stringify({name,...options})));return reply;};
+  for(const [index,body] of actions.entries()){
+   reply={data:responses[index],error:null};
+   assert.equal(await client.functions.invoke('tcg-daily-pass',index===0?undefined:{body}),reply);
+  }
+  assert.deepEqual(calls,actions.map(body=>({name:'tcg-daily-pass',body,headers:{Authorization:'Bearer '+token}})));
+  assert.ok(!s.calls.some(c=>['tcg-dcg-portal','tcg_portal','tcg_record_site_daily_pass'].includes(c.name)));
+
+  const denied={context:{status:503}};
+  reply={data:null,error:denied};
+  assert.equal((await client.functions.invoke('tcg-daily-pass')).error,denied);
+  assert.match((await client.functions.invoke('tcg-dcg-portal')).error.message,/Transport/);
+  assert.equal(calls.length,actions.length+1);
+
+  s.raw.functions.invoke=async()=>{s.setToken('NEW_FICTITIOUS_TOKEN');return {data:responses[0],error:null};};
+  const stale=await client.functions.invoke('tcg-daily-pass');
+  assert.equal(stale.data,null);
+  assert.match(stale.error.message,/session modifiés/);
+ }finally{s.close();}
+});
 test('broker preserves DCG, collection and filter without putting credentials in URLs',async()=>{const s=page({hash:'#phasmophobia'});try{const child=await s.w.DCGSession.openGame(ids.b,'catalogue',{collection:ids.ownerB,possession:'owned'}),url=new URL(child.location.href),p=new URLSearchParams(url.hash.split('?')[1]);assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(p.get('dcg'),ids.b);assert.equal(p.get('collection'),ids.ownerB);assert.equal(p.get('possession'),'owned');assert.match(p.get('portal_bridge'),/^[0-9a-f-]{36}$/);assert.doesNotMatch(url.href,/FICTITIOUS_ACCESS|NEVER_TRANSFER_THIS|access_token|refresh_token/);}finally{s.close();}});
 test('broker requires exact origin, window, nonce and DCG; only an access token is transferred',async()=>{const s=page({hash:'#phasmophobia'});try{const child=await s.w.DCGSession.openGame(ids.a),nonce=new URLSearchParams(new URL(child.location.href).hash.split('?')[1]).get('portal_bridge');const send=(overrides={},source=child,origin='https://tcg.yekelle-boulet.workers.dev')=>{const e=new s.w.MessageEvent('message',{origin,data:{kind:'dcg-session-request',nonce,dcg:ids.a,request:crypto.randomUUID(),action:'read',...overrides}});Object.defineProperty(e,'source',{value:source});s.w.dispatchEvent(e);};send({},child,'https://foreign.invalid');send({},{});send({nonce:ids.ownerB});send({dcg:ids.b});await tick();assert.equal(child.messages.length,0);send();await tick();assert.equal(child.messages.length,1);assert.equal(child.messages[0].origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(child.messages[0].value.session.access_token,(await s.raw.auth.getSession()).data.session.access_token);assert.doesNotMatch(JSON.stringify(child.messages),/NEVER_TRANSFER_THIS|refresh_token/);await s.auth(ids.onlyA);const count=child.messages.length;send();await tick();assert.equal(child.messages.length,count);}finally{s.close();}});
 test('direct scoped game URL and foreign local origins fail closed before regular Auth',async()=>{const {JSDOM}=require('jsdom');for(const href of ['https://tcg.yekelle-boulet.workers.dev/#/boosters?dcg='+ids.a,'https://tcg.yekelle-boulet.workers.dev/#/streamer']){const d=new JSDOM('',{url:href,runScripts:'outside-only'});try{d.window.eval(read('public/modules/dcg/portal-session.js'));await assert.rejects(d.window.DCGSession.connectGame(),/portail/);}finally{d.window.close();}}const d=new JSDOM('',{url:'http://127.0.0.1:3000',runScripts:'outside-only'});try{d.window.DCG_LOCAL_ORIGINS={site:'https://foreign.invalid',game:'http://127.0.0.1:3001'};assert.throws(()=>d.window.eval(read('public/modules/dcg/portal-session.js')),/locales/);}finally{d.window.close();}});
