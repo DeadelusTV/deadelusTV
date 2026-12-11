@@ -44,9 +44,8 @@
    return r.items;
   }
   async function memberships(){return own(async actor=>directorySpaces(await memberRows(actor)));}
-  async function joinInvitation(dcgId,entry,rules,expectedViewerId,isCurrent){
-   const {version,accepted}=rules;
-   if(!id(dcgId)||!Number.isInteger(version)||version<1)throw Error('Invitation ou règlement invalide.');
+  async function joinInvitation(dcgId,entry,expectedViewerId,isCurrent){
+   if(!id(dcgId))throw Error('Invitation invalide.');
 
    let name='tcg_portal',args={p_action:'join',p_payload:{dcg_id:dcgId}};
    if(entry.token!=null){
@@ -66,14 +65,7 @@
      throw error;
     }
     if(!isCurrent())throw Error('L’invitation a changé.');
-    const authorization='Bearer '+token;
-    if(accepted!==true){
-     const reply=await raw.rpc('tcg_accept_rule',{p_audience:'viewer',p_version:version}).setHeader('Authorization',authorization);
-     if(reply.error)throw reply.error;
-     if(reply.data?.ok!==true||reply.data.audience!=='viewer'||reply.data.version!==version)throw Error('Acceptation du règlement non confirmée.');
-    }
-    if(!isCurrent())throw Error('L’invitation a changé.');
-    const reply=await raw.rpc(name,args).setHeader('Authorization',authorization);
+    const reply=await raw.rpc(name,args).setHeader('Authorization','Bearer '+token);
     if(reply.error)throw reply.error;
     const membership=name==='tcg_portal'?reply.data?.data:reply.data;
     if(reply.data?.actor_id!==actor||membership?.actor_id!==actor||membership.dcg_id!==dcgId||membership.membership!=='active')throw Error('Inscription au DCG non confirmée.');
