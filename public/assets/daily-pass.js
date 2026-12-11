@@ -247,16 +247,18 @@
         : dayNumber;
       const linked = Boolean(states[index-1]?.collected);
       const drawing = day === claimTrace?.step && traceElapsed < traceDuration;
-      const trace = collected ? '<span aria-hidden="true" class="day-trace'+(linked ? ' day-trace--linked' : '')+(drawing ? ' is-drawing' : '')+'"'+
-        (drawing ? ' style="--pass-trace-delay:-'+traceElapsed+'ms"' : '')+'>'+
+      if (collected && linked) classes.push('has-trace-link');
+      if (collected && drawing) classes.push('is-drawing');
+      const outline = collected ? '<svg class="day-trace-outline" viewBox="0 0 100 100" focusable="false">'+
+        '<path pathLength="1" vector-effect="non-scaling-stroke" d="M0 100V0H100"/>'+
+        '<path pathLength="1" vector-effect="non-scaling-stroke" d="M0 100H100V0"/></svg>' : '';
+      const trail = collected ? '<span class="day-trace" aria-hidden="true">'+
         (linked ? '<span class="day-trace-link"></span>' : '')+
-        '<svg class="day-trace-outline" width="100" height="100" viewBox="0 0 100 100" focusable="false">'+
-        '<path pathLength="1" vector-effect="non-scaling-stroke" d="M0 50 50 0 100 50"/>'+
-        '<path pathLength="1" vector-effect="non-scaling-stroke" d="M0 50 50 100 100 50"/></svg>'+
         (day < states.length && !states[index+1].collected ? '<span class="day-trace-tail"></span>' : '')+'</span>' : '';
+      const style = (texture ? '--mineral:url('+texture+');' : '')+(drawing ? '--pass-trace-delay:-'+traceElapsed+'ms;' : '');
       return '<li class="'+classes.join(' ')+'" data-day="'+day+'"'+(visitId ? ' data-pass-visit="'+escape(visitId)+'"' : '')+(day === step ? ' aria-current="step"' : '')+
-        ' aria-label="Jour '+day+' : '+escape(rewardText(reward))+' — '+detail+'"'+(texture ? ' style="--mineral:url('+texture+')"' : '')+
-        '><span class="diamond" aria-hidden="true"></span>'+dayControl+sparkles(day)+trace+'</li>';
+        ' aria-label="Jour '+day+' : '+escape(rewardText(reward))+' — '+detail+'"'+(style ? ' style="'+style+'"' : '')+
+        '><span class="diamond" aria-hidden="true">'+outline+'</span>'+dayControl+sparkles(day)+trail+'</li>';
     }).join('');
     const rewardList = states.map(({day,visitId,reward,detail,ready}) => '<li aria-label="Jour '+day+' : '+escape(rewardText(reward))+' — '+detail+'" title="'+escape(rewardText(reward))+'">'+
       (ready ? '<button class="daily-pass-reward-claim" type="button" data-daily-pass-claim'+(visitId ? ' data-visit-id="'+escape(visitId)+'"' : '')+' data-reward-day="'+day+'" aria-label="Récupérer la récompense du jour '+day+'"'+(pending || bulk ? ' disabled aria-busy="true"' : '')+'>' : '')+
