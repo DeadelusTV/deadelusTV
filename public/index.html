@@ -59,6 +59,8 @@
 <script src="modules/dcg/portal.js?rev=viewer-reglement-statique-1" defer></script>
 <script src="assets/app.js?rev=20261105-dcg-structure" defer></script>
 <script src="assets/contact-centre.js?rev=supabase-vps-1" data-contact-host="site" data-contact-admin-page="admin/access-center.html" defer></script>
+<link rel="stylesheet" href="assets/paypal-support.css?rev=soutenir-site-1">
+<script defer src="assets/paypal-support.js?rev=soutenir-site-1"></script>
 </head>
 <body>
 <a class="skip" href="#main-content">Aller au contenu</a>
@@ -85,6 +87,7 @@
 <a href="#crewmongus" data-nav="crewmongus">Crewmong Us</a>
 <a href="#jeux-de-role" data-nav="jeux-de-role">Pavillon Noir</a>
  </nav>
+  <button type="button" class="paypal-support-trigger" data-paypal-support-open aria-label="Soutenir le Site" aria-haspopup="dialog" aria-controls="paypal-support-dialog"><img src="assets/paypal-monogram.png" alt="" width="24" height="28"><span>Soutenir le Site</span></button>
   <div class="site-account" id="site-account">
     <button id="site-account-toggle" class="site-account-toggle" type="button"
             aria-label="Mon compte" aria-controls="site-account-menu" aria-expanded="false">
@@ -549,6 +552,7 @@
  <a href="#conditions-vente" hidden>CGV</a>
  <!-- Doit rester visible en permanence pour pouvoir retirer son consentement. -->
  <button type="button" class="btn-quiet" data-consent-manage>Gestion des cookies</button>
+ <button type="button" class="paypal-support-trigger" data-paypal-support-open aria-label="Soutenir le Site" aria-haspopup="dialog" aria-controls="paypal-support-dialog"><img src="assets/paypal-monogram.png" alt="" width="24" height="28"><span>Soutenir le Site</span></button>
 </nav><div class="footer-bottom"><p>DeadelusTV · Le repaire de la communauté</p><button class="btn-quiet back-top" id="back-top" type="button">Retour en haut <svg class="icon stroke" aria-hidden="true"><use href="#i-up"/></svg></button></div></footer>
 
 <dialog id="phasma-book-dialog" aria-labelledby="phasma-book-title" aria-describedby="phasma-book-description">
@@ -573,6 +577,24 @@
 
 <dialog id="live-dialog" aria-labelledby="live-dialog-title"><button class="close-dialog" aria-label="Fermer" data-close><svg class="icon stroke" aria-hidden="true"><use href="#i-close"/></svg></button><span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-twitch"/></svg>DEADELUSTV</span><h2 id="live-dialog-title">La suite se passe sur Twitch.</h2><p id="live-dialog-copy">Retrouve le live, le chat et les replays sur la chaîne DeadelusTV.</p><div class="dialog-actions"><a class="btn btn-gold" data-link="twitch" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer">Rejoindre la chaîne <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg></a><button class="btn btn-outline" data-close>Continuer la visite</button></div></dialog>
 
+
+<dialog id="paypal-support-dialog" class="paypal-support-dialog" aria-labelledby="paypal-support-title" aria-describedby="paypal-support-price" data-paypal-support-endpoint="https://tcg.yekelle-boulet.workers.dev/api/paypal/subscription">
+  <h2 id="paypal-support-title"><img src="assets/paypal-monogram.png" alt="" width="28" height="32">Soutenir le site</h2>
+  <p id="paypal-support-price">Pour <strong>1 € par mois</strong>, tu aides DeadelusTV à couvrir les frais de maintenance du serveur. L’abonnement PayPal se renouvelle automatiquement jusqu’à résiliation.</p>
+  <p><strong>Avantages prévus</strong></p>
+  <ul>
+    <li>Double récompense aux jours 9 et 10 du Connexion Pass.</li>
+    <li>Le nom de ta carte apparaît en surbrillance dans chaque DCG que tu rejoins.</li>
+    <li>Ton nom apparaît sur la page des Remerciements avec ton accord.</li>
+    <li>Un liseré doré entoure ton bouton « Mon compte ».</li>
+  </ul>
+  <p>Attention, tu t’apprêtes à dépenser de l’argent réel. Tu confirmeras ton abonnement sur PayPal.</p>
+  <p data-paypal-support-status role="status" aria-live="polite"></p>
+  <div class="paypal-support-actions">
+    <button type="button" data-paypal-support-close autofocus>Retour</button>
+    <button type="button" data-paypal-support-confirm>Soutenir</button>
+  </div>
+</dialog>
 
 </body>
 </html>
