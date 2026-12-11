@@ -294,8 +294,8 @@
       progression+
       '<ol class="daily-pass-rewards" aria-label="Récompenses de chaque jour">'+rewardList+'</ol>'+
       allButton+
-      ((data?.supporter_bonus || data?.donor_bonus)?.enabled && (data.supporter_bonus || data.donor_bonus).active && owner && !preparation ? '<p class="daily-pass-supporter">Bonus soutien actif · les récompenses sont doublées.</p>' : '')+
-      (data?.supporter_bonus?.subscriber_enabled && !data.supporter_bonus.active && owner && !preparation ? '<p class="daily-pass-supporter">Sub DeadelusTV : boosters J9 et J10 doublés après vérification à la récupération.</p>' : '')+
+      ((data?.supporter_bonus || data?.donor_bonus)?.enabled && (data.supporter_bonus || data.donor_bonus).active && owner && !preparation ? '<p class="daily-pass-supporter">Bonus soutien actif · Toutes les récompenses quotidiennes du Connexion Pass sont doublées du jour 1 au jour 10.</p>' : '')+
+      (data?.supporter_bonus?.subscriber_enabled && !data.supporter_bonus.active && owner && !preparation ? '<p class="daily-pass-supporter">Après vérification de ton abonnement Twitch à DeadelusTV, toutes les récompenses quotidiennes du Connexion Pass sont doublées du jour 1 au jour 10.</p>' : '')+
       backlog+
       '<p class="daily-pass-feedback" role="status" aria-live="polite">'+escape(message)+'</p></div></section>';
     restoreFocus();

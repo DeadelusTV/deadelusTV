@@ -181,14 +181,14 @@
       </details>
       <details>
         <summary>Bonus et soutien</summary>
-        <p>Le soutien payant et ses contreparties ne sont pas encore disponibles. Aucun paiement n’est proposé dans ce parcours.</p>
+        <p>Tu peux soutenir le site via PayPal ou avec un abonnement à la chaîne Twitch de DeadelusTV.</p>
         <p>J’ai pris la décision de faire ce TCG lié aux communautés Twitch après qu’un de leurs représentants est devenu full payant.</p>
         <p>Cependant, prendre un serveur, une base de données, etc., ça me coûte aussi beaucoup d’argent. Il existe donc deux moyens de me soutenir afin d’être sûre que le DCG puisse durer (car nous avons plein d’idées pour le rendre encore plus attrayant).</p>
         <ul>
           <li>Un abonnement de 1 € via PayPal : Contre cet euro, vous obtenez :
             <ul>
               <li>Mes remerciements pour m’aider à financer cette aventure</li>
-              <li>Des bonus de Connexion Pass doublés</li>
+              <li>Toutes les récompenses quotidiennes du Connexion Pass doublées du jour 1 au jour 10</li>
               <li>Un contour de PP doré sur le site</li>
               <li>Un design particulier sur le pseudo de votre carte (visible par tous)</li>
               <li>Votre nom sur la page des Remerciements du site (visible par tous)</li>
