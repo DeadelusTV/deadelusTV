@@ -24,11 +24,11 @@
 #page-tcg .portal-hero h1 em{font-style: normal; color: var(--gold-light);}
 #page-tcg .portal-hero p{font-size: 16px; line-height: 1.85; color: #bdb6aa; max-width: 505px; margin: 0;}
 #page-tcg .portal-roles{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;max-width:448px;justify-self:end;}
-#page-tcg :is(.portal-role-card,.portal-invitation-login){
+#page-tcg :is(.portal-role-card,.portal-invitation-action){
   --role-tint:#edd298;
   transition:border-color .18s ease,box-shadow .18s ease;
 }
-#page-tcg .portal-invitation-login{--role-tint:var(--gold-light);}
+#page-tcg .portal-invitation-action{--role-tint:var(--gold-light);}
 #page-tcg .portal-role-card{
   position:relative;
   display:flex;
@@ -61,12 +61,12 @@
 @media(prefers-reduced-motion:reduce){#page-tcg .portal-search-pulse{animation-name:portal-search-highlight;}@keyframes portal-search-highlight{from,to{outline:2px solid var(--gold-light);}}}
 #page-tcg .portal-role-card::before{content:"";position:absolute;inset:6px;border:1px solid currentColor;border-radius:11px;color:var(--role-tint);opacity:.13;pointer-events:none;transition:opacity .18s ease;}
 #page-tcg .portal-role-streamer{--role-tint:#b8dddb;border-color:#4e6669;background:radial-gradient(ellipse at 75% 15%,#578d8b38,transparent 80%),#11191d;}
-#page-tcg :is(.portal-role-card,.portal-invitation-login):enabled:is(:hover,:focus-visible){
+#page-tcg :is(.portal-role-card,.portal-invitation-action):enabled:is(:hover,:focus-visible){
   border-color:var(--role-tint);
   box-shadow:0 0 16px color-mix(in srgb,var(--role-tint) 24%,transparent);
 }
 #page-tcg .portal-role-card:enabled:is(:hover,:focus-visible)::before{opacity:.42;}
-#page-tcg :is(.portal-role-card,.portal-invitation-login):focus-visible{outline-color:var(--role-tint);}
+#page-tcg :is(.portal-role-card,.portal-invitation-action):focus-visible{outline-color:var(--role-tint);}
 #page-tcg .portal-role-art{position:absolute;left:10px;width:68px;height:auto;pointer-events:none;color:var(--role-tint);opacity:.32;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;}
 #page-tcg .portal-eyebrow{font-size: 9px; letter-spacing: .18em; font-weight: 750; color: #bba16d;}
 #page-tcg .portal-directory{border-top: 1px solid var(--border); padding-top: 32px; scroll-margin-top: 110px;}
@@ -148,6 +148,9 @@
 #page-tcg .portal-message p{font-size: 14px; line-height: 1.9; color: #c0b7a7; max-width: 760px;}
 #page-tcg .portal-message .button-primary{margin-top: 9px;}
 #page-tcg .portal-viewer-rule-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;color:#c0b7a7;margin:0 0 16px;}
+#page-tcg .portal-viewer-rule-text ul{margin:0;padding-inline-start:1.35em;}
+#page-tcg .portal-viewer-rule-text li+li{margin-top:.55em;}
+#page-tcg .portal-viewer-rule-text strong{color:#f9f4ea;}
 #page-tcg .portal-account-section{margin: 30px 0;}
 #page-tcg .portal-account-space{display: flex; align-items: center; gap: 25px; border: 1px solid var(--border); border-radius: 18px; padding: 26px; background: #111319d9;}
 #page-tcg .portal-account-space img{object-fit: contain; flex-shrink: 0;}
@@ -262,7 +265,7 @@
 #page-tcg .portal-account-actions{flex-direction: column; align-items: stretch;}
 }
 @media (prefers-reduced-motion:reduce){
-#page-tcg .portal-space,#page-tcg .portal-streamer-pill,#page-tcg .portal-role-card,#page-tcg .portal-role-card::before,#page-tcg .portal-invitation-login{transition: none;}
+#page-tcg .portal-space,#page-tcg .portal-streamer-pill,#page-tcg .portal-role-card,#page-tcg .portal-role-card::before,#page-tcg .portal-invitation-action{transition: none;}
 #page-tcg .dcg-portal-nav a,#page-tcg .dcg-portal-nav a::before,#page-tcg [data-portal-search-open]{transition:none;}
 }
 

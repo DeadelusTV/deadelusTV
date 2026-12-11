@@ -46,12 +46,12 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'viewer-join-direct-1',profile:'dcg-route-code-1',common:'dcg-route-code-1',portal:'viewer-connexion-surbrillance-1'};
+ const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'viewer-join-direct-1',profile:'dcg-route-code-1',common:'dcg-route-code-1',portal:'viewer-reglement-conduite-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=viewer-connexion-surbrillance-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=viewer-reglement-conduite-1/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
 
@@ -92,6 +92,9 @@ test('Viewer and Streamer keep independent login intents; search pulse stays lim
 test('the invitation keeps Twitch and the rules on Pages, then opens the card editor after joining',async()=>{
  let completeJoin;
  const s=page({hash:'#tcg/rejoindre/K7m2P4',user:null,rpc:(name,args,normal)=>{
+  if(name==='tcg_rule_state')return normal(name,args).then(result=>({
+   ...result,data:{...result.data,body:'- **Respecte les autres.** Texte avec <img src=x>.\r\n- **Joue honnêtement.** Les arnaques sont interdites.'}
+  }));
   if(name==='tcg_dcg_join_by_code')return new Promise(resolve=>{completeJoin=()=>resolve(normal(name,args));});
   if(name!=='tcg_dcg_invitation_by_code')return normal(name,args);
   assert.equal(args.p_code,'k7m2p4');
@@ -103,13 +106,17 @@ test('the invitation keeps Twitch and the rules on Pages, then opens the card ed
   assert.equal(s.d.querySelector('[data-portal-invitation-continue]'),null);
   const login=s.d.querySelector('#dcg-portal-root [data-portal-login]');
   assert.equal(login.textContent,'Connexion à Twitch');
-  assert.ok(login.classList.contains('portal-invitation-login'));
+  assert.ok(login.classList.contains('portal-invitation-action'));
   login.click();
   assert.equal(s.signed,1);
   await s.auth(ids.shared);
   const accept=s.d.querySelector('[data-portal-invitation-continue]');
-  assert.match(accept.textContent,/Accepter le règlement et rejoindre/);
-  assert.equal(s.d.querySelector('.portal-viewer-rule-text').textContent,'Texte du règlement <fictif>.');
+  assert.equal(accept.textContent,'Accepter');
+  assert.ok(accept.classList.contains('portal-invitation-action'));
+  const displayed=s.d.querySelector('.portal-viewer-rule-text');
+  assert.deepEqual([...displayed.querySelectorAll('ul > li > strong')].map(node=>node.textContent),['Respecte les autres.','Joue honnêtement.']);
+  assert.match(displayed.querySelector('li').textContent,/Texte avec <img src=x>\./);
+  assert.equal(displayed.querySelector('img'),null);
   assert.equal(s.signedRequests.length,0);
   accept.click();
   assert.equal(s.windows[0].location.href,'about:blank');
@@ -293,7 +300,8 @@ test('a refused admission preserves acceptance and keeps the signup on the invit
   root.querySelector('[data-portal-invitation-continue]').click();
   await until(()=>root.querySelector('[role="alert"]'));
   assert.match(root.querySelector('[role="alert"]').textContent,/compte Twitch n’est pas autorisé/);
-  assert.match(root.querySelector('[data-portal-invitation-continue]').textContent,/^Rejoindre ce DCG$/);
+  assert.equal(root.querySelector('[data-portal-invitation-continue]').textContent,'Accepter');
+  assert.equal(root.querySelector('.portal-viewer-rule-text').textContent,'Texte du règlement <fictif>.');
   assert.equal(s.windows[0].closed,true);
   denied=false;
   root.querySelector('[data-portal-invitation-continue]').click();

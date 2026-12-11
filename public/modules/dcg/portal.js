@@ -264,6 +264,11 @@
     return filters.size===params.size?{code,route,options:Object.fromEntries(filters)}:null;
   }
   const openingPage=()=>currentPage==='rejoindre'||currentPage==='ouvrir';
+  function viewerRuleBody(body){
+    const items=body.trim().split(/\r?\n/).map(line=>line.match(/^- \*\*(.+?)\*\* (.+)$/));
+    if(!items.every(Boolean))return esc(body);
+    return '<ul>'+items.map(([,title,text])=>'<li><strong>'+esc(title)+'</strong> '+esc(text)+'</li>').join('')+'</ul>';
+  }
   function invitationPage(){
     const view=invitation;
     const resume=currentPage==='ouvrir',tag=resume?'ACCÈS AU DCG':'INVITATION VIEWER',verb=resume?'Ouvrir':'Rejoindre';
@@ -274,14 +279,14 @@
     let action;
     if(!view.userId){
       action=(resume?'':'<p>Connecte-toi pour lire le règlement et rejoindre ce DCG.</p>')+
-        '<button type="button" class="button-primary portal-invitation-login" data-portal-login>Connexion à Twitch</button>';
+        '<button type="button" class="button-primary portal-invitation-action" data-portal-login>Connexion à Twitch</button>';
     }else if(resume||view.joined){
       const label=resume?'Continuer vers le DCG':'Ouvrir mon profil';
       action='<button type="button" class="button-primary" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
     }else if(view.rules?.available){
-      const rule=view.rules,label=rule.accepted?'Rejoindre ce DCG':'Accepter le règlement et rejoindre';
-      action='<h2>'+esc(rule.title)+'</h2><div class="portal-viewer-rule-text">'+esc(rule.body)+'</div>'+
-        '<button type="button" class="button-primary" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
+      const rule=view.rules;
+      action='<h2>'+esc(rule.title)+'</h2><div class="portal-viewer-rule-text">'+viewerRuleBody(rule.body)+'</div>'+
+        '<button type="button" class="button-primary portal-invitation-action" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>Accepter</button>';
     }else if(view.rules){
       action='<p>Le règlement Viewer n’est pas publié. L’inscription reste fermée.</p>';
     }else{
