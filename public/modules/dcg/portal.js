@@ -274,7 +274,7 @@
     let action;
     if(!view.userId){
       action=(resume?'':'<p>Connecte-toi pour lire le règlement et rejoindre ce DCG.</p>')+
-        '<button type="button" class="button-primary" data-portal-login>Connexion à Twitch</button>';
+        '<button type="button" class="button-primary portal-invitation-login" data-portal-login>Connexion à Twitch</button>';
     }else if(resume||view.joined){
       const label=resume?'Continuer vers le DCG':'Ouvrir mon profil';
       action='<button type="button" class="button-primary" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
