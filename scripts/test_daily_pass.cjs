@@ -103,7 +103,7 @@ test('profile Pass keeps outstanding claims and the supporter bonus after the hi
  await tick();
  const host=p.element('view');
  p.context.DCGDailyPass.mount(host,{view:'details'});
- assert.match(host.innerHTML,/les récompenses sont doublées\./);
+ assert.match(host.innerHTML,/Toutes les récompenses quotidiennes du Connexion Pass sont doublées du jour 1 au jour 10\./);
  assert.match(host.innerHTML,/data-daily-pass-claim-all/);
  assert.match(host.innerHTML,/data-visit-id="previous"/);
  assert.doesNotMatch(host.innerHTML,/Une visite connectée valide ton jour|Cliquer pour récupérer|Historique des gains|Solde :|FAQ du Pass/);
