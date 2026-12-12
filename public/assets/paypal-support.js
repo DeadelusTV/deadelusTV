@@ -6,13 +6,20 @@
   const portalEndpoint = 'https://tcg.yekelle-boulet.workers.dev' + gameEndpoint;
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+  const verificationLimit = 90000;
+  const verifyingMessage = 'Vérification de ta demande auprès de PayPal…';
+  const pendingMessage = 'La vérification auprès de PayPal prend plus de temps. Tu peux réessayer dans un instant.';
   const subscriptions = state => state.items.filter(item => item.kind === 'subscription');
   const terminal = item => (item?.state === 'cancelled' && item.providerState === 'CANCELLED')
     || (item?.state === 'ended' && item.providerState === 'EXPIRED');
   const continuable = item => ['pending', 'unverified'].includes(item?.state)
     && (item.providerState == null || ['UNKNOWN', 'APPROVAL_PENDING'].includes(item.providerState));
-  const currentSubscription = items => items.find(item => ['active', 'suspended'].includes(item.state))
-    ?? items.find(item => !terminal(item) && item.state !== 'archived') ?? items[0];
+  const superseded = item => item?.state === 'superseded';
+  function currentSubscription(items) {
+    const current = items.filter(item => !superseded(item));
+    return current.find(item => ['active', 'suspended'].includes(item.state))
+      ?? current.find(item => !terminal(item) && item.state !== 'archived') ?? current[0];
+  }
   const canStart = item => !item || terminal(item) || continuable(item);
 
   function validState(data, owner) {
@@ -46,10 +53,11 @@
     const items = subscriptions(state);
     const item = currentSubscription(items);
     if (!canStart(item)) return null;
-    const previous = items.find(terminal);
+    const previous = terminal(item) ? item : items.find(candidate => terminal(candidate) || superseded(candidate));
+    const action = superseded(previous) ? 'restart' : 'start';
     const input = {
       action: 'start', kind: 'subscription', amount: '1.00',
-      requestId: requestId(view, 'start', previous?.intentId)
+      requestId: requestId(view, action, previous?.intentId)
     };
     if (terminal(item)) input.newAfter = item.intentId;
     return input;
@@ -64,27 +72,85 @@
     return session.access_token;
   }
 
-  async function request(view, input) {
+  async function request(view, input, signal = view.controller.signal) {
     const endpoint = view.endpoint ?? gameEndpoint;
     if (endpoint !== gameEndpoint && endpoint !== portalEndpoint) throw Error('unavailable');
     const token = await sessionToken(view);
+    if (signal.aborted) throw Error('cancelled');
     const reply = await window.fetch(endpoint, {
       method: 'POST', credentials: endpoint === gameEndpoint ? 'same-origin' : 'omit',
-      cache: 'no-store', redirect: 'error', signal: view.controller.signal,
+      cache: 'no-store', redirect: 'error', signal,
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},
       body: JSON.stringify(input)
     });
     if (await sessionToken(view) !== token) throw Error('session');
     if (reply.status === 409) throw Error('review');
-    if (reply.status !== 200) throw Error('unavailable');
+    if (reply.status !== 200 && (input.action !== 'start' || reply.status !== 202)) throw Error('unavailable');
     const payload = await reply.json();
+    if (!view.current() || signal.aborted) throw Error('cancelled');
+    if (input.action === 'start') {
+      if (reply.status === 202) {
+        if (payload?.checkout !== 'verifying') throw Error('unavailable');
+        const delay = Number.isInteger(payload.retryAfterMs) ? payload.retryAfterMs : 4000;
+        return {retryAfterMs: Math.min(30000, Math.max(2000, delay))};
+      }
+      if (payload?.checkout === 'restart') {
+        if (!uuid.test(payload.previousIntentId ?? '')) throw Error('unavailable');
+        return {previousIntentId: payload.previousIntentId};
+      }
+    }
     const state = ['start', 'cancel'].includes(input.action) ? payload?.state : payload;
-    if (!view.current() || !validState(state, view.owner)) throw Error('unavailable');
+    if (!validState(state, view.owner)) throw Error('unavailable');
     return {payload, state};
   }
 
+  function waitForRetry(delay, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) { reject(Error('cancelled')); return; }
+      const cancel = () => { clearTimeout(timer); reject(Error('cancelled')); };
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', cancel);
+        resolve();
+      }, delay);
+      signal.addEventListener('abort', cancel, {once: true});
+    });
+  }
+
+  async function startCheckout(view, initial, onVerifying) {
+    const viewSignal = view.controller.signal;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    viewSignal.addEventListener('abort', cancel, {once: true});
+    if (viewSignal.aborted) cancel();
+    const timer = setTimeout(cancel, verificationLimit);
+    let input = initial;
+    let verifying = false;
+    try {
+      while (true) {
+        const result = await request(view, input, controller.signal);
+        if (result.retryAfterMs) {
+          if (!verifying) onVerifying(verifyingMessage);
+          verifying = true;
+          await waitForRetry(result.retryAfterMs, controller.signal);
+          continue;
+        }
+        if (!result.previousIntentId) return result;
+        if (input.recover) throw Error('review');
+        const previous = result.previousIntentId;
+        input = {...initial, requestId: requestId(view, 'restart', previous), newAfter: previous, recover: true};
+      }
+    } catch (error) {
+      if (controller.signal.aborted && !viewSignal.aborted) throw Error('pending');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      viewSignal.removeEventListener('abort', cancel);
+    }
+  }
+
   window.DEADELUSTV_PAYPAL_MONTHLY = Object.freeze({
-    uuid, subscriptions, terminal, currentSubscription, canStart, approvalFor, requestId, startInput, request
+    uuid, subscriptions, terminal, currentSubscription, canStart, approvalFor, requestId, startInput,
+    request, startCheckout, pendingMessage
   });
 
   const dialog = window.document?.getElementById('paypal-support-dialog');
@@ -138,7 +204,7 @@
         return;
       }
       if (!view.current()) return;
-      const result = await request(view, input);
+      const result = await startCheckout(view, input, message => { status.textContent = message; });
       const approval = approvalFor(result.state, result.payload);
       if (!view.current()) return;
       if (!approval) throw Error('unavailable');
@@ -146,9 +212,10 @@
       navigation.openApproval(approval, source);
     } catch (error) {
       if (current()) {
-        status.textContent = error.message === 'session'
-          ? 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.'
-          : 'Le paiement est momentanément indisponible. Tu peux réessayer.';
+        if (error.message === 'pending') status.textContent = pendingMessage;
+        else if (error.message === 'session') status.textContent = 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.';
+        else if (error.message === 'review') status.textContent = 'L’état de ta demande a changé. Réessaie pour le vérifier.';
+        else status.textContent = 'Le paiement est momentanément indisponible. Tu peux réessayer.';
       }
     } finally {
       if (current()) {
@@ -173,6 +240,13 @@
       status.textContent = 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.';
     }
   });
+  window.addEventListener('tcg:auth-change', () => {
+    if (activeView?.owner && !activeView.current()) {
+      reset();
+      status.textContent = 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.';
+    }
+  });
+  window.addEventListener('hashchange', () => { if (activeView) { reset(); dialog.close(); } });
   dialog.addEventListener('cancel', reset);
   dialog.addEventListener('close', () => { if (!dialog.open) reset(); });
 })();
