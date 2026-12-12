@@ -56,9 +56,6 @@
   background-color:#211d17;
   box-shadow:0 0 16px color-mix(in srgb,var(--gold-light) 24%,transparent);
 }
-#page-tcg .portal-search-pulse{animation:portal-search-pulse 850ms ease-out 500ms 2;}
-@keyframes portal-search-pulse{50%{box-shadow:0 0 0 6px #eac58060;}}
-@media(prefers-reduced-motion:reduce){#page-tcg .portal-search-pulse{animation-name:portal-search-highlight;}@keyframes portal-search-highlight{from,to{outline:2px solid var(--gold-light);}}}
 #page-tcg .portal-role-card::before{content:"";position:absolute;inset:6px;border:1px solid currentColor;border-radius:11px;color:var(--role-tint);opacity:.13;pointer-events:none;transition:opacity .18s ease;}
 #page-tcg .portal-role-streamer{--role-tint:#b8dddb;border-color:#4e6669;background:radial-gradient(ellipse at 75% 15%,#578d8b38,transparent 80%),#11191d;}
 #page-tcg :is(.portal-role-card,.portal-invitation-action):enabled:is(:hover,:focus-visible){

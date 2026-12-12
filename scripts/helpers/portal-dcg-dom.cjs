@@ -17,7 +17,9 @@ function page(options={}){
  w.IntersectionObserver=class{observe(){}unobserve(){}disconnect(){}};
  w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.fetch=async()=>({ok:true,json:async()=>({})});
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
- w.open=(url,name)=>{const child={location:{href:url},closed:false,name,messages:[],postMessage(value,origin){this.messages.push({value,origin});},close(){this.closed=true;}};windows.push(child);return child;};
+ w.open=(url,name)=>{const child={location:{href:url},document:{body:{}},sessionStorage:new Map(),closed:false,name,messages:[],focus(){},postMessage(value,origin){this.messages.push({value,origin});},close(){this.closed=true;}};child.sessionStorage.setItem=child.sessionStorage.set;windows.push(child);return child;};
+ if(options.opener)w.opener=options.opener;
+ for(const [key,value] of Object.entries(options.sessionStorage||{}))w.sessionStorage.setItem(key,value);
  const members=()=>actor===ids.shared?rows:actor===ids.onlyA||actor===ids.ownerA?[rows[0]]:actor===ids.ownerB?[rows[1]]:[];
  const owned=()=>members().map(s=>({...s,owner:actor===ids.ownerA&&s.dcg_id===ids.a||actor===ids.ownerB&&s.dcg_id===ids.b,listed:false}));
  const offer={id:'88888888-8888-4888-8888-888888888888',version:'99999999-9999-4999-8999-999999999999',name:'Univers commun',price:5,cards_per_booster:3};
@@ -63,7 +65,7 @@ function page(options={}){
   },
   functions:{invoke:async(name,args)=>{calls.push({name,args});return{data:{actor_id:actor,data:{status:'recorded',step:1,gains:[]}},error:null};}},
   from(){throw Error('Historical table read refused');}};
- w.DEADELUSTV_AUTH={get userId(){return actor;},getClient:async()=>raw,signIn(){signed++;}};
+ w.DEADELUSTV_AUTH={get userId(){return actor;},getClient:async()=>raw,signIn(params){signed++;options.onSignIn?.(params);}};
  if(actor)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
  for(const file of ['config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));

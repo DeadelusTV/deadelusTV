@@ -482,11 +482,11 @@
       if(accountUser||window.DEADELUSTV_AUTH?.userId){
         await window.DCGSession.openGame(null,'streamer');
         rememberStreamer(0);
-      }else{
+      }else if(!await window.DCGSession.openStreamerLogin()){
         rememberStreamer(Date.now()+15*60*1000);
         if(await window.DEADELUSTV_AUTH.signIn()===false)rememberStreamer(0);
       }
-    }catch{streamerError='L’espace Streamer n’a pas pu s’ouvrir. Autorise le nouvel onglet et réessaie.';}
+    }catch(error){streamerError=error.message||'L’espace Streamer n’a pas pu s’ouvrir.';}
     finally{streamerOpening=false;paintStreamerEntry();}
   }
   function rememberViewer(until){
@@ -510,12 +510,7 @@
     rememberViewer(0);
     if(!active)return;
     root.querySelector('#dcg-annuaire').scrollIntoView({block:'center'});
-    if(mySpaces.length)return;
-    const search=root.querySelector('[data-portal-search-open]');
-    search.classList.remove('portal-search-pulse');
-    void search.offsetWidth;
-    search.classList.add('portal-search-pulse');
-    search.addEventListener('animationend',()=>search.classList.remove('portal-search-pulse'),{once:true});
+    if(!mySpaces.length)openSearch(root.querySelector('[data-portal-search-open]'));
   }
   async function readMySpaces(run){
     try{
@@ -523,6 +518,13 @@
       const result=await client.auth.getUser();if(run!==generation||currentPage!=='accueil')return;
       if(result.error)throw result.error;const user=result.data?.user||null;
       if(accountUser?.id!==user?.id){mySpaces=[];accountUser=user;paintMySpaces();}
+      const resumed=await window.DCGSession.resumeStreamerLogin(user?.id);
+      if(run!==generation||currentPage!=='accueil'||resumed===true)return;
+      if(resumed===false){
+        rememberStreamer(Date.now()+15*60*1000);
+        streamerError='Ta connexion Twitch est réussie. Clique sur « Continuer en Streamer » pour ouvrir ton espace.';
+        paintStreamerEntry();
+      }
       if(!user){myLoading=false;myError=false;paintMySpaces();return;}
       // Lecture de son propre compte uniquement, y compris pour un administrateur.
       // Ne pas appeler ensure_my_viewer : ouvrir le portail ne rejoint aucun DCG.

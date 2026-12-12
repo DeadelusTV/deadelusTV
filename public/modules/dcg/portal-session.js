@@ -86,6 +86,13 @@
  const globalRoutes=new Set(['streamer','admin','admin-cartes','admin-collections']);
  const bridgeKey='dcg:portal-window-binding';
  const approvalsKey='dcg:portal-approved-windows';let approvals=[];
+ const streamerLoginKey='dcg:streamer-login-until';
+ const streamerLoginDuration=15*60*1000;
+ let streamerLogin=null,streamerReturnUntil=0;
+ if(location.origin===site)try{
+  streamerReturnUntil=Number(sessionStorage.getItem(streamerLoginKey));
+  sessionStorage.removeItem(streamerLoginKey);
+ }catch{}
  if(location.origin===site)try{const saved=JSON.parse(sessionStorage.getItem(approvalsKey));if(Array.isArray(saved))approvals=saved.filter(p=>uid(p.nonce)&&uid(p.actor)&&(uid(p.dcg)||p.dcg===null)).slice(-64);}catch{}
  const saveApprovals=()=>{try{sessionStorage.setItem(approvalsKey,JSON.stringify(approvals.map(({nonce,dcg,actor,session_id})=>({nonce,dcg,actor,session_id}))));}catch{}};
  function sessionId(token){
@@ -134,10 +141,10 @@
   error.code='viewer_session_unverified';
   return error;
  }
- async function openGame(id,path='boosters',options={},beforeOpen){
+ async function openGameInTab(id,path,options,beforeOpen,reservedTab){
   const code=optionCode(id,path,options), nonce=crypto.randomUUID(),url=new URL(href(id,path,options));
   url.hash+='&portal_bridge='+nonce;
-  const child=window.open('about:blank','dcg-'+nonce);if(!child)throw Error('Autorise l’ouverture du DCG dans un nouvel onglet.');
+  const child=reservedTab||window.open('about:blank','dcg-'+nonce);if(!child)throw Error('Autorise l’ouverture du DCG dans un nouvel onglet.');
   try{const client=await window.DEADELUSTV_AUTH.getClient(),r=await client.auth.getUser();
    const viewerId=r.data?.user?.id;
    const verified=!r.error&&uid(viewerId);
@@ -161,8 +168,50 @@
     if(current.error||current.data?.user?.id!==viewerId||epoch!==openingEpoch)throw viewerSessionError();
     if(child.closed)throw Error('L’onglet du DCG a été fermé. Ouvre ton profil depuis cette page.');
    }
+   if(child.closed)throw Error('L’onglet du DCG a été fermé.');
    const p={nonce,dcg:id,actor:viewerId,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
-  }catch(e){child.close();throw e;}
+  }catch(e){if(!reservedTab)child.close();throw e;}
+ }
+ function openGame(id,path='boosters',options={},beforeOpen){
+  return openGameInTab(id,path,options,beforeOpen);
+ }
+ async function openStreamerLogin(){
+  if(location.origin!==site)return false;
+  if(streamerLogin?.until>Date.now()&&!streamerLogin.tab.closed){
+   streamerLogin.tab.focus();
+   return true;
+  }
+  const tab=window.open('about:blank','dcg-'+crypto.randomUUID());
+  if(!tab)return false;
+  const until=Date.now()+streamerLoginDuration;
+  try{
+   tab.sessionStorage.setItem(streamerLoginKey,String(until));
+  }catch{
+   tab.close();
+   return false;
+  }
+  streamerLogin={tab,until};
+  tab.document.title='Connexion à Twitch';
+  tab.document.body.textContent='Ouverture de Twitch…';
+  if(await window.DEADELUSTV_AUTH.signIn({target:tab})===false){
+   if(streamerLogin?.tab===tab)streamerLogin=null;
+   tab.close();
+   throw Error('Connexion à Twitch impossible.');
+  }
+  return true;
+ }
+ async function completeStreamerLogin(tab,actor){
+  if(!streamerLogin||streamerLogin.tab!==tab||streamerLogin.until<=Date.now()||tab.closed||!uid(actor))return false;
+  streamerLogin=null;
+  await openGameInTab(null,'streamer',{expectedViewerId:actor},undefined,tab);
+  return true;
+ }
+ async function resumeStreamerLogin(actor){
+  const until=streamerReturnUntil;
+  streamerReturnUntil=0;
+  if(until<=Date.now()||!uid(actor))return null;
+  try{return await window.opener?.DCGSession?.completeStreamerLogin(window,actor)===true;}
+  catch{return false;}
  }
  if(location.origin===site){
   window.addEventListener('deadelustv:auth-change',event=>{
@@ -278,7 +327,7 @@
    signOut:async()=>{window.opener.postMessage({kind:'dcg-session-request',nonce,dcg,request:crypto.randomUUID(),action:'signout'},site);ended();return{error:null};}};
   return{auth,accessToken:async()=>{const s=await read();return s.access_token;}};
  }
- window.DCGSession=Object.freeze({href,openGame,connectGame,site,game,invitationHref,returnToInvitation,canOpenRoute,routeFilters,rememberCode,saveRoute:()=>saveRoute(),get dcgRoute(){return routeContext();},get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:(dcg,entry)=>location.assign(portalHref(dcg,entry))});
+ window.DCGSession=Object.freeze({href,openGame,openStreamerLogin,resumeStreamerLogin,completeStreamerLogin,connectGame,site,game,invitationHref,returnToInvitation,canOpenRoute,routeFilters,rememberCode,saveRoute:()=>saveRoute(),get dcgRoute(){return routeContext();},get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:(dcg,entry)=>location.assign(portalHref(dcg,entry))});
  // The same canonical portal links also work in the explicit two-origin local fixture.
  if(test&&location.origin===game)document.addEventListener('DOMContentLoaded',()=>{
   const sync=()=>{for(const link of document.querySelectorAll('a[href^="https://deadelustv.pages.dev/#tcg"]'))link.href=site+'/'+new URL(link.href).hash;};
