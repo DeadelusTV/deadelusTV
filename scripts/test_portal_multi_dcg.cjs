@@ -47,15 +47,52 @@ test('Streamer button uses the portal session without preselecting a community',
   } finally { s.close(); }
 });
 
-test('an anonymous Streamer signs in on the portal and resumes by an explicit click', async () => {
+test('Twitch returns to the reserved Streamer tab and opens the game without another click', async () => {
+  let target;
+  const s = page({user:null,onSignIn:options=>{target=options.target;}});
+  let returning;
+  try {
+    const button = s.d.querySelector('[data-portal-streamer]');
+    button.click();
+    await tick();
+    assert.equal(s.signed, 1);
+    assert.equal(s.windows.length, 1);
+    assert.equal(target, s.windows[0]);
+    assert.equal(s.w.sessionStorage.getItem('dcg-viewer-directory-until'),null);
+    assert.equal(await s.w.DCGSession.completeStreamerLogin({}, ids.ownerA),false);
+    await s.auth(ids.ownerA);
+    returning=page({
+      user:ids.ownerA,
+      search:'?code=fictitious',
+      sessionStorage:Object.fromEntries(target.sessionStorage),
+      opener:{DCGSession:{completeStreamerLogin(tab,actor){
+        assert.equal(tab,returning.w);
+        return s.w.DCGSession.completeStreamerLogin(target,actor);
+      }}}
+    });
+    await until(()=>target.location.href.includes('#/streamer'));
+    assert.equal(s.windows.length,1);
+    assert.equal(returning.windows.length,0);
+    assert.equal(returning.w.sessionStorage.getItem('dcg:streamer-login-until'),null);
+    const [{actor,dcg}]=JSON.parse(s.w.sessionStorage.getItem('dcg:portal-approved-windows'));
+    assert.equal(actor,ids.ownerA);
+    assert.equal(dcg,null);
+    assert.equal(await s.w.DCGSession.completeStreamerLogin(target,ids.ownerA),false);
+  } finally { returning?.close(); s.close(); }
+});
+
+test('an anonymous Streamer can resume manually when the browser blocks the reserved tab', async () => {
   const s = page({user:null});
   try {
+    const open=s.w.open;
+    s.w.open=()=>null;
     const button = s.d.querySelector('[data-portal-streamer]');
     button.click();
     await tick();
     assert.equal(s.signed, 1);
     assert.equal(s.windows.length, 0);
     assert.ok(Number(s.w.sessionStorage.getItem('dcg-streamer-entry-until')) > Date.now());
+    s.w.open=open;
     await s.auth(ids.ownerA);
     await s.go('#tcg');
     const label = s.d.querySelector('[data-portal-streamer-label]');
@@ -65,6 +102,20 @@ test('an anonymous Streamer signs in on the portal and resumes by an explicit cl
     assert.equal(s.windows.length, 1);
     assert.equal(s.w.sessionStorage.getItem('dcg-streamer-entry-until'), null);
   } finally { s.close(); }
+});
+
+test('a Streamer login with a different opener account leaves the game closed',async()=>{
+ const s=page({user:null});
+ try{
+  s.d.querySelector('[data-portal-streamer]').click();
+  await tick();
+  const [tab]=s.windows;
+  await s.auth(ids.ownerB);
+  await assert.rejects(s.w.DCGSession.completeStreamerLogin(tab,ids.ownerA),/Reconnecte-toi/);
+  assert.equal(tab.location.href,'about:blank');
+  assert.equal(tab.closed,false);
+  assert.equal(s.w.sessionStorage.getItem('dcg:portal-approved-windows'),'[]');
+ }finally{s.close();}
 });
 
 test('a blocked Streamer popup can be retried without losing the intent', async () => {

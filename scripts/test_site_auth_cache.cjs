@@ -167,8 +167,28 @@ for(const origin of ['https://www.deadelustv.com','https://deadelustv.pages.dev.
 scenario('Twitch OAuth remains separate from dedicated Admin login',{rights:all},async p=>{
   await p.api.refresh();await p.api.signIn();const oauth=p.calls.find(c=>c.name==='oauth').args;
   assert.equal(oauth.provider,'twitch');assert.match(oauth.options.scopes,/user:read:moderated_channels/);
+  assert.equal(oauth.options.skipBrowserRedirect,undefined);
   const link=p.$('site-account-dcg-admin-link');assert.equal(new URL(link.href).pathname,'/admin-auth.html');
   assert.equal(new URL(link.href).search,'');assert.equal(new URL(link.href).hash,'');assert.ok(link.rel.includes('noopener'));
+});
+
+scenario('Twitch OAuth can use a reserved tab and keeps the return route there',{user:null},async p=>{
+  p.w.history.replaceState(null,'','#tcg');
+  const returnKey='deadelustv.site.oauth-return.v1';
+  const saved=new Map(),destinations=[];
+  const authUrl='https://supabase.deadelustv.com/auth/v1/authorize?provider=twitch';
+  const target={sessionStorage:{setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)},
+    location:{replace:value=>destinations.push(value)}};
+  p.handlers.oauth=()=>({data:{url:authUrl},error:null});
+  await p.api.signIn({target});
+  assert.equal(p.calls.find(c=>c.name==='oauth').args.options.skipBrowserRedirect,true);
+  assert.equal(JSON.parse(saved.get(returnKey)).hash,'#tcg');
+  assert.equal(p.w.sessionStorage.getItem(returnKey),null);
+  assert.deepEqual(destinations,[authUrl]);
+  p.handlers.oauth=()=>({data:{url:'https://example.test/auth/v1/authorize'},error:null});
+  assert.equal(await p.api.signIn({target}),false);
+  assert.deepEqual(destinations,[authUrl]);
+  assert.equal(saved.has(returnKey),false);
 });
 
 scenario('an account change first discovered by getSession also invalidates the old cache',{rights:all},async p=>{

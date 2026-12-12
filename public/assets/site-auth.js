@@ -467,26 +467,34 @@
     }
     return displayPermissions();
   }
-  async function signIn() {
+  async function signIn({ target = window } = {}) {
     signin.disabled = true;
     showNote('');
     try {
       const auth = await getClient();
       try {
         const news = document.querySelector('#page-phasmophobia [data-phasma-section="news"]');
-        sessionStorage.setItem(RETURN_KEY, JSON.stringify({
+        target.sessionStorage.setItem(RETURN_KEY, JSON.stringify({
           hash: window.location.hash || '#accueil',
           reopenNews: Boolean(news?.open)
         }));
       } catch { /* Stockage de session facultatif. */ }
-      const { error } = await auth.auth.signInWithOAuth({
+      const { data, error } = await auth.auth.signInWithOAuth({
         provider: 'twitch',
         options: { redirectTo: window.location.origin + window.location.pathname,
-          scopes: 'user:read:email user:read:moderated_channels' }
+          scopes: 'user:read:email user:read:moderated_channels',
+          ...(target === window ? {} : { skipBrowserRedirect: true }) }
       });
       if (error) throw error;
+      if (target !== window) {
+        const authorize = new URL(data?.url);
+        if (authorize.origin !== PROJECT_URL || authorize.pathname !== '/auth/v1/authorize' || target.closed) {
+          throw new Error('Autorisation Twitch indisponible.');
+        }
+        target.location.replace(authorize.href);
+      }
     } catch {
-      try { sessionStorage.removeItem(RETURN_KEY); } catch {}
+      try { target.sessionStorage.removeItem(RETURN_KEY); } catch {}
       showNote('Connexion Twitch impossible. Vérifie les redirections OAuth.');
       return false;
     } finally {
@@ -540,7 +548,7 @@
   });
   crewLink.addEventListener('click', () => setOpen(false));
   dcgAdminLink?.addEventListener('click', () => setOpen(false));
-  signin.addEventListener('click', signIn);
+  signin.addEventListener('click', () => void signIn());
   signout.addEventListener('click', signOut);
   document.addEventListener('click', event => {
     if (!root.contains(event.target)) setOpen(false);

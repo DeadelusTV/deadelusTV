@@ -113,29 +113,16 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'dcg-annuaire-1'};
+ const expected={config:'supabase-vps-1','portal-session':'parcours-twitch-direct-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'parcours-twitch-direct-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=viewer-reglement-conduite-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=parcours-twitch-direct-1/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
 
-test('Viewer and Streamer keep independent login intents; search pulse stays limited to empty Viewer membership',async()=>{
- const streamer=page({user:null});
- try{
-  let scrolls=0;
-  streamer.d.querySelector('#dcg-annuaire').scrollIntoView=()=>scrolls++;
-  streamer.d.querySelector('[data-portal-streamer]').click();await tick();
-  assert.equal(streamer.signed,1);
-  assert.equal(streamer.windows.length,0);
-  assert.ok(Number(streamer.w.sessionStorage.getItem('dcg-streamer-entry-until'))>Date.now());
-  assert.equal(streamer.w.sessionStorage.getItem('dcg-viewer-directory-until'),null);
-  await streamer.auth(ids.shared);
-  assert.equal(scrolls,0);
-  assert.match(streamer.d.querySelector('[data-portal-streamer-label]').textContent,/Continuer/);
- }finally{streamer.close();}
+test('Viewer login opens the search only after verifying an empty membership list',async()=>{
  for(const empty of [false,true]){
   const s=page({user:null,rpc:(n,a,normal)=>empty&&a.p_action==='memberships'?{data:{actor_id:ids.shared,data:{items:[]}},error:null}:normal(n,a)});
   try{
@@ -145,12 +132,37 @@ test('Viewer and Streamer keep independent login intents; search pulse stays lim
    s.d.querySelector('[data-portal-viewer]').click();assert.equal(s.signed,1);assert.equal(scrolls,0);
    assert.equal(s.w.sessionStorage.getItem('dcg-streamer-entry-until'),null);
    await s.auth(ids.shared);await until(()=>scrolls===1);
-   assert.equal(s.d.querySelector('[data-portal-search-open]').classList.contains('portal-search-pulse'),empty);
+   const dialog=s.d.querySelector('[data-portal-search-dialog]');
+   assert.equal(dialog.open,empty);
    assert.equal(s.w.sessionStorage.getItem('dcg-viewer-directory-until'),null);
    const viewer=s.d.querySelector('[data-portal-viewer]');
    assert.equal(viewer.hidden,!empty);
-   if(empty){viewer.click();await until(()=>scrolls===2);assert.equal(s.signed,1);}
+   if(empty){
+    assert.equal(s.d.activeElement,dialog.querySelector('[data-portal-search]'));
+    dialog.querySelector('[data-portal-search-close]').click();
+    assert.equal(s.d.activeElement,s.d.querySelector('[data-portal-search-open]'));
+    await s.auth(ids.shared);
+    assert.equal(dialog.open,false);
+    viewer.click();await until(()=>scrolls===2);
+    assert.equal(dialog.open,true);
+    assert.equal(s.signed,1);
+   }
    await s.auth(null);assert.equal(viewer.hidden,false);
+  }finally{s.close();}
+ }
+});
+
+test('Viewer search resumes after a navigation and stays closed when membership retrieval fails',async()=>{
+ for(const rejected of [false,true]){
+  const marker='dcg-viewer-directory-until';
+  const s=page({user:ids.admin,sessionStorage:{[marker]:String(Date.now()+60_000)},rpc:(n,a,normal)=>
+   rejected&&a.p_action==='memberships'?{data:null,error:{message:'Indisponible'}}:normal(n,a)});
+  try{
+   const dialog=s.d.querySelector('[data-portal-search-dialog]');
+   await until(()=>rejected?s.d.querySelector('[data-portal-my-retry]'):dialog.open);
+   assert.equal(dialog.open,!rejected);
+   assert.equal(s.w.sessionStorage.getItem(marker)===null,!rejected);
+   assert.equal(s.windows.length,0);
   }finally{s.close();}
  }
 });
