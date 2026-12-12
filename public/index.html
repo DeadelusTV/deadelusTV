@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="stylesheet" href="assets/site-auth.css?v=20261113.account-avatar">
 <link rel="stylesheet" href="assets/contact-centre.css?rev=admin-panel-1">
-<link rel="stylesheet" href="assets/legal.css">
+<link rel="stylesheet" href="assets/legal.css?rev=pied-de-page-centre-1">
 <link rel="stylesheet" href="modules/phasmophobia/style.css">
 <link rel="stylesheet" href="modules/phasmophobia/news.css?v=20261101-discord1">
 <link rel="stylesheet" href="modules/phasmophobia/journal.css">
@@ -60,7 +60,7 @@
 <script src="modules/dcg/portal.js?rev=dcg-annuaire-1" defer></script>
 <script src="assets/app.js?rev=20261105-dcg-structure" defer></script>
 <script src="assets/contact-centre.js?rev=supabase-vps-1" data-contact-host="site" data-contact-admin-page="admin/access-center.html" defer></script>
-<link rel="stylesheet" href="assets/paypal-support.css?rev=soutenir-site-4">
+<link rel="stylesheet" href="assets/paypal-support.css?rev=soutenir-site-5">
 <script defer src="assets/paypal-support.js?rev=paypal-reprise-1"></script>
 </head>
 <body>
@@ -545,17 +545,20 @@
   </div>
 </aside>
 </main>
-<footer class="container site-footer"><div class="footer-top"><a href="/" class="brand" aria-label="Retour à l’accueil"><img class="brand-avatar" src="assets/logo-chaine.png" alt="" width="42" height="42"><span class="brand-name">Deadelus<span>TV</span></span></a><nav class="socials" aria-label="Réseaux sociaux"><a data-link="twitch" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer"><svg class="icon tw" aria-hidden="true"><use href="#i-twitch"/></svg>Twitch</a><a data-link="youtube" href="https://www.youtube.com/@deadelustv" target="_blank" rel="noopener noreferrer"><svg class="icon youtube" aria-hidden="true"><use href="#i-youtube"/></svg>YouTube</a><a data-link="tiktok" href="https://www.tiktok.com/@deadelustv" target="_blank" rel="noopener noreferrer"><svg class="icon tiktok" aria-hidden="true"><use href="#i-tiktok"/></svg>TikTok</a><a data-link="discord" href="https://discord.gg/eMhE3uSHQS" target="_blank" rel="noopener noreferrer"><svg class="icon dc" aria-hidden="true"><use href="#i-discord"/></svg>Discord</a></nav></div><nav class="legal-links" aria-label="Informations légales">
- <!-- Documents validés publiés ; CGV masquées. -->
- <a href="#contact" data-contact-open>Contact</a>
- <a href="#mentions-legales">Mentions légales</a>
- <a href="#confidentialite">Confidentialité et cookies</a>
- <a href="#conditions-utilisation">CGU</a>
- <a href="#conditions-vente" hidden>CGV</a>
- <!-- Doit rester visible en permanence pour pouvoir retirer son consentement. -->
- <button type="button" class="btn-quiet" data-consent-manage>Gestion des cookies</button>
- <button type="button" class="paypal-support-trigger" data-paypal-support-open aria-label="Soutenir le site" aria-haspopup="dialog" aria-controls="paypal-support-dialog"><span class="paypal-support-face" aria-hidden="true"><span class="paypal-support-label">Soutenir le site</span><img src="assets/paypal-monogram.png" alt="" width="24" height="28"></span></button>
-</nav><div class="footer-bottom"><p>DeadelusTV · Le repaire de la communauté</p><button class="btn-quiet back-top" id="back-top" type="button">Retour en haut <svg class="icon stroke" aria-hidden="true"><use href="#i-up"/></svg></button></div></footer>
+<footer class="container site-footer"><div class="footer-top"><a href="/" class="brand" aria-label="Retour à l’accueil"><img class="brand-avatar" src="assets/logo-chaine.png" alt="" width="42" height="42"><span class="brand-name">Deadelus<span>TV</span></span></a><nav class="socials" aria-label="Réseaux sociaux"><a data-link="twitch" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer"><svg class="icon tw" aria-hidden="true"><use href="#i-twitch"/></svg>Twitch</a><a data-link="youtube" href="https://www.youtube.com/@deadelustv" target="_blank" rel="noopener noreferrer"><svg class="icon youtube" aria-hidden="true"><use href="#i-youtube"/></svg>YouTube</a><a data-link="tiktok" href="https://www.tiktok.com/@deadelustv" target="_blank" rel="noopener noreferrer"><svg class="icon tiktok" aria-hidden="true"><use href="#i-tiktok"/></svg>TikTok</a><a data-link="discord" href="https://discord.gg/eMhE3uSHQS" target="_blank" rel="noopener noreferrer"><svg class="icon dc" aria-hidden="true"><use href="#i-discord"/></svg>Discord</a></nav></div>
+<div class="footer-legal">
+  <nav class="legal-links" aria-label="Informations légales">
+    <!-- Documents validés publiés ; CGV masquées. -->
+    <a href="#contact" data-contact-open>Contact</a>
+    <a href="#mentions-legales">Mentions légales</a>
+    <a href="#confidentialite">Confidentialité et cookies</a>
+    <a href="#conditions-utilisation">CGU</a>
+    <a href="#conditions-vente" hidden>CGV</a>
+    <!-- Doit rester visible en permanence pour pouvoir retirer son consentement. -->
+    <button type="button" class="btn-quiet" data-consent-manage>Gestion des cookies</button>
+  </nav>
+  <button type="button" class="paypal-support-trigger" data-paypal-support-open aria-label="Soutenir le site" aria-haspopup="dialog" aria-controls="paypal-support-dialog"><span class="paypal-support-face" aria-hidden="true"><span class="paypal-support-label">Soutenir le site</span><img src="assets/paypal-monogram.png" alt="" width="24" height="28"></span></button>
+</div><div class="footer-bottom"><p>DeadelusTV · Le repaire de la communauté</p><button class="btn-quiet back-top" id="back-top" type="button">Retour en haut <svg class="icon stroke" aria-hidden="true"><use href="#i-up"/></svg></button></div></footer>
 
 <dialog id="phasma-book-dialog" aria-labelledby="phasma-book-title" aria-describedby="phasma-book-description">
  <div class="phasma-journal-embed">
