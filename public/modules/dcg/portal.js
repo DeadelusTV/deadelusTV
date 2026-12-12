@@ -41,7 +41,7 @@
   function directory() {
     if(myLoading)return '<p class="portal-empty" role="status">Recherche de tes DCG…</p>';
     if(!accountUser)return '<div class="portal-empty"><p>Connecte-toi avec Twitch pour retrouver les DCG où tu joues.</p><button class="button-outline" type="button" data-portal-login>Se Connecter via Twitch</button></div>';
-    if(myError)return '<div class="portal-empty"><button class="button-outline" type="button" data-portal-my-retry>Recharger mes DCG</button></div>';
+    if(myError)return '';
     if(!mySpaces.length)return '<p class="portal-empty">Tu n’as pas encore rejoint de DCG. Découvre une communauté ci-dessous et rejoins celle qui te plaît.</p>';
     return ordered().map(space => `<a class="portal-space" href="${esc(space.href)}" data-dcg="${esc(space.id)}"><div class="portal-space-avatar"><img src="${esc(space.avatar)}" alt="" referrerpolicy="no-referrer" width="96" height="96"><span class="portal-space-live" data-portal-live="${esc(space.broadcasterId)}" hidden>En live</span></div><div class="portal-space-copy"><span class="portal-space-status">${esc(space.status||'')}</span><h3>${esc(space.name)}</h3><p>Ses cartes, ses moments, sa communauté.</p></div><div class="portal-space-level"${space.xpMarkup?'':' role="status" aria-label="'+esc(space.xpUnavailable?'Niveau momentanément indisponible':'Lecture de ton niveau')+'" aria-busy="'+!space.xpUnavailable+'"'}>${space.xpMarkup||'<span class="portal-space-level-placeholder" aria-hidden="true">'+(space.xpUnavailable?'—':'…')+'</span>'}</div>${stockMarkup(space)}</a>`).join('');
   }
@@ -401,7 +401,7 @@
     const current=()=>host.isConnected&&xpHost===host&&xpUser===id&&accountUser?.id===id;
     void window.DCGPortal.client().then(client=>{
       if(!current()||!window.DCGXPPass)return;
-      xpWidget=window.DCGXPPass.mount(host,{client,userId:id,scope:'general',compact:true,detailsHost,rewardPresentation:profile?'popup':'flight',rewardTargets:(receipt,kind)=>profile?[]:stockWidget?.targets(receipt,kind)||[],onConfirmed:()=>{if(profile)void loadProfileStats();else void stockWidget?.refresh();},isCurrent:current});
+      xpWidget=window.DCGXPPass.mount(host,{client,userId:id,scope:'general',compact:true,detailsHost,showReadRetry:profile,rewardPresentation:profile?'popup':'flight',rewardTargets:(receipt,kind)=>profile?[]:stockWidget?.targets(receipt,kind)||[],onConfirmed:()=>{if(profile)void loadProfileStats();else void stockWidget?.refresh();},isCurrent:current});
     }).catch(()=>{if(current())host.textContent='Ta progression est momentanément indisponible.';});
   }
   function syncStocks(client){
@@ -451,6 +451,7 @@
     }
   }
   function hasSessionHint(){
+    if(window.DEADELUSTV_AUTH?.signingOut)return false;
     if(signedInHint||window.DEADELUSTV_AUTH?.userId||new URLSearchParams(location.search).has('code'))return true;
     try{return localStorage.getItem(config.authStorageKey)!==null;}catch{return false;}
   }
@@ -575,7 +576,7 @@
     }
     invitation=null;
     currentPage=parts[0]==='mon-compte'?'mon-compte':pages.includes(page)?page:'accueil';
-    accountUser=null;accountError=false;accountLoading=currentPage==='mon-compte';mySpaces=[];myError=false;myLoading=currentPage==='accueil'&&hasSessionHint();paint();
+    accountUser=null;accountError=false;accountLoading=currentPage==='mon-compte'&&!window.DEADELUSTV_AUTH?.signingOut;mySpaces=[];myError=false;myLoading=currentPage==='accueil'&&hasSessionHint();paint();
     if(currentPage==='accueil'){
       const current=new URL(location.href);
       if(current.searchParams.get('streamer_entry')==='1'){
@@ -621,7 +622,6 @@
     if(event.target.closest('[data-portal-login]'))void window.DEADELUSTV_AUTH?.signIn();
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();
-    if(event.target.closest('[data-portal-my-retry]')){myLoading=true;myError=false;paintMySpaces();void readMySpaces(++generation);}
   });
   window.addEventListener('tcg:directory-change',()=>{
     discovery = null;

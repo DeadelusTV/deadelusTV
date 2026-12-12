@@ -110,10 +110,16 @@ scenario('signout during all pending services hides immediately and rejects old 
   for(const name of ['phasmo_news_editors','phasmo_journal_editors','crew:status','tcg_is_admin']){
     const wait=deferred();waits.push([name,wait]);p.handlers[name]=()=>wait.promise;
   }
-  const pending=p.api.refresh();await tick();const logout=p.api.signOut();
+  const pending=p.api.refresh();await tick();
+  let explicitLogout=false;
+  p.w.addEventListener('deadelustv:auth-change',event=>{
+    if(event.detail.userId===null)explicitLogout=p.api.signingOut;
+  });
+  const logout=p.api.signOut();
   assert.equal(p.api.userId,null);assert.equal(p.$('phasma-news-editor-link').hidden,true);
+  assert.equal(explicitLogout,true);
   for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),false);
-  await logout;
+  await logout;assert.equal(p.api.signingOut,false);
   for(const [name,wait] of waits)wait.resolve(name==='tcg_is_admin'?{data:true}:name==='crew:status'?{role:'admin',expires_at:new Date(p.now+300000).toISOString()}:{data:{enabled:true}});
   await pending;await tick();assert.equal(p.api.userId,null);
   for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),false);

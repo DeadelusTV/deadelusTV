@@ -34,6 +34,54 @@ test('signed-in progress replaces the zero medal and sign-out restores it',async
   assert.equal(host.querySelector('[data-xp-retry],[data-xp-claim]'),null);
  }finally{s.close();}
 });
+test('sign-out stops private XP reads while the old SDK session is still available',async()=>{
+ let pendingRead=false,finishRead;
+ const delayedResult=new Promise(resolve=>{finishRead=resolve;});
+ const s=page({user:ids.ownerA,rpc:(n,a,normal)=>{
+  if(pendingRead&&a.p_action==='general_xp')return delayedResult;
+  return normal(n,a);
+ }});
+ try{
+  const host=s.d.querySelector('[data-general-xp]');
+  const level=()=>host.querySelector('.dcg-xp__number')?.textContent;
+  const xpReads=()=>s.calls.filter(c=>c.args?.p_action==='general_xp').length;
+  await until(()=>level()==='2');
+  const previous=xpReads();
+  pendingRead=true;
+  s.w.dispatchEvent(new s.w.Event('focus'));
+  await until(()=>xpReads()>previous);
+  const reads=xpReads(),auth=s.w.DEADELUSTV_AUTH;
+  s.w.DEADELUSTV_AUTH={...auth,signingOut:true,userId:null};
+  s.w.dispatchEvent(new s.w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:false,userId:null}}));
+  assert.equal(level(),'0');
+  assert.equal((await s.raw.auth.getSession()).data.session.user.id,ids.ownerA);
+  assert.ok(s.w.localStorage.getItem('sb-supabase-auth-token'));
+  s.w.dispatchEvent(new s.w.Event('focus'));
+  await tick();
+  assert.equal(xpReads(),reads);
+  assert.equal(level(),'0');
+
+  await s.raw.auth.signOut();
+  s.w.localStorage.removeItem('sb-supabase-auth-token');
+  s.w.DEADELUSTV_AUTH=auth;
+  finishRead({data:null,error:{message:'Session terminée'}});
+  s.w.dispatchEvent(new s.w.Event('focus'));
+  await tick();
+  assert.equal(level(),'0');
+  assert.equal(host.querySelector('[data-xp-retry]'),null);
+  assert.equal(s.d.querySelector('#dcg-annuaire [data-portal-login]').textContent,'Se Connecter via Twitch');
+ }finally{s.close();}
+});
+test('an XP read failure has a retry in the account profile but none on the portal home',async()=>{
+ const s=page({user:ids.ownerA,rpc:(n,a,normal)=>
+  a.p_action==='general_xp'?{data:null,error:{message:'Indisponible'}}:normal(n,a)});
+ try{
+  await until(()=>s.d.querySelector('[data-general-xp] .dcg-xp-pass__error'));
+  assert.equal(s.d.querySelector('[data-xp-retry]'),null);
+  await s.go('#tcg/mon-compte');
+  await until(()=>s.d.querySelector('[data-general-xp] [data-xp-retry]'));
+ }finally{s.close();}
+});
 test('empty and unavailable directory never invent a central community',async()=>{for(const fail of [false,true]){const s=page({user:null,directory:[],rpc:(n,a,normal)=>n==='tcg_portal_directory'?(fail?{data:null,error:Error('private diagnostic')}:{data:[],error:null}):normal(n,a)});try{await tick();assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,0);assert.match(s.d.querySelector('#dcg-decouverte').textContent,fail?/indisponible/:/Aucune communauté/);assert.doesNotMatch(s.d.querySelector('#dcg-decouverte').textContent,/private diagnostic|DeadelusTV/);}finally{s.close();}}});
 test('search is global, accent insensitive and keeps personal cards unchanged',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);s.d.querySelector('[data-portal-search-open]').click();const field=s.d.querySelector('[data-portal-search]');field.value='ETOILE';field.dispatchEvent(new s.w.Event('input',{bubbles:true}));assert.equal(s.d.querySelectorAll('[data-portal-search-result]').length,1);assert.match(s.d.querySelector('[data-portal-search-results]').textContent,/Étoile A/);assert.equal(s.d.querySelectorAll('[data-dcg]').length,1);assert.equal(s.d.querySelector('[data-portal-search]'),field);s.d.querySelector('[data-portal-search-close]').click();assert.equal(s.d.querySelector('dialog').open,false);}finally{s.close();}});
 test('changing listing refreshes the cached directory and the open search after navigation',async()=>{
@@ -144,12 +192,12 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'xp-visiteur-1'};
+ const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'deconnexion-dcg-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=visibilite-roles-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=deconnexion-dcg-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
@@ -242,16 +290,16 @@ test('Viewer returns to the directory even if membership retrieval fails',async(
    const dialog=s.d.querySelector('[data-portal-search-dialog]');
    let scrolls=0;
    s.d.querySelector('#dcg-annuaire .portal-section-top').scrollIntoView=()=>scrolls++;
-   await until(()=>rejected?s.d.querySelector('[data-portal-my-retry]'):scrolls===1);
+   const list=s.d.querySelector('[data-portal-spaces]');
+   await until(()=>rejected?!list.textContent.trim():scrolls===1);
    assert.equal(scrolls,1);
    assert.equal(dialog.open,false);
    assert.equal(s.d.querySelector('[data-portal-viewer]').hidden,true);
    assert.equal(s.w.sessionStorage.getItem(marker),null);
    assert.equal(s.windows.length,0);
    if(rejected){
-    const retry=s.d.querySelector('[data-portal-my-retry]');
-    assert.equal(retry.textContent,'Recharger mes DCG');
-    assert.doesNotMatch(s.d.querySelector('#dcg-annuaire').textContent,/Impossible de retrouver tes DCG/);
+    assert.equal(list.querySelector('button'),null);
+    assert.doesNotMatch(s.d.querySelector('#dcg-annuaire').textContent,/Recharger mes DCG|Impossible de retrouver tes DCG/);
    }
   }finally{s.close();}
  }
