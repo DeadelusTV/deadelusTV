@@ -34,7 +34,7 @@ button.paypal-support-trigger {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #002991;
+  color: #f5f2eb;
   font: inherit;
   font-size: .8125rem;
   font-weight: 700;
@@ -54,11 +54,10 @@ button.paypal-support-trigger {
   gap: 8px;
   padding-inline: 9px;
   overflow: hidden;
-  border: 1px solid #a6e2fc;
+  border: 1px solid #56565c;
   border-radius: inherit;
-  background: #effaff;
-  color: #002991;
-  box-shadow: 0 0 16px rgb(96 205 255 / calc(.55 * var(--paypal-support-reveal)));
+  background: #29292c;
+  box-shadow: 0 0 16px rgb(96 205 255 / calc(.36 * var(--paypal-support-reveal)));
   transition: inline-size .3s ease-in-out, box-shadow .22s ease;
 }
 
@@ -72,6 +71,7 @@ button.paypal-support-trigger {
 .paypal-support-face img {
   flex: none;
   object-fit: contain;
+  filter: drop-shadow(0 0 1px #b1dbf5);
 }
 
 button.paypal-support-trigger:enabled:focus-visible {
