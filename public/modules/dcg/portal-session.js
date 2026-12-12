@@ -34,7 +34,7 @@
  const routes=new Set(['aide','actualites','admin','admin-cartes','admin-citations','admin-clips','admin-collections','admin-comptes','admin-drops','admin-echanges','admin-encheres','admin-finitions','admin-parametres','admin-rarete','admin-actualites','boosters','catalogue','communes','echanges','laboratoire','marche','mes-cartes','preparer-tcg','profil','rejoindre','streamer','streamer-creation','streamer-cartes','streamer-viewers','validation-viewer']);
  const canOpenRoute=route=>routes.has(route);
  const uuidFilters=new Map([['catalogue','collection'],['communes','booster'],['marche','enchere'],['echanges','offre'],['actualites','id']]);
- const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']],['profil',['carte','viewer']]]);
+ const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']],['profil',['carte','viewer']],['streamer',['commencer','1']]]);
  function routeFilters(route,params){
   const source=new URLSearchParams(params), valid=new URLSearchParams();
   const uuidField=uuidFilters.get(route);
@@ -203,7 +203,7 @@
  async function completeStreamerLogin(tab,actor){
   if(!streamerLogin||streamerLogin.tab!==tab||streamerLogin.until<=Date.now()||tab.closed||!uid(actor))return false;
   streamerLogin=null;
-  await openGameInTab(null,'streamer',{expectedViewerId:actor},undefined,tab);
+  await openGameInTab(null,'streamer',{commencer:'1',expectedViewerId:actor},undefined,tab);
   return true;
  }
  async function resumeStreamerLogin(actor){

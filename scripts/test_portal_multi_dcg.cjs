@@ -42,9 +42,37 @@ test('Streamer button uses the portal session without preselecting a community',
     await tick();
     const url = new URL(s.windows[0].location.href);
     assert.equal(url.hash.split('?')[0], '#/streamer');
-    assert.equal(new URLSearchParams(url.hash.split('?')[1]).has('dcg'), false);
+    const params=new URLSearchParams(url.hash.split('?')[1]);
+    assert.equal(params.has('dcg'),false);
+    assert.equal(params.get('commencer'),'1');
     assert.equal(s.signed, 0);
   } finally { s.close(); }
+});
+
+test('only the owner of a launched DCG gets Mon DCG and opens its boosters',async()=>{
+ for(const launched of [false,true]){
+  const s=page({user:ids.ownerA,rpc:async(n,a,normal)=>{
+   const r=await normal(n,a);
+   if(a.p_action==='memberships')r.data.data.items[0].launched=launched;
+   return r;
+  }});
+  try{
+   await until(()=>s.d.querySelector('[data-dcg]'));
+   const label=s.d.querySelector('[data-portal-streamer-label]');
+   assert.equal(label.textContent,launched?'Mon DCG':'Je suis Streamer');
+   label.click();
+   await until(()=>s.windows[0]?.location.href.includes('#/'));
+   const [route,query]=new URL(s.windows[0].location.href).hash.split('?');
+   const params=new URLSearchParams(query);
+   assert.equal(route,launched?'#/boosters':'#/streamer');
+   assert.equal(params.get('chaine'),launched?'k7m2p4':null);
+   assert.equal(params.get('commencer'),launched?null:'1');
+   assert.equal(s.signed,0);
+   await s.auth(null);
+   assert.equal(label.textContent,'Je suis Streamer');
+   assert.equal(s.d.querySelector('[data-portal-viewer]').hidden,false);
+  }finally{s.close();}
+ }
 });
 
 test('Twitch returns to the reserved Streamer tab and opens the game without another click', async () => {
@@ -71,6 +99,7 @@ test('Twitch returns to the reserved Streamer tab and opens the game without ano
       }}}
     });
     await until(()=>target.location.href.includes('#/streamer'));
+    assert.equal(new URLSearchParams(new URL(target.location.href).hash.split('?')[1]).get('commencer'),'1');
     assert.equal(s.windows.length,1);
     assert.equal(returning.windows.length,0);
     assert.equal(returning.w.sessionStorage.getItem('dcg:streamer-login-until'),null);
@@ -93,7 +122,7 @@ test('an anonymous Streamer can resume manually when the browser blocks the rese
     assert.equal(s.windows.length, 0);
     assert.ok(Number(s.w.sessionStorage.getItem('dcg-streamer-entry-until')) > Date.now());
     s.w.open=open;
-    await s.auth(ids.ownerA);
+    await s.auth(ids.shared);
     await s.go('#tcg');
     const label = s.d.querySelector('[data-portal-streamer-label]');
     assert.match(label.textContent, /Continuer/);
