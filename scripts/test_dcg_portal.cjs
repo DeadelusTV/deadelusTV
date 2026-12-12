@@ -2,7 +2,38 @@
 const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 test('home preserves the existing hero, Pass placement and actual registry; no historical fallback',async()=>{const s=page();try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===2);const root=s.d.querySelector('#dcg-portal-root');assert.match(root.textContent,/Collectionne les Communautés Twitch/);assert.equal(root.querySelectorAll('.portal-role-card').length,2);assert.equal(root.querySelectorAll('[data-dcg]').length,2);assert.ok(root.querySelector('#daily-pass-root').compareDocumentPosition(root.querySelector('#dcg-annuaire'))&4);assert.ok(s.calls.some(c=>c.name==='tcg_portal_directory'));assert.ok(s.calls.some(c=>c.name==='tcg_portal'&&c.args.p_action==='memberships'));assert.doesNotMatch(read('public/modules/dcg/config.js'),/99977368|accountSpaceId|spaces:|discoveryOwner|deadelustv['"]/i);}finally{s.close();}});
 test('Mes DCG is personal, never joins through a read and does not require creating a card',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-dcg]').length===1);assert.equal(s.d.querySelector('[data-dcg]').dataset.dcg,ids.a);assert.ok(!s.calls.some(c=>c.name==='tcg_ensure_my_viewer'||c.args.p_action==='join'));await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);}finally{s.close();}});
-test('anonymous account access reuses the site login and public discovery',async()=>{const s=page({user:null});try{await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,2);s.d.querySelector('[data-portal-login]').click();assert.equal(s.signed,1);}finally{s.close();}});
+test('a guest or expired OAuth return shows level zero and offers Twitch sign-in',async()=>{
+ for(const search of ['', '?code=expired']){
+  const s=page({user:null,search});
+  try{
+   const host=s.d.querySelector('[data-general-xp]');
+   await until(()=>!host.hidden&&s.d.querySelectorAll('[data-discovery-dcg]').length===2);
+   assert.equal(host.querySelector('.dcg-xp__number').textContent,'0');
+   assert.equal(host.querySelector('.dcg-xp--compact').dataset.xpProgress,'0');
+   assert.equal(host.querySelector('[data-xp-retry],[data-xp-claim]'),null);
+   assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);
+   assert.ok(!s.calls.some(c=>['memberships','general_xp','claim_general_xp'].includes(c.args?.p_action)));
+   const login=s.d.querySelector('#dcg-annuaire [data-portal-login]');
+   assert.equal(login.textContent,'Se Connecter via Twitch');
+   login.click();
+   assert.equal(s.signed,1);
+  }finally{s.close();}
+ }
+});
+test('signed-in progress replaces the zero medal and sign-out restores it',async()=>{
+ const s=page({user:null});
+ try{
+  const host=s.d.querySelector('[data-general-xp]');
+  const level=()=>host.querySelector('.dcg-xp__number')?.textContent;
+  assert.equal(level(),'0');
+  await s.auth(ids.ownerA);
+  await until(()=>level()==='2');
+  assert.ok(s.calls.some(c=>c.args?.p_action==='general_xp'));
+  await s.auth(null);
+  assert.equal(level(),'0');
+  assert.equal(host.querySelector('[data-xp-retry],[data-xp-claim]'),null);
+ }finally{s.close();}
+});
 test('empty and unavailable directory never invent a central community',async()=>{for(const fail of [false,true]){const s=page({user:null,directory:[],rpc:(n,a,normal)=>n==='tcg_portal_directory'?(fail?{data:null,error:Error('private diagnostic')}:{data:[],error:null}):normal(n,a)});try{await tick();assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,0);assert.match(s.d.querySelector('#dcg-decouverte').textContent,fail?/indisponible/:/Aucune communauté/);assert.doesNotMatch(s.d.querySelector('#dcg-decouverte').textContent,/private diagnostic|DeadelusTV/);}finally{s.close();}}});
 test('search is global, accent insensitive and keeps personal cards unchanged',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);s.d.querySelector('[data-portal-search-open]').click();const field=s.d.querySelector('[data-portal-search]');field.value='ETOILE';field.dispatchEvent(new s.w.Event('input',{bubbles:true}));assert.equal(s.d.querySelectorAll('[data-portal-search-result]').length,1);assert.match(s.d.querySelector('[data-portal-search-results]').textContent,/Étoile A/);assert.equal(s.d.querySelectorAll('[data-dcg]').length,1);assert.equal(s.d.querySelector('[data-portal-search]'),field);s.d.querySelector('[data-portal-search-close]').click();assert.equal(s.d.querySelector('dialog').open,false);}finally{s.close();}});
 test('changing listing refreshes the cached directory and the open search after navigation',async()=>{
@@ -113,7 +144,7 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'visibilite-roles-1'};
+ const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'xp-visiteur-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -143,6 +174,7 @@ test('a returning owner first sees Mon DCG after both the session and membership
   await until(()=>membershipPending);
   assert.equal(streamer.hidden,true);
   assert.equal(viewer.hidden,true);
+  assert.equal(s.d.querySelector('[data-general-xp]').hidden,true);
   resolveMemberships();
   await until(()=>!streamer.hidden);
   assert.equal(streamer.textContent.trim(),'Mon DCG');
@@ -152,22 +184,19 @@ test('a returning owner first sees Mon DCG after both the session and membership
 
 test('only a confirmed absent session reveals both roles after a failed auth read',async()=>{
  for(const missing of [false,true]){
-  let error={name:missing?'AuthSessionMissingError':'AuthRetryableFetchError'};
-  const s=page({user:ids.ownerA,getUser:async()=>({data:{user:error?null:{id:ids.ownerA}},error})});
+  const error={name:missing?'AuthSessionMissingError':'AuthRetryableFetchError'};
+  const s=page({user:ids.ownerA,getUser:async()=>({data:{user:null},error})});
   try{
    const streamer=s.d.querySelector('[data-portal-streamer]');
    const viewer=s.d.querySelector('[data-portal-viewer]');
-   await until(()=>missing?!streamer.hidden:s.d.querySelector('[data-portal-my-retry]'));
+   await until(()=>s.d.querySelector('#dcg-annuaire [data-portal-login]'));
    assert.equal(streamer.hidden,!missing);
    assert.equal(viewer.hidden,!missing);
-   if(!missing){
-    error=null;
-    s.d.querySelector('[data-portal-my-retry]').click();
-    assert.equal(streamer.hidden,true);
-    await until(()=>!streamer.hidden);
-    assert.equal(streamer.textContent.trim(),'Mon DCG');
-    assert.equal(viewer.hidden,true);
-   }
+   assert.equal(s.d.querySelector('[data-general-xp] .dcg-xp__number').textContent,'0');
+   assert.equal(s.d.querySelector('[data-xp-retry],[data-portal-my-retry]'),null);
+   assert.equal(s.d.querySelector('#dcg-annuaire [data-portal-login]').textContent,'Se Connecter via Twitch');
+   s.d.querySelector('#dcg-annuaire [data-portal-login]').click();
+   assert.equal(s.signed,1);
   }finally{s.close();}
  }
 });
@@ -219,6 +248,11 @@ test('Viewer returns to the directory even if membership retrieval fails',async(
    assert.equal(s.d.querySelector('[data-portal-viewer]').hidden,true);
    assert.equal(s.w.sessionStorage.getItem(marker),null);
    assert.equal(s.windows.length,0);
+   if(rejected){
+    const retry=s.d.querySelector('[data-portal-my-retry]');
+    assert.equal(retry.textContent,'Recharger mes DCG');
+    assert.doesNotMatch(s.d.querySelector('#dcg-annuaire').textContent,/Impossible de retrouver tes DCG/);
+   }
   }finally{s.close();}
  }
 });
