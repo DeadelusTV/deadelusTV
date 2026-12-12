@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  function mount(host,{client,userId,isCurrent,scope='streamer',onReward=()=>{},onConfirmed=()=>{},rewardTargets=null,compact=false,detailsHost=null,rewardPresentation='flight'}){
+  function mount(host,{client,userId,isCurrent,scope='streamer',onReward=()=>{},onConfirmed=()=>{},rewardTargets=null,compact=false,detailsHost=null,showReadRetry=true,rewardPresentation='flight'}){
     let active=true,version=0,state=null,previousState=null,busy=false,error='',message='',retryLevel=null,stopAnimation=()=>{},stopReward=()=>{};
     const valid=()=>active&&host.isConnected&&isCurrent()&&!!userId;
     const stateRpc=scope==='general'?'dcg_my_xp':'tcg_my_xp';
@@ -44,8 +44,10 @@
       }else appendNote('dcg-xp-pass__note',error?'':'Lecture de ta progression…','status');
       if(error){
         appendNote('dcg-xp-pass__error',error,'alert');
-        for(const target of [host,detailsHost].filter(Boolean)){
-          const retry=document.createElement('button');retry.type='button';retry.className='button-outline';retry.dataset.xpRetry='';retry.disabled=busy;retry.textContent=retryLevel?'Vérifier la récompense':compact&&target===host?'Réessayer XP':'Réessayer';target.append(retry);
+        if(showReadRetry||retryLevel){
+          for(const target of [host,detailsHost].filter(Boolean)){
+            const retry=document.createElement('button');retry.type='button';retry.className='button-outline';retry.dataset.xpRetry='';retry.disabled=busy;retry.textContent=retryLevel?'Vérifier la récompense':compact&&target===host?'Réessayer XP':'Réessayer';target.append(retry);
+          }
         }
       }
       if(message)appendNote('dcg-xp-pass__message',message,'status');

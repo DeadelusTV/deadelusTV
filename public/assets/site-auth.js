@@ -56,12 +56,12 @@
   function notifyPermissions() {
     window.dispatchEvent(new CustomEvent('deadelustv:permissions-change', {detail: displayPermissions()}));
   }
-  function invalidateSession() {
+  function invalidateSession(forceAuthEvent = false) {
     ++authGeneration; ++requestNumber;
     providerToken = null; sessionKey = null; sessionAccessToken = null; sessionExpires = Infinity;
     crewCache = null; crewFlights.clear(); display = null;
     clearTimeout(displayTimer); clearTimeout(sessionTimer); clearTimeout(crewTimer); clearTimeout(staleTimer);
-    setAnonymous(); notifyAuth(null); notifyPermissions();
+    setAnonymous(); notifyAuth(null, forceAuthEvent); notifyPermissions();
   }
   function captureSession(event, session) {
     if (event === 'SIGNED_OUT' || !usableSession(session)) {
@@ -198,8 +198,8 @@
     crewLink.hidden = true;
     toggle.title = 'Compte · non connecté';
   }
-  function notifyAuth(userId) {
-    if (lastIdentity === userId) return;
+  function notifyAuth(userId, force = false) {
+    if (lastIdentity === userId && !force) return;
     lastIdentity = userId;
     window.dispatchEvent(new CustomEvent('deadelustv:auth-change', {
       detail: { authenticated: Boolean(userId), userId }
@@ -504,7 +504,7 @@
   async function signOut() {
     signout.disabled = true;
     signingOut = true;
-    invalidateSession();
+    invalidateSession(true);
     showNote('');
     try {
       const auth = await getClient();
@@ -573,7 +573,7 @@
   let savedSession = false;
   try { savedSession = Boolean(localStorage.getItem('sb-supabase-auth-token')); } catch { /* Stockage indisponible. */ }
   if (authQuery.get('crew_auth') !== '1' && (returning || authQuery.has('code') || savedSession)) refresh();
-  window.DEADELUSTV_AUTH = Object.freeze({ get userId() { return lastIdentity; }, get displayPermissions() { return displayPermissions(); }, getClient, refresh, ensureDisplayPermissions, updateDisplayVisibility: scheduleDisplayExpiry, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
+  window.DEADELUSTV_AUTH = Object.freeze({ get userId() { return lastIdentity; }, get signingOut() { return signingOut; }, get displayPermissions() { return displayPermissions(); }, getClient, refresh, ensureDisplayPermissions, updateDisplayVisibility: scheduleDisplayExpiry, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
 })();
 
 
