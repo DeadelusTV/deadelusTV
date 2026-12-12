@@ -46,7 +46,7 @@
   font:600 clamp(24px,2.2vw,32px)/1.15 Georgia,serif;
 }
 #page-tcg .portal-role-card > span{position:relative;white-space:nowrap;}
-#page-tcg [data-portal-viewer][hidden]{display:none;}
+#page-tcg .portal-role-card[hidden]{display:none;}
 #page-tcg [data-portal-viewer]{cursor:pointer;}
 #page-tcg [data-portal-search-open]{
   transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease;

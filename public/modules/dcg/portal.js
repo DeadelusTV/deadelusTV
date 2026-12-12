@@ -120,8 +120,9 @@
       const host=root.querySelector('[data-portal-return]');if(host)host.innerHTML=returnLink();
     }catch{}
   }
-  const isSignedIn = () => Boolean(accountUser || window.DEADELUSTV_AUTH?.userId);
-  const hideViewerRole = () => myLoading || isSignedIn();
+  const isSignedIn = () => Boolean(accountUser);
+  const rolesUnresolved = () => myLoading || myError;
+  const hideViewerRole = () => rolesUnresolved() || isSignedIn();
   const home = () => `${returnValue?'<div data-portal-return>'+returnLink()+'</div>':''}<section class="portal-hero">
     <div>
       <span class="overline">DEADELUS CARD GAME</span>
@@ -129,14 +130,14 @@
       <p>Rejoins les constellations de tes streamers préférés, et collectionne leurs cartes. Découvre des cartes exclusives au fil des événements et des nouvelles collections !</p>
     </div>
     <div class="portal-roles">
-      <button class="portal-role-card portal-role-streamer" type="button" data-portal-streamer>
+      <button class="portal-role-card portal-role-streamer" type="button" data-portal-streamer hidden>
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
           <rect x="24" y="7" width="16" height="32" rx="8"/>
           <path d="M17 30a15 15 0 0 0 30 0M32 45v10m-9 0h18M14 15a13 13 0 0 0 0 12m36-12a13 13 0 0 1 0 12"/>
         </svg>
         <span data-portal-streamer-label>Je suis Streamer</span>
       </button>
-      <button class="portal-role-card" type="button" data-portal-viewer${hideViewerRole()?' hidden':''}>
+      <button class="portal-role-card" type="button" data-portal-viewer hidden>
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
           <path d="M5 32s10-16 27-16 27 16 27 16-10 16-27 16S5 32 5 32Z"/>
           <circle cx="32" cy="32" r="10"/><circle cx="32" cy="32" r="4" fill="currentColor" stroke="none"/>
@@ -440,11 +441,12 @@
       accountUser=null;accountLoading=false;accountError=true;paint();
     }
   }
-  function hasSessionHint(){try{return signedInHint||localStorage.getItem(config.authStorageKey)!==null||new URLSearchParams(location.search).has('code');}catch{return signedInHint;}}
+  function hasSessionHint(){
+    if(signedInHint||window.DEADELUSTV_AUTH?.userId||new URLSearchParams(location.search).has('code'))return true;
+    try{return localStorage.getItem(config.authStorageKey)!==null;}catch{return false;}
+  }
   function paintMySpaces(){if(currentPage!=='accueil')return;
-    const viewer=root.querySelector('[data-portal-viewer]');
-    if(viewer)viewer.hidden=hideViewerRole();
-    paintStreamerEntry();
+    paintRoles();
     if(!accountUser||!mySpaces.length)clearStocks();mountGeneralXP();const list=root.querySelector('[data-portal-spaces]');const html=directory();if(list&&directoryStates.get(list)!==html){list.innerHTML=html;directoryStates.set(list,html);}stockWidget?.sync();syncLive();}
   async function readSpaceXP(client,run,userId){
     await Promise.allSettled(mySpaces.map(async space=>{try{
@@ -472,18 +474,20 @@
     const owned=mySpaces.filter(space=>space.owner===true&&space.launched===true);
     return owned.length===1?owned[0]:null;
   }
-  function paintStreamerEntry(){
+  function paintRoles(){
     const node=root.querySelector('[data-portal-streamer]'),status=root.querySelector('[data-portal-streamer-status]');
     if(!node||!status)return;
     node.disabled=streamerOpening;
     const label=node.querySelector('[data-portal-streamer-label]');
     if(launchedStreamerSpace())label.textContent='Mon DCG';
     else label.textContent=streamerUntil>Date.now()&&isSignedIn()?'Continuer en Streamer':'Je suis Streamer';
+    node.hidden=rolesUnresolved();
+    root.querySelector('[data-portal-viewer]').hidden=hideViewerRole();
     status.hidden=!streamerError;status.textContent=streamerError;
   }
   async function enterStreamer(){
-    if(streamerOpening)return;
-    streamerOpening=true;streamerError='';paintStreamerEntry();
+    if(streamerOpening||rolesUnresolved())return;
+    streamerOpening=true;streamerError='';paintRoles();
     try{
       if(isSignedIn()){
         const dcg=launchedStreamerSpace();
@@ -495,7 +499,7 @@
         if(await window.DEADELUSTV_AUTH.signIn()===false)rememberStreamer(0);
       }
     }catch(error){streamerError=error.message||'L’espace Streamer n’a pas pu s’ouvrir.';}
-    finally{streamerOpening=false;paintStreamerEntry();}
+    finally{streamerOpening=false;paintRoles();}
   }
   function rememberViewer(until){
     viewerUntil=until;
@@ -521,16 +525,20 @@
     try{
       const client=await window.DCGPortal.client();
       const result=await client.auth.getUser();if(run!==generation||currentPage!=='accueil')return;
-      if(result.error)throw result.error;const user=result.data?.user||null;
-      if(accountUser?.id!==user?.id){mySpaces=[];accountUser=user;paintMySpaces();}
+      if(result.error&&result.error.name!=='AuthSessionMissingError')throw result.error;
+      const user=result.data?.user||null;
+      if(accountUser?.id!==user?.id){
+        myLoading=Boolean(user);myError=false;
+        mySpaces=[];accountUser=user;paintMySpaces();
+      }
       const resumed=await window.DCGSession.resumeStreamerLogin(user?.id);
       if(run!==generation||currentPage!=='accueil'||resumed===true)return;
       if(resumed===false){
         rememberStreamer(Date.now()+15*60*1000);
         streamerError='Ta connexion Twitch est réussie. Clique de nouveau sur le bouton pour ouvrir ton espace.';
-        paintStreamerEntry();
+        paintRoles();
       }
-      if(!user){myLoading=false;myError=false;paintMySpaces();return;}
+      if(!user){signedInHint=false;myLoading=false;myError=false;paintMySpaces();return;}
       finishViewerEntry();
       // Lecture de son propre compte uniquement, y compris pour un administrateur.
       // Ne pas appeler ensure_my_viewer : ouvrir le portail ne rejoint aucun DCG.
@@ -563,7 +571,7 @@
         current.searchParams.delete('streamer_entry');
         history.replaceState(history.state,'',current.href);
       }
-      paintStreamerEntry();void loadDiscovery();void loadReturn(run);
+      paintRoles();void loadDiscovery();void loadReturn(run);
     }
     if(accountLoading)void readAccount(run);
     if(myLoading)void readMySpaces(run);
@@ -613,7 +621,7 @@
       if(invitation.userId!==(signedInHint?event.detail.userId:null))reloadInvitation();
       return;
     }
-    accountUser=null;mySpaces=[];myError=false;if(currentPage==='mon-compte')render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);else if(currentPage==='accueil'){const run=++generation;myLoading=signedInHint;paintMySpaces();void loadReturn(run);if(myLoading)void readMySpaces(run);}});
+    accountUser=null;mySpaces=[];myError=false;if(currentPage==='mon-compte')render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);else if(currentPage==='accueil'){const run=++generation;myLoading=hasSessionHint();paintMySpaces();void loadReturn(run);if(myLoading)void readMySpaces(run);}});
   window.addEventListener('tcg:daily-pass-change',event=>{
     if(event.detail?.gains?.length)void loadProfileStats();
     if(currentPage==='accueil'&&accountUser&&event.detail?.gains?.length){
