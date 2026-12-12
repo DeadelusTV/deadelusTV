@@ -90,8 +90,24 @@ button.paypal-support-trigger:enabled:focus-visible .paypal-support-face {
   }
 }
 
-.legal-links .paypal-support-trigger {
-  margin-inline-start: auto;
+.footer-legal > .paypal-support-trigger {
+  justify-self: end;
+}
+
+@media (min-width: 901px) {
+  .footer-legal {
+    --paypal-footer-slot: calc(44px + var(--paypal-support-label-space));
+    grid-template-columns:
+      minmax(var(--paypal-footer-slot), 1fr) minmax(0, max-content) minmax(var(--paypal-footer-slot), 1fr);
+  }
+
+  .footer-legal > .legal-links {
+    grid-column: 2;
+  }
+
+  .footer-legal > .paypal-support-trigger {
+    grid-column: 3;
+  }
 }
 
 .paypal-support-dialog h2 img {
