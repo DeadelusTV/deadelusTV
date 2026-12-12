@@ -37,6 +37,7 @@ test('Streamer button uses the portal session without preselecting a community',
   const s = page();
   try {
     const button = s.d.querySelector('[data-portal-streamer]');
+    await until(()=>!button.hidden);
     assert.equal(button.tagName, 'BUTTON');
     button.click();
     await tick();
@@ -150,6 +151,7 @@ test('a Streamer login with a different opener account leaves the game closed',a
 test('a blocked Streamer popup can be retried without losing the intent', async () => {
   const s = page();
   try {
+    await until(()=>!s.d.querySelector('[data-portal-streamer]').hidden);
     const open = s.w.open;
     const click = () => s.d.querySelector('[data-portal-streamer]').click();
     s.w.open = () => null;

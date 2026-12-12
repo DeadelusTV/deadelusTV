@@ -113,13 +113,63 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'parcours-roles-1'};
+ const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'visibilite-roles-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=halo-dore-streamer-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=visibilite-roles-1/);
+ assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
+});
+
+test('a returning owner first sees Mon DCG after both the session and memberships are verified',async()=>{
+ let resolveUser,resolveMemberships,membershipPending=false;
+ const user=new Promise(resolve=>{resolveUser=resolve;});
+ const memberships=new Promise(resolve=>{resolveMemberships=resolve;});
+ const s=page({user:ids.ownerA,getUser:()=>user,rpc:async(name,args,normal)=>{
+  if(args.p_action==='memberships'){membershipPending=true;await memberships;}
+  return normal(name,args);
+ }});
+ try{
+  const streamer=s.d.querySelector('[data-portal-streamer]');
+  const viewer=s.d.querySelector('[data-portal-viewer]');
+  assert.equal(streamer.hidden,true);
+  assert.equal(viewer.hidden,true);
+  streamer.click();viewer.click();
+  assert.equal(s.signed,0);
+  assert.equal(s.windows.length,0);
+  resolveUser({data:{user:{id:ids.ownerA}},error:null});
+  await until(()=>membershipPending);
+  assert.equal(streamer.hidden,true);
+  assert.equal(viewer.hidden,true);
+  resolveMemberships();
+  await until(()=>!streamer.hidden);
+  assert.equal(streamer.textContent.trim(),'Mon DCG');
+  assert.equal(viewer.hidden,true);
+ }finally{s.close();}
+});
+
+test('only a confirmed absent session reveals both roles after a failed auth read',async()=>{
+ for(const missing of [false,true]){
+  let error={name:missing?'AuthSessionMissingError':'AuthRetryableFetchError'};
+  const s=page({user:ids.ownerA,getUser:async()=>({data:{user:error?null:{id:ids.ownerA}},error})});
+  try{
+   const streamer=s.d.querySelector('[data-portal-streamer]');
+   const viewer=s.d.querySelector('[data-portal-viewer]');
+   await until(()=>missing?!streamer.hidden:s.d.querySelector('[data-portal-my-retry]'));
+   assert.equal(streamer.hidden,!missing);
+   assert.equal(viewer.hidden,!missing);
+   if(!missing){
+    error=null;
+    s.d.querySelector('[data-portal-my-retry]').click();
+    assert.equal(streamer.hidden,true);
+    await until(()=>!streamer.hidden);
+    assert.equal(streamer.textContent.trim(),'Mon DCG');
+    assert.equal(viewer.hidden,true);
+   }
+  }finally{s.close();}
+ }
 });
 
 test('Viewer is available signed out and login scrolls to the directory regardless of membership',async()=>{
