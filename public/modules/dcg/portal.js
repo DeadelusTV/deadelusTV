@@ -120,7 +120,8 @@
       const host=root.querySelector('[data-portal-return]');if(host)host.innerHTML=returnLink();
     }catch{}
   }
-  const hideViewerRole = () => myLoading || Boolean(accountUser && mySpaces.length);
+  const isSignedIn = () => Boolean(accountUser || window.DEADELUSTV_AUTH?.userId);
+  const hideViewerRole = () => myLoading || isSignedIn();
   const home = () => `${returnValue?'<div data-portal-return>'+returnLink()+'</div>':''}<section class="portal-hero">
     <div>
       <span class="overline">DEADELUS CARD GAME</span>
@@ -467,20 +468,27 @@
       else sessionStorage.removeItem(streamerReturnKey);
     }catch{}
   }
+  function launchedStreamerSpace(){
+    const owned=mySpaces.filter(space=>space.owner===true&&space.launched===true);
+    return owned.length===1?owned[0]:null;
+  }
   function paintStreamerEntry(){
     const node=root.querySelector('[data-portal-streamer]'),status=root.querySelector('[data-portal-streamer-status]');
     if(!node||!status)return;
     node.disabled=streamerOpening;
-    node.querySelector('[data-portal-streamer-label]').textContent=streamerUntil>Date.now()&&
-      (accountUser||window.DEADELUSTV_AUTH?.userId)?'Continuer en Streamer':'Je suis Streamer';
+    const label=node.querySelector('[data-portal-streamer-label]');
+    if(launchedStreamerSpace())label.textContent='Mon DCG';
+    else label.textContent=streamerUntil>Date.now()&&isSignedIn()?'Continuer en Streamer':'Je suis Streamer';
     status.hidden=!streamerError;status.textContent=streamerError;
   }
   async function enterStreamer(){
     if(streamerOpening)return;
     streamerOpening=true;streamerError='';paintStreamerEntry();
     try{
-      if(accountUser||window.DEADELUSTV_AUTH?.userId){
-        await window.DCGSession.openGame(null,'streamer');
+      if(isSignedIn()){
+        const dcg=launchedStreamerSpace();
+        if(dcg)await window.DCGSession.openGame(dcg.id,'boosters',{dcgCode:dcg.dcgCode,expectedViewerId:accountUser.id});
+        else await window.DCGSession.openGame(null,'streamer',{commencer:'1'});
         rememberStreamer(0);
       }else if(!await window.DCGSession.openStreamerLogin()){
         rememberStreamer(Date.now()+15*60*1000);
@@ -497,20 +505,17 @@
     }catch{}
   }
   async function enterViewer(){
+    if(hideViewerRole())return;
     rememberViewer(Date.now()+15*60*1000);
-    if(accountUser || window.DEADELUSTV_AUTH?.userId){
-      await readMySpaces(++generation);
-    }else if(await window.DEADELUSTV_AUTH.signIn()===false){
-      rememberViewer(0);
-    }
+    if(await window.DEADELUSTV_AUTH.signIn()===false)rememberViewer(0);
   }
   function finishViewerEntry(){
     if(!viewerUntil)return;
     const active=viewerUntil>Date.now();
     rememberViewer(0);
     if(!active)return;
-    root.querySelector('#dcg-annuaire').scrollIntoView({block:'center'});
-    if(!mySpaces.length)openSearch(root.querySelector('[data-portal-search-open]'));
+    const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+    root.querySelector('#dcg-annuaire .portal-section-top').scrollIntoView({block:'center',behavior});
   }
   async function readMySpaces(run){
     try{
@@ -522,16 +527,17 @@
       if(run!==generation||currentPage!=='accueil'||resumed===true)return;
       if(resumed===false){
         rememberStreamer(Date.now()+15*60*1000);
-        streamerError='Ta connexion Twitch est réussie. Clique sur « Continuer en Streamer » pour ouvrir ton espace.';
+        streamerError='Ta connexion Twitch est réussie. Clique de nouveau sur le bouton pour ouvrir ton espace.';
         paintStreamerEntry();
       }
       if(!user){myLoading=false;myError=false;paintMySpaces();return;}
+      finishViewerEntry();
       // Lecture de son propre compte uniquement, y compris pour un administrateur.
       // Ne pas appeler ensure_my_viewer : ouvrir le portail ne rejoint aucun DCG.
       const memberships=await client.memberships();
       if(run!==generation||currentPage!=='accueil')return;
       accountUser=user;mySpaces=memberships;
-      myLoading=false;myError=false;paintMySpaces();finishViewerEntry();syncStocks(client);
+      myLoading=false;myError=false;paintMySpaces();syncStocks(client);
       await readSpaceXP(client,run,user.id);
     }catch{if(run!==generation||currentPage!=='accueil')return;mySpaces=[];myLoading=false;myError=true;paintMySpaces();}
   }
