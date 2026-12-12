@@ -32,7 +32,7 @@
     if(state.loading&&!state.registered){host.innerHTML=blank('Recherche de tes constellations…');return;}
     if(state.error){host.innerHTML=blank('Impossible de charger tes constellations pour le moment.')+'<button class="button-outline" type="button" data-profile-retry>Réessayer</button>';return;}
     if(state.view==='constellations'){
-      host.innerHTML='<section class="portal-account-section"><h2>Mes DCG</h2>'+((state.spaces||[]).map(space=>'<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt=""><div><h3>'+esc(space.name)+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions"><a class="button-primary" href="'+esc(gameUrl(space,'catalogue'))+'">Voir ma constellation →</a><a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+(space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+(space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+(space.listed?'Retirer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'')+'</div></article>').join('')||blank('Tu n’as pas encore rejoint de DCG.'))+'</section><a class="text-link" href="#tcg/collections-communes">Mes collections communes →</a>';return;
+      host.innerHTML='<section class="portal-account-section"><h2>Mes DCG</h2>'+((state.spaces||[]).map(space=>'<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt=""><div><h3>'+esc(space.name)+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions"><a class="button-primary" href="'+esc(gameUrl(space,'catalogue'))+'">Voir ma constellation →</a><a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+(space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+(space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+(space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'')+'</div></article>').join('')||blank('Tu n’as pas encore rejoint de DCG.'))+'</section><a class="text-link" href="#tcg/collections-communes">Mes collections communes →</a>';return;
     }
     const list=state.items.map((item,i)=>'<article class="portal-owned-card"><button class="portal-owned-open" type="button" data-profile-open="'+i+'" aria-label="Voir '+esc(item.display.name)+' — '+esc(finishes[item.display.finish]||item.display.finish)+(item.display.is_first?' · First':'')+'"><span class="portal-card-mini">'+cardView(item.display)+'</span><strong>'+esc(item.display.name)+'</strong><small>'+(numberOf(item)?'N° '+esc(numberOf(item))+' · ':'')+esc(item.space.name)+' · '+esc(finishes[item.display.finish]||item.display.finish)+'</small><span class="portal-owned-quantity">×'+esc(item.quantity)+'</span></button></article>').join('');
     host.innerHTML=filters()+'<p class="portal-owned-count" role="status">'+(state.loading?'Chargement des cartes…':esc(state.total)+' version(s) · '+esc(state.totalCopies)+' exemplaire(s) possédé(s)')+'</p><div class="portal-owned-grid">'+(list||blank('Aucune carte possédée ne correspond à cette recherche.'))+'</div><nav class="portal-owned-pages" aria-label="Pages des cartes possédées"><button class="button-outline" type="button" data-profile-page="previous" '+(!state.offset||state.loading?'disabled':'')+'>← Précédente</button><span>Page '+(Math.floor(state.offset/24)+1)+'</span><button class="button-outline" type="button" data-profile-page="next" '+(state.next===null||state.loading?'disabled':'')+'>Suivante →</button></nav>'+dialog();
@@ -55,8 +55,24 @@
       state.loading=false;paint();
     }catch{if(current()){state.loading=false;state.error=true;state.items=[];paint();}}
   }
+  async function changeListing(button){
+    const run=generation,owner=state.owner,dcgId=button.dataset.profileList,listed=button.dataset.listed!=='true';
+    button.disabled=true;
+    try{
+      const client=await window.DCGPortal.client();
+      const result=await client.portal('listing',{dcg_id:dcgId,listed});
+      if(result?.listed!==listed)throw Error('Visibilité non confirmée');
+      window.dispatchEvent(new Event('tcg:directory-change'));
+      if(valid(run,owner))void load();
+    }catch{
+      if(valid(run,owner)&&button.isConnected){
+        button.disabled=false;
+        button.textContent='Modification indisponible — réessayer';
+      }
+    }
+  }
   function onClick(event){
-    const listing=event.target.closest('[data-profile-list]');if(listing){listing.disabled=true;void window.DCGPortal.client().then(c=>c.portal('listing',{dcg_id:listing.dataset.profileList,listed:listing.dataset.listed!=='true'})).then(()=>load()).catch(()=>{listing.disabled=false;listing.textContent='Modification indisponible — réessayer';});}
+    const listing=event.target.closest('[data-profile-list]');if(listing){void changeListing(listing);return;}
 
     const card=event.target.closest('[data-profile-open]');if(card)open(Number(card.dataset.profileOpen),card);
     if(event.target.closest('[data-profile-close]'))close();

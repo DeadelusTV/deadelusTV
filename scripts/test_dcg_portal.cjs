@@ -5,6 +5,73 @@ test('Mes DCG is personal, never joins through a read and does not require creat
 test('anonymous account access reuses the site login and public discovery',async()=>{const s=page({user:null});try{await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,2);s.d.querySelector('[data-portal-login]').click();assert.equal(s.signed,1);}finally{s.close();}});
 test('empty and unavailable directory never invent a central community',async()=>{for(const fail of [false,true]){const s=page({user:null,directory:[],rpc:(n,a,normal)=>n==='tcg_portal_directory'?(fail?{data:null,error:Error('private diagnostic')}:{data:[],error:null}):normal(n,a)});try{await tick();assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,0);assert.match(s.d.querySelector('#dcg-decouverte').textContent,fail?/indisponible/:/Aucune communauté/);assert.doesNotMatch(s.d.querySelector('#dcg-decouverte').textContent,/private diagnostic|DeadelusTV/);}finally{s.close();}}});
 test('search is global, accent insensitive and keeps personal cards unchanged',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);s.d.querySelector('[data-portal-search-open]').click();const field=s.d.querySelector('[data-portal-search]');field.value='ETOILE';field.dispatchEvent(new s.w.Event('input',{bubbles:true}));assert.equal(s.d.querySelectorAll('[data-portal-search-result]').length,1);assert.match(s.d.querySelector('[data-portal-search-results]').textContent,/Étoile A/);assert.equal(s.d.querySelectorAll('[data-dcg]').length,1);assert.equal(s.d.querySelector('[data-portal-search]'),field);s.d.querySelector('[data-portal-search-close]').click();assert.equal(s.d.querySelector('dialog').open,false);}finally{s.close();}});
+test('changing listing refreshes the cached directory and the open search after navigation',async()=>{
+ let listed=true,reads=0;
+ const listingRequests=[],directoryRequests=[];
+ const directory=()=>({data:listed?rows:rows.slice(1),error:null});
+ const s=page({user:ids.ownerA,rpc:(name,args,normal)=>{
+  if(name==='tcg_portal_directory'){
+   const reply=directory();
+   return ++reads===1?reply:new Promise(resolve=>directoryRequests.push(()=>resolve(reply)));
+  }
+  if(name==='tcg_portal'&&args.p_action==='listing')return new Promise(resolve=>listingRequests.push(()=>{
+   assert.equal(args.p_payload.dcg_id,ids.a);
+   listed=args.p_payload.listed;
+   resolve(normal(name,args));
+  }));
+  if(name==='tcg_portal'&&args.p_action==='memberships')return normal(name,args).then(reply=>{
+   reply.data.data.items.forEach(row=>{row.listed=listed;});return reply;
+  });
+  return normal(name,args);
+ }});
+ const listingButton=()=>s.d.querySelector('[data-profile-list]');
+ function openSearch(){
+  s.d.querySelector('[data-portal-search-open]').click();
+  const field=s.d.querySelector('[data-portal-search]');
+  field.value='ETOILE';
+  field.dispatchEvent(new s.w.Event('input',{bubbles:true}));
+  return field;
+ }
+ const result=()=>s.d.querySelector('[data-portal-search-result="'+ids.a+'"]');
+ const publicCard=()=>s.d.querySelector('[data-discovery-dcg="'+ids.a+'"]');
+ const searchStatus=()=>s.d.querySelector('[data-portal-search-results]').textContent;
+ try{
+  await until(publicCard);
+  await s.go('#tcg/mon-compte/constellations');
+  await until(listingButton);
+  assert.equal(listingButton().textContent,'Masquer de l’annuaire');
+  listingButton().click();
+  await until(()=>listingRequests.length===1);
+  await s.go('#tcg');
+  const hideSearch=openSearch();
+  assert.ok(result());
+  listingRequests[0]();
+  await until(()=>directoryRequests.length===1);
+  assert.match(searchStatus(),/Chargement de l’annuaire/);
+  assert.equal(result(),null);
+  directoryRequests[0]();
+  await until(()=>searchStatus().includes('Aucun streamer'));
+  assert.equal(hideSearch.value,'ETOILE');
+  assert.equal(publicCard(),null);
+
+  await s.go('#tcg/mon-compte/constellations');
+  await until(listingButton);
+  assert.equal(listingButton().textContent,'Afficher dans l’annuaire');
+  listingButton().click();
+  await until(()=>listingRequests.length===2);
+  listingRequests[1]();
+  await until(()=>listingButton()?.textContent==='Masquer de l’annuaire');
+  await s.go('#tcg');
+  await until(()=>directoryRequests.length===2);
+  const showSearch=openSearch();
+  assert.match(searchStatus(),/Chargement de l’annuaire/);
+  directoryRequests[1]();
+  await until(result);
+  assert.ok(publicCard());
+  assert.equal(s.d.activeElement,showSearch);
+  assert.equal(showSearch.value,'ETOILE');
+ }finally{s.close();}
+});
 test('registry, directory, search and return links display the canonical short scope',async()=>{
  const s=page({user:ids.onlyA,search:'?dcg_return='+ids.a});
  try{
@@ -46,7 +113,7 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'connexion-pass-vps-1',profile:'dcg-route-code-1',common:'dcg-route-code-1',portal:'pass-bonus-cycle-1'};
+ const expected={config:'supabase-vps-1','portal-session':'viewer-join-direct-1','portal-client':'connexion-pass-vps-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'dcg-annuaire-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
