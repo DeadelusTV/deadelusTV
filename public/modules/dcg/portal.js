@@ -40,8 +40,8 @@
   const stockMarkup=space=>'<div class="portal-space-stock" aria-live="polite"><span data-portal-stock-target="booster">Boosters : <strong data-portal-stock="booster">'+(space.launched?'…':'—')+'</strong></span><span data-portal-stock-target="alkahest">Alkahests : <strong data-portal-stock="alkahest">'+(space.launched?'…':'—')+'</strong></span></div>';
   function directory() {
     if(myLoading)return '<p class="portal-empty" role="status">Recherche de tes DCG…</p>';
-    if(myError)return '<div class="portal-empty" role="status"><p>Impossible de retrouver tes DCG pour le moment.</p><button class="button-outline" type="button" data-portal-my-retry>Réessayer</button></div>';
-    if(!accountUser)return '<div class="portal-empty"><p>Connecte-toi avec Twitch pour retrouver les DCG où tu joues.</p><button class="button-outline" type="button" data-portal-login>Connexion Twitch ↗</button></div>';
+    if(!accountUser)return '<div class="portal-empty"><p>Connecte-toi avec Twitch pour retrouver les DCG où tu joues.</p><button class="button-outline" type="button" data-portal-login>Se Connecter via Twitch</button></div>';
+    if(myError)return '<div class="portal-empty"><button class="button-outline" type="button" data-portal-my-retry>Recharger mes DCG</button></div>';
     if(!mySpaces.length)return '<p class="portal-empty">Tu n’as pas encore rejoint de DCG. Découvre une communauté ci-dessous et rejoins celle qui te plaît.</p>';
     return ordered().map(space => `<a class="portal-space" href="${esc(space.href)}" data-dcg="${esc(space.id)}"><div class="portal-space-avatar"><img src="${esc(space.avatar)}" alt="" referrerpolicy="no-referrer" width="96" height="96"><span class="portal-space-live" data-portal-live="${esc(space.broadcasterId)}" hidden>En live</span></div><div class="portal-space-copy"><span class="portal-space-status">${esc(space.status||'')}</span><h3>${esc(space.name)}</h3><p>Ses cartes, ses moments, sa communauté.</p></div><div class="portal-space-level"${space.xpMarkup?'':' role="status" aria-label="'+esc(space.xpUnavailable?'Niveau momentanément indisponible':'Lecture de ton niveau')+'" aria-busy="'+!space.xpUnavailable+'"'}>${space.xpMarkup||'<span class="portal-space-level-placeholder" aria-hidden="true">'+(space.xpUnavailable?'—':'…')+'</span>'}</div>${stockMarkup(space)}</a>`).join('');
   }
@@ -381,19 +381,28 @@
   const renderers = {accueil:home, regles:rules, 'mon-compte':account, 'collections-communes':common, rejoindre:invitationPage, ouvrir:invitationPage};
   const nav = () => '<nav class="dcg-portal-nav" aria-label="Navigation du portail DCG">'+pages.map(page=>'<a href="'+(page==='accueil'?'#tcg':'#tcg/'+page)+'"'+(page===currentPage?' aria-current="page"':'')+'>'+titles[page]+'</a>').join('')+'</nav>';
   function mountGeneralXP(){
+    const home=currentPage==='accueil';
     const profile=currentPage==='mon-compte'&&accountSection==='accueil';
-    const host=currentPage==='accueil'||profile?root.querySelector('[data-general-xp]'):null;
+    const host=home||profile?root.querySelector('[data-general-xp]'):null;
     const detailsHost=profile?root.querySelector('[data-general-xp-details]'):null;
-    if(host===xpHost&&accountUser?.id===xpUser)return;
-    xpWidget?.destroy();xpWidget=null;xpHost=host;xpUser=accountUser?.id||null;
+    const id=home&&myLoading?null:accountUser?.id||null;
+    const guest=home&&!myLoading&&!accountUser;
+    const hidden=!id&&!guest;
+    if(host===xpHost&&id===xpUser&&(!host||host.hidden===hidden))return;
+    xpWidget?.destroy();xpWidget=null;xpHost=host;xpUser=id;
     if(!host)return;
-    host.hidden=!accountUser;
-    if(!accountUser){host.replaceChildren();return;}
-    const id=accountUser.id;
+    host.hidden=hidden;
+    if(guest){
+      host.innerHTML=window.DCGXP.markup({total:0,level:0},{label:'Niveau général',scope:'general',compact:true});
+      return;
+    }
+    host.replaceChildren();
+    if(!id)return;
+    const current=()=>host.isConnected&&xpHost===host&&xpUser===id&&accountUser?.id===id;
     void window.DCGPortal.client().then(client=>{
-      if(!host.isConnected||accountUser?.id!==id||xpHost!==host||!window.DCGXPPass)return;
-      xpWidget=window.DCGXPPass.mount(host,{client,userId:id,scope:'general',compact:true,detailsHost,rewardPresentation:profile?'popup':'flight',rewardTargets:(receipt,kind)=>profile?[]:stockWidget?.targets(receipt,kind)||[],onConfirmed:()=>{if(profile)void loadProfileStats();else void stockWidget?.refresh();},isCurrent:()=>accountUser?.id===id&&xpHost===host&&(profile?currentPage==='mon-compte'&&accountSection==='accueil':currentPage==='accueil')});
-    }).catch(()=>{if(host.isConnected&&xpHost===host)host.textContent='Ta progression est momentanément indisponible.';});
+      if(!current()||!window.DCGXPPass)return;
+      xpWidget=window.DCGXPPass.mount(host,{client,userId:id,scope:'general',compact:true,detailsHost,rewardPresentation:profile?'popup':'flight',rewardTargets:(receipt,kind)=>profile?[]:stockWidget?.targets(receipt,kind)||[],onConfirmed:()=>{if(profile)void loadProfileStats();else void stockWidget?.refresh();},isCurrent:current});
+    }).catch(()=>{if(current())host.textContent='Ta progression est momentanément indisponible.';});
   }
   function syncStocks(client){
     const host=currentPage==='accueil'&&accountUser&&mySpaces.length?root.querySelector('[data-portal-spaces]'):null;
@@ -524,9 +533,12 @@
   async function readMySpaces(run){
     try{
       const client=await window.DCGPortal.client();
-      const result=await client.auth.getUser();if(run!==generation||currentPage!=='accueil')return;
-      if(result.error&&result.error.name!=='AuthSessionMissingError')throw result.error;
-      const user=result.data?.user||null;
+      const local=await client.auth.getSession();if(run!==generation||currentPage!=='accueil')return;
+      if(local.error)throw local.error;
+      const result=local.data?.session?await client.auth.getUser():null;
+      if(run!==generation||currentPage!=='accueil')return;
+      if(result?.error&&result.error.name!=='AuthSessionMissingError')throw result.error;
+      const user=result?.data?.user||null;
       if(accountUser?.id!==user?.id){
         myLoading=Boolean(user);myError=false;
         mySpaces=[];accountUser=user;paintMySpaces();
