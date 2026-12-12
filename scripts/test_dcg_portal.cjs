@@ -118,7 +118,7 @@ test('asset revisions, component mounting and scoped CSS are preserved',()=>{
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=parcours-twitch-direct-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=halo-dore-streamer-1/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
 
