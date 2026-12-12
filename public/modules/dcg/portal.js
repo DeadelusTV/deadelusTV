@@ -19,8 +19,7 @@
   // Annuaire des espaces réellement raccordés. Ajouter un streamer demandera
   // aussi son routage et son isolation serveur ; cette liste ne crée aucun DCG.
   const safeUrl=value=>{try{const url=new URL(value,location.href||'https://deadelustv.pages.dev/');return ['https:','http:'].includes(url.protocol)?url.href:'';}catch{return '';}};
-  let spaces=[];
-  let discovery = null, discoveryLoading = false;
+  let discovery = null, discoveryRequest = null;
   const pages = ['accueil', 'regles', 'mon-compte', 'collections-communes'];
   const titles = {accueil:'Accueil', regles:'Règles du jeu', 'mon-compte':'Mon compte', 'collections-communes':'Collections communes'};
   const heading = (tag, title, copy) => `<header class="portal-heading"><div class="bread">${tag}</div><h1>${title}</h1>${copy ? `<p>${copy}</p>` : ''}</header>`;
@@ -30,11 +29,13 @@
   const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
   const searchStates=new WeakMap(),directoryStates=new WeakMap();
   function searchResults(query=''){
-    const found=[...spaces].sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'})).filter(space=>normalize(space.name).includes(normalize(query)));
-    return found.length?'<ul class="portal-streamer-results">'+found.map(space=>`<li><a class="portal-streamer-result" href="${esc(space.href)}" data-portal-search-result="${esc(space.id)}"><img src="${esc(space.avatar)}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer"><span>${esc(space.name)}</span><span aria-hidden="true">↗</span></a></li>`).join('')+'</ul>':'<p class="portal-search-empty" role="status">Aucun streamer ne correspond à ta recherche.</p>';
+    const term=normalize(query);
+    const found=(discovery||[]).filter(space=>normalize(space.name).includes(term)).sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+    const empty=discovery===null?discoveryStatus():'Aucun streamer ne correspond à ta recherche.';
+    return found.length?'<ul class="portal-streamer-results">'+found.map(space=>`<li><a class="portal-streamer-result" href="${esc(space.href)}" data-portal-search-result="${esc(space.id)}"><img src="${esc(space.avatar)}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer"><span>${esc(space.name)}</span><span aria-hidden="true">↗</span></a></li>`).join('')+'</ul>':'<p class="portal-search-empty" role="status">'+empty+'</p>';
   }
-  const searchDialog=()=>`<dialog class="portal-streamer-search" data-portal-search-dialog aria-labelledby="dcg-search-title" aria-describedby="dcg-search-description"><div class="portal-streamer-search-heading"><h2 id="dcg-search-title">Rechercher un streamer</h2><button class="portal-streamer-search-close" type="button" data-portal-search-close aria-label="Fermer la recherche">×</button></div><p id="dcg-search-description">Retrouve tous les DCG, y compris ceux que tu n’as pas encore rejoints.</p><form class="portal-search" role="search" data-portal-search-form><label for="dcg-search">Nom du streamer</label><input id="dcg-search" type="search" maxlength="80" autocomplete="off" placeholder="Rechercher un streamer…" data-portal-search autofocus></form><div class="portal-streamer-search-results" data-portal-search-results aria-live="polite" aria-relevant="additions text">${searchResults()}</div></dialog>`;
-  function openSearch(trigger){const dialog=root.querySelector('[data-portal-search-dialog]');if(!dialog||dialog.open)return;searchStates.set(dialog,{trigger,restore:true});dialog.showModal();const field=root.querySelector('[data-portal-search]');if(field){updateSearch(field);field.focus();}}
+  const searchDialog=()=>`<dialog class="portal-streamer-search" data-portal-search-dialog aria-labelledby="dcg-search-title" aria-describedby="dcg-search-description"><div class="portal-streamer-search-heading"><h2 id="dcg-search-title">Rechercher un streamer</h2><button class="portal-streamer-search-close" type="button" data-portal-search-close aria-label="Fermer la recherche">×</button></div><p id="dcg-search-description">Retrouve les DCG de l’annuaire public dont les inscriptions sont ouvertes.</p><form class="portal-search" role="search" data-portal-search-form><label for="dcg-search">Nom du streamer</label><input id="dcg-search" type="search" maxlength="80" autocomplete="off" placeholder="Rechercher un streamer…" data-portal-search autofocus></form><div class="portal-streamer-search-results" data-portal-search-results aria-live="polite" aria-relevant="additions text">${searchResults()}</div></dialog>`;
+  function openSearch(trigger){const dialog=root.querySelector('[data-portal-search-dialog]');if(!dialog||dialog.open)return;searchStates.set(dialog,{trigger,restore:true});dialog.showModal();void loadDiscovery();const field=root.querySelector('[data-portal-search]');if(field){updateSearch(field);field.focus();}}
   function closeSearch(restore=true){const dialog=root.querySelector('[data-portal-search-dialog]');if(!dialog?.open)return;const saved=searchStates.get(dialog);if(saved)saved.restore=restore;dialog.close();}
   const stockMarkup=space=>'<div class="portal-space-stock" aria-live="polite"><span data-portal-stock-target="booster">Boosters : <strong data-portal-stock="booster">'+(space.launched?'…':'—')+'</strong></span><span data-portal-stock-target="alkahest">Alkahests : <strong data-portal-stock="alkahest">'+(space.launched?'…':'—')+'</strong></span></div>';
   function directory() {
@@ -51,24 +52,38 @@
       return url.hostname && !url.username && !url.password ? url.href : null;
     } catch { return null; }
   }
-  const discoveryDecks=rows=>rows;
+  function discoveryStatus() {
+    if (discoveryRequest) return 'Chargement de l’annuaire…';
+    return discovery === null ? 'Annuaire momentanément indisponible.' : 'Aucune communauté disponible pour le moment.';
+  }
+  function paintDiscovery() {
+    if (currentPage !== 'accueil') return;
+    const section = root.querySelector('#dcg-decouverte');
+    if (section) section.innerHTML = discoveryContents();
+    const search = root.querySelector('[data-portal-search-dialog][open] [data-portal-search]');
+    if (search) updateSearch(search);
+  }
   async function loadDiscovery() {
-    if (discovery || discoveryLoading || !window.DEADELUSTV_AUTH) return;
-    discoveryLoading = true;
+    if (discovery || discoveryRequest || !window.DEADELUSTV_AUTH) return;
+    const request = {};
+    discoveryRequest = request;
+    paintDiscovery();
     try {
       const client = await window.DCGPortal.client();
       const {data, error} = await client.rpc('tcg_portal_discovery');
-      if (error || !Array.isArray(data)) return;
-      discovery = discoveryDecks(data);spaces=discovery;
-      const section = currentPage === 'accueil' && root.querySelector('#dcg-decouverte');
-      if (section) section.innerHTML = discoveryContents();
+      if (discoveryRequest === request && !error && Array.isArray(data)) discovery = data;
     } catch {
-      // Le profil de secours reste affiché ; un prochain passage sur l’accueil réessaiera.
-    } finally { discoveryLoading = false; }
+      // Le prochain accès à la recherche ou à l’accueil peut réessayer.
+    } finally {
+      if (discoveryRequest === request) {
+        discoveryRequest = null;
+        paintDiscovery();
+      }
+    }
   }
   function discoveryContents() {
     const decks = discovery || [];
-    if(!decks.length)return '<h2>Les DCG</h2><p role="status">'+(discovery===null?'Annuaire momentanément indisponible.':'Aucune communauté disponible pour le moment.')+'</p>';
+    if(!decks.length)return '<h2 id="dcg-discovery-title">Les DCG</h2><p role="status">'+discoveryStatus()+'</p>';
     const duration = Math.max(40, decks.length * 7);
     const group = (copy = false) => `<ul class="portal-ticker-group"${copy ? ' aria-hidden="true"' : ' aria-label="Découvrir des DCG"'}>
       ${decks.map(space => `<li><a class="portal-streamer-pill" href="${esc(space.href)}" ${copy ? 'tabindex="-1"' : `data-discovery-dcg="${esc(space.id)}"`} aria-label="Entrer dans le DCG ${esc(space.name)}"><img src="${esc(space.avatar)}" alt="" width="42" height="42" loading="lazy" referrerpolicy="no-referrer"><span>${esc(space.name)}</span></a></li>`).join('')}
@@ -579,6 +594,11 @@
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();
     if(event.target.closest('[data-portal-my-retry]')){myLoading=true;myError=false;paintMySpaces();void readMySpaces(++generation);}
+  });
+  window.addEventListener('tcg:directory-change',()=>{
+    discovery = null;
+    discoveryRequest = null;
+    if (currentPage === 'accueil') void loadDiscovery();
   });
   window.addEventListener('deadelustv:auth-change',event=>{signedInHint=event.detail?.authenticated===true;
     if(openingPage()&&invitation){
