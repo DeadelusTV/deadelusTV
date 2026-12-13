@@ -357,7 +357,7 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 }
 
 .universe-grid .art-tcg {
-  background-image: url('tcg.png');
+  background-image: url('tcg.webp');
 }
 
 .universe-grid .art-crew {
@@ -368,14 +368,14 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   background-image: url('pavillon-noir.webp');
 }
 .universe-grid .art-phasmo {
-  background-image: url('phasmophobia.png');
+  background-image: url('phasmophobia.webp');
   background-size: cover;
   background-position: center;
 }
 
 /* Nouveau setup dans le bandeau de bienvenue */
 .welcome-art {
-  background-image: url('setup-deadelustv.png');
+  background-image: url('setup-deadelustv.webp');
   background-size: contain;
   background-position: left center;
   background-color: transparent;
