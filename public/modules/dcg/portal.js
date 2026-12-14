@@ -151,10 +151,12 @@
     <section class="portal-discovery" id="dcg-decouverte" aria-labelledby="dcg-discovery-title">${discoveryContents()}</section>${searchDialog()}`;
   const rules = () => `${heading('BIEN DÉMARRER', 'Les règles du jeu.')}
     <div class="portal-rules-grid">
-      <button type="button" class="portal-common portal-rules-card" data-portal-login>
+      <button type="button" class="portal-common portal-rules-card" data-portal-login
+        aria-labelledby="dcg-rules-login-title" aria-describedby="dcg-rules-login-description dcg-rules-login-status">
         <svg class="portal-rule-art" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-twitch"/></svg>
-        <span class="portal-rules-title">Connection</span>
-        <span class="portal-rules-description">Connecte toi avec ton compte Twitch</span>
+        <span class="portal-rules-title" id="dcg-rules-login-title">Connection</span>
+        <span class="portal-rules-description" id="dcg-rules-login-description">Connecte toi avec ton compte Twitch</span>
+        <span class="portal-rules-login-status" id="dcg-rules-login-status"></span>
       </button>
       <a href="#tcg" class="portal-common portal-rules-card" data-portal-search-link>
         <img class="portal-rule-art" src="modules/dcg/assets/rules-avatar.svg" alt="">
@@ -450,6 +452,22 @@
       accountUser=null;accountLoading=false;accountError=true;paint();
     }
   }
+  function paintRulesLogin(connected) {
+    const status = root.querySelector('#dcg-rules-login-status');
+    if (!status) return;
+    status.toggleAttribute('data-connected', connected);
+    status.textContent = connected ? 'Connecté' : 'Non connecté';
+  }
+  async function readRulesLogin(run) {
+    const auth = window.DEADELUSTV_AUTH;
+    if (!auth?.userId && hasSessionHint()) {
+      // Réutiliser la vérification du portail pour éviter un statut rouge au chargement.
+      try { await auth?.refresh?.(); } catch {}
+    }
+    if (run === generation && currentPage === 'regles') {
+      paintRulesLogin(Boolean(auth?.userId && !auth.signingOut));
+    }
+  }
   function hasSessionHint(){
     if(window.DEADELUSTV_AUTH?.signingOut)return false;
     if(signedInHint||window.DEADELUSTV_AUTH?.userId||new URLSearchParams(location.search).has('code'))return true;
@@ -587,6 +605,7 @@
       paintRoles();void loadDiscovery();void loadReturn(run);
     }
     if(accountLoading)void readAccount(run);
+    if(currentPage==='regles')void readRulesLogin(run);
     if(myLoading)void readMySpaces(run);
   }
   function cancel(){window.DCGCommon?.unmount();clearLive();clearStocks();clearPassGain();window.DCGProfile?.unmount();window.DCGDailyPass?.unmount();xpWidget?.destroy();xpWidget=null;xpHost=null;xpUser=null;closeSearch(false);generation++;currentPage=null;invitation=null;accountUser=null;mySpaces=[];myLoading=false;myError=false;accountLoading=false;accountError=false;root.replaceChildren();}
@@ -629,6 +648,10 @@
     if (currentPage === 'accueil') void loadDiscovery();
   });
   window.addEventListener('deadelustv:auth-change',event=>{signedInHint=event.detail?.authenticated===true;
+    if(currentPage==='regles'){
+      paintRulesLogin(signedInHint);
+      return;
+    }
     if(openingPage()&&invitation){
       if(invitation.userId!==(signedInHint?event.detail.userId:null))reloadInvitation();
       return;

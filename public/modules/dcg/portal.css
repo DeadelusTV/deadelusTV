@@ -213,6 +213,19 @@
 #page-tcg .portal-rules-title,#page-tcg .portal-rules-description{position: relative;}
 #page-tcg .portal-rules-title{color: #fff; font: 600 clamp(21px,2.2vw,29px)/1.2 Georgia,serif; overflow-wrap: anywhere;}
 #page-tcg .portal-rules-description{color: var(--gold-light); font-size: 13px; font-weight: 500; line-height: 1.55;}
+#page-tcg .portal-rules-card[data-portal-login]{padding-block-end: 36px;}
+#page-tcg .portal-rules-login-status{
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 14px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #101319;
+  color: #ffa5a8;
+  font: 600 12px/1.2 system-ui,sans-serif;
+}
+#page-tcg .portal-rules-login-status:empty{display: none;}
+#page-tcg .portal-rules-login-status[data-connected]{color: #9ce5b5;}
 #page-tcg a.portal-rules-card,#page-tcg button.portal-rules-card{cursor: pointer;}
 #page-tcg a.portal-rules-card:hover,#page-tcg button.portal-rules-card:hover,
 #page-tcg a.portal-rules-card:focus-visible,#page-tcg button.portal-rules-card:focus-visible{border-color: var(--gold-light);}
