@@ -280,7 +280,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'recherche-streamer-regles-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'invitation-proprietaire-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -443,6 +443,82 @@ test('the invitation displays static rules after Twitch login and opens the card
   assert.match(s.signedRequests[0].authorization,/^Bearer .*\.FICTION$/);
   assert.ok(!s.calls.some(({name})=>name==='tcg_rule_state'||name==='tcg_accept_rule'));
  }finally{s.close();}
+});
+
+test('an owner opens their boosters from the invitation even when Viewer registration is closed', async () => {
+ for (const registrationOpen of [true, false]) {
+  const s = page({hash: '#tcg/rejoindre/' + codes.a, user: ids.ownerA, rpc: (name, args, normal) =>
+   name === 'tcg_dcg_invitation_by_code'
+    ? {data: {...rows[0], registration_open: registrationOpen}, error: null}
+    : normal(name, args)
+  });
+  try {
+   const action = () => s.d.querySelector('[data-portal-invitation-continue]');
+   await until(action);
+   assert.equal(action().textContent, 'Ouvrir mon DCG');
+   assert.equal(s.d.querySelector('.portal-viewer-rule-text'), null);
+   action().click();
+
+   await until(() => s.frames[0]?.location.href.startsWith('https://'));
+   const url = new URL(s.frames[0].location.href);
+   const [route, query] = url.hash.split('?');
+   const params = new URLSearchParams(query);
+   assert.equal(route, '#/boosters');
+   assert.equal(params.get('chaine'), codes.a);
+   assert.equal(params.has('carte'), false);
+   assert.equal(s.signedRequests.length, 0);
+   assert.ok(!s.calls.some(({name, args}) =>
+    ['tcg_dcg_join', 'tcg_dcg_join_by_code'].includes(name) || args.p_action === 'join'
+   ));
+  } finally { s.close(); }
+ }
+});
+
+test('an owner resumes preparation from an invitation before launch', async () => {
+ const pending = {...rows[0], launched: false};
+ const s = page({hash: '#tcg/rejoindre/' + codes.a, user: ids.ownerA, rpc: (name, args, normal) => {
+  if (name === 'tcg_dcg_invitation_by_code') return {data: pending, error: null};
+  if (name === 'tcg_portal' && args.p_action === 'memberships') {
+   return {data: {actor_id: ids.ownerA, data: {items: [{...pending, owner: true}]}}, error: null};
+  }
+  return normal(name, args);
+ }});
+ try {
+  const action = () => s.d.querySelector('[data-portal-invitation-continue]');
+  await until(action);
+  assert.equal(action().textContent, 'Ouvrir mon DCG');
+  action().click();
+  await until(() => s.frames[0]?.location.href.startsWith('https://'));
+  const [route, query] = new URL(s.frames[0].location.href).hash.split('?');
+  assert.equal(route, '#/streamer');
+  assert.equal(new URLSearchParams(query).get('commencer'), '1');
+  assert.equal(s.signedRequests.length, 0);
+ } finally { s.close(); }
+});
+
+test('a delayed owner lookup cannot grant the owner action to the next Twitch account', async () => {
+ let finishOwnership;
+ const s = page({hash: '#tcg/rejoindre/' + codes.a, user: ids.ownerA, rpc: (name, args, normal) => {
+  if (name === 'tcg_portal' && args.p_action === 'memberships' && !finishOwnership) {
+   return new Promise(resolve => {
+    finishOwnership = () => resolve({
+     data: {actor_id: ids.ownerA, data: {items: [{...rows[0], owner: true}]}}, error: null
+    });
+   });
+  }
+  return normal(name, args);
+ }});
+ try {
+  const action = () => s.d.querySelector('[data-portal-invitation-continue]');
+  await until(() => finishOwnership);
+  assert.equal(action(), null);
+  await s.auth(ids.ownerB);
+  await until(() => action()?.textContent === 'Accepter');
+  finishOwnership();
+  await tick();
+  assert.equal(action().textContent, 'Accepter');
+  assert.equal(s.frames.length, 0);
+ } finally { s.close(); }
 });
 
 test('a stale portal session asks to reconnect and preserves the invitation',async()=>{
