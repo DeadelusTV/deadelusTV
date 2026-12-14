@@ -292,18 +292,20 @@
     '</ul></div>';
   function invitationPage(){
     const view=invitation;
-    const resume=currentPage==='ouvrir',tag=resume?'ACCÈS AU DCG':'INVITATION VIEWER',verb=resume?'Ouvrir':'Rejoindre';
+    const resume=currentPage==='ouvrir';
+    const owner=Boolean(view?.userId&&view.ownerSpace);
+    const tag=resume||owner?'ACCÈS AU DCG':'INVITATION VIEWER',verb=resume||owner?'Ouvrir':'Rejoindre';
     if(view?.loading)return heading(tag,verb+' un DCG')+'<p role="status">'+(resume?'Vérification du lien…':'Vérification de l’invitation…')+'</p>';
     if(!view?.data)return heading(tag,resume?'Lien indisponible':'Invitation indisponible')+'<p>'+(resume?'Ce lien ne correspond à aucun DCG disponible.':'Ce lien ne donne accès à aucune inscription.')+'</p><a class="button-outline" href="#tcg">Retour au portail</a>';
     const h=heading(tag,verb+' '+esc(view.data.display_name));
-    if(!resume&&!view.data.registration_open)return h+'<p>Les inscriptions de ce DCG sont fermées.</p>';
+    if(!resume&&!owner&&!view.data.registration_open)return h+'<p>Les inscriptions de ce DCG sont fermées.</p>';
     let action;
     if(!view.userId){
       action=(resume?'':'<p>Connecte-toi pour lire le règlement et rejoindre ce DCG.</p>')+
         '<button type="button" class="button-primary portal-invitation-action" data-portal-login>Connexion à Twitch</button>';
-    }else if(resume||view.joined){
-      const label=resume?'Continuer vers le DCG':'Ouvrir mon profil';
-      action='<button type="button" class="button-primary" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
+    }else if(owner||resume||view.joined){
+      const label=owner?'Ouvrir mon DCG':resume?'Continuer vers le DCG':'Ouvrir mon profil';
+      action='<button type="button" class="button-primary'+(owner?' portal-invitation-action':'')+'" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
     }else{
       action=viewerRules+'<button type="button" class="button-primary portal-invitation-action" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>Accepter</button>';
     }
@@ -323,15 +325,22 @@
         data=matches.length===1?matches[0]:null;
       }
       if(!uuid(data?.dcg_id)||typeof data.display_name!=='string'||typeof data.registration_open!=='boolean'||entry.dcg&&data.dcg_id!==entry.dcg)throw Error('Invitation invalide');
-      const dcgCode=entry.code||(data.registration_open?(await portal.routeCodes([data.dcg_id])).get(data.dcg_id):undefined);
       const session=await client.auth.getSession().catch(()=>null);
       const sessionUserId=session?.data?.session?.user?.id;
       const verified=uuid(sessionUserId)&&!session.error?await client.auth.getUser().catch(()=>null):null;
       const userId=verified&&!verified.error&&verified.data?.user?.id===sessionUserId?sessionUserId:null;
       if(run!==generation||!openingPage())return;
+      const ownerSpace=userId&&!entry.route
+        ?await portal.ownedMembership(data.dcg_id,userId).catch(()=>null)
+        :null;
+      const dcgCode=entry.code||(data.registration_open||ownerSpace?.launched
+        ?(await portal.routeCodes([data.dcg_id])).get(data.dcg_id)
+        :undefined);
+      if(run!==generation||!openingPage())return;
       view.data=data;
       view.dcgCode=dcgCode;
       view.userId=userId;
+      view.ownerSpace=ownerSpace;
       if(sessionUserId&&!view.userId)view.error='Reconnecte-toi avec Twitch pour continuer.';
     }catch{
       if(run!==generation||!openingPage())return;
@@ -346,13 +355,16 @@
   }
   async function openInvitation(){
     const view=invitation;
-    if(!openingPage()||!view?.data||!view.userId||view.opening||!view.entry.route&&!view.data.registration_open)return;
+    if(!openingPage()||!view?.data||!view.userId||view.opening||!view.ownerSpace&&!view.entry.route&&!view.data.registration_open)return;
     const viewerId=view.userId;
     const current=()=>invitation===view&&view.userId===viewerId;
     view.opening=true;view.error='';paint();
     try{
       const {dcgCode,entry}=view;
-      if(entry.route){
+      if(view.ownerSpace){
+        if(view.ownerSpace.launched===true)await window.DCGSession.openGame(view.data.dcg_id,'boosters',{dcgCode,expectedViewerId:viewerId});
+        else await window.DCGSession.openGame(null,'streamer',{commencer:'1',expectedViewerId:viewerId});
+      }else if(entry.route){
         await window.DCGSession.openGame(view.data.dcg_id,entry.route,{...entry.options,dcgCode,expectedViewerId:viewerId});
       }else{
         const beforeOpen=view.joined?undefined:async()=>{
@@ -369,7 +381,7 @@
       if(error.code==='viewer_session_unverified'||/^(Connexion requise|Compte ou session modifiés)$/.test(detail)){
         view.userId=null;
       }
-      if(!view.entry.route&&!view.joined&&view.userId){
+      if(!view.ownerSpace&&!view.entry.route&&!view.joined&&view.userId){
         if(/Compte de recette Viewer non admis/i.test(detail)){
           view.error='Ce compte Twitch n’est pas autorisé pour le test Viewer. Demande l’accès à l’équipe.';
         }else{

@@ -44,6 +44,13 @@
    return r.items;
   }
   async function memberships(){return own(async actor=>directorySpaces(await memberRows(actor)));}
+  async function ownedMembership(dcgId,expectedActor){
+   return own(async actor=>{
+    if(actor!==expectedActor)return null;
+    const items=await memberRows(actor);
+    return items.find(row=>row.dcg_id===dcgId&&row.owner===true)??null;
+   });
+  }
   async function joinInvitation(dcgId,entry,expectedViewerId,isCurrent){
    if(!id(dcgId))throw Error('Invitation invalide.');
 
@@ -92,7 +99,7 @@
   async function common(action,payload={}){return own(async actor=>{const r=await raw.rpc('tcg_common',{p_action:action,p_payload:payload});if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Réponse étrangère');return r.data;});}
   async function inventory(query){return own(async actor=>{const r=await raw.rpc('tcg_portal_inventory',query);if(r.error||r.data?.actor_id!==actor||!Array.isArray(r.data.items))throw r.error||Error('Inventaire étranger');return r.data;});}
   async function admin(action,payload={},request){return own(async actor=>{const r=await raw.rpc(action==='state'?'tcg_common_admin':'tcg_common_admin_save',action==='state'?{p_action:action,p_payload:payload}:{p_action:action,p_payload:payload,p_request_id:request});if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Réponse centrale étrangère');return r.data;});}
-  return Object.freeze({admin,inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,portal,joinInvitation,scoped,routeCodes,raw});
+  return Object.freeze({admin,inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,ownedMembership,portal,joinInvitation,scoped,routeCodes,raw});
  }
  window.DCGPortal=Object.freeze({client,space,isCode});
 })();
