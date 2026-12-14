@@ -90,9 +90,8 @@
   function officialCard() {
     const link = el('a', 'phasma-news-card phasma-news-card--official');
     link.href = ORIGINAL_URL;
-    link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-label', 'Toutes les actualités officielles chez Kinetic Games, nouvel onglet');
+    link.setAttribute('aria-label', 'Toutes les actualités officielles chez Kinetic Games');
     const picture = el('span', 'phasma-news-card-picture phasma-news-card-picture--official');
     const logo = el('img', 'phasma-news-card-image');
     logo.src = 'assets/kinetic-games-news.webp';
@@ -251,7 +250,7 @@
           if(tag==='a'){
             const href=mediaUrl(mark.attrs?.href);
             if(!href)continue;
-            wrapper.href=href;wrapper.target='_blank';wrapper.rel='noopener noreferrer';
+            wrapper.href=href;wrapper.rel='noopener noreferrer';
           }
           wrapper.append(result);result=wrapper;
         }
@@ -350,7 +349,6 @@
         const isKinetic = ['kineticgames.co.uk', 'www.kineticgames.co.uk'].includes(new URL(item.sourceUrl).hostname);
         const source = el('a', '', isKinetic ? 'Lire l’article original chez Kinetic Games ↗' : 'Consulter la source ↗');
         source.href = item.sourceUrl;
-        source.target = '_blank';
         source.rel = 'noopener noreferrer';
         credits.append(source);
       }

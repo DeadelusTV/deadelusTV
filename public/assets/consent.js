@@ -147,7 +147,6 @@
       summary.textContent = service.summary;
       const link = document.createElement('a');
       link.href = service.policy;
-      link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = 'Confidentialité ' + service.label + ' ↗';
       row.append(label, summary, link);

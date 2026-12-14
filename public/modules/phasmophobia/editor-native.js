@@ -31,6 +31,11 @@
     if (content!==undefined) node.textContent=String(content);
     return node;
   };
+  const editorLink = (link, href) => {
+    link.href=href;
+    link.rel='noopener noreferrer';
+    link.dataset.editorNavigation='';
+  };
   const report = (value,bringIntoView=false) => {
     errorBox.textContent=value;
     errorBox.hidden=!value;
@@ -279,7 +284,7 @@
         if(tag==='a'){
           const href=url(mark.attrs?.href);
           if(!href)continue;
-          wrap.href=href;wrap.rel='noopener noreferrer';wrap.target='_blank';
+          editorLink(wrap,href);
         }
         wrap.append(node);node=wrap;
       }
@@ -313,8 +318,7 @@
     if(editing){
       const text=el('span','phasma-youtube-card-text','Vidéo YouTube · '+videoId);
       const link=el('a','phasma-youtube-card-link','Voir sur YouTube');
-      link.href='https://www.youtube.com/watch?v='+videoId;
-      link.target='_blank';link.rel='noopener noreferrer';
+      editorLink(link,'https://www.youtube.com/watch?v='+videoId);
       const remove=el('button','phasma-youtube-remove','Retirer la vidéo');
       remove.type='button';
       remove.addEventListener('click',event=>{
@@ -424,7 +428,7 @@
     try{
       localStorage.setItem(KEY,JSON.stringify({selectedId:selected,drafts:drafts.map(d=>({...d,doc:cleanDoc(d.doc,true)}))}));
       status.textContent='Texte enregistré localement · images du PC temporaires';
-    }catch{status.textContent='Stockage local impossible : exportez votre article.';}
+    }catch{status.textContent='Stockage local impossible : exportez votre article.';return false;}
     return true;
   }
   function changed(){
@@ -467,8 +471,7 @@
       wrapper.append(edit);
       if(item.status==='published'){
         const link=el('a','phasma-editor-published-link','Voir l’article');
-        link.href='../../index.html#phasmophobia/news/'+encodeURIComponent(item.slug);
-        link.target='_blank';link.rel='noopener noreferrer';
+        editorLink(link,'../../index.html#phasmophobia/news/'+encodeURIComponent(item.slug));
         wrapper.append(link);
         const off=el('button','phasma-editor-unpublish','Retirer du site');
         off.type='button';off.dataset.unpublishId=item.id;wrapper.append(off);
@@ -549,7 +552,7 @@
     if(source){
       const isKinetic=['kineticgames.co.uk','www.kineticgames.co.uk'].includes(new URL(source).hostname);
       const link=el('a','',isKinetic?'Lire l’article original chez Kinetic Games ↗':'Consulter la source ↗');
-      link.href=source;link.target='_blank';link.rel='noopener noreferrer';
+      editorLink(link,source);
       foot.append(link);
     }
   }
@@ -771,7 +774,7 @@
       if(selection.isCollapsed){
         // Aucun texte sélectionné : créer directement un lien cliquable.
         const link=el('a','',href);
-        link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+        editorLink(link,href);
         const range=selection.getRangeAt(0);
         range.insertNode(link);
         range.setStartAfter(link);range.collapse(true);
@@ -1017,6 +1020,21 @@
     d.doc=readEditor();
     saveButton.disabled=true;
     try{await store();}finally{saveButton.disabled=false;}
+  });
+  let leavingEditor=false;
+  document.addEventListener('click',async event=>{
+    const link=event.target.closest?.('a[data-editor-navigation]');
+    if(!link||root.contains(link)||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    if(leavingEditor)return;
+    leavingEditor=true;
+    const draft=current(), lastEdit=draft?.updatedAt;
+    try{
+      if(!await store()||current()!==draft||draft?.updatedAt!==lastEdit)return;
+      const navigation=link.cloneNode(false);
+      delete navigation.dataset.editorNavigation;
+      navigation.click();
+    }finally{leavingEditor=false;}
   });
   window.addEventListener('pagehide',()=>{const d=current();if(d)d.doc=readEditor();if(timer)store();});
   root.dataset.editorRelease='20261028.6';

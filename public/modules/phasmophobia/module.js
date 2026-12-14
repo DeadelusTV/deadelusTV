@@ -53,7 +53,6 @@
     link.setAttribute('role', 'listitem');
     link.setAttribute('aria-label', 'Voir la playlist complète des Shorts Phasmophobia sur YouTube');
     link.href = playlistLink.href;
-    link.target = '_blank';
     link.rel = 'noopener noreferrer';
 
     const visual = document.createElement('span');
@@ -103,7 +102,6 @@
       a.className = 'phasma-short-card phasma-short-link';
       a.setAttribute('role', 'listitem');
       a.href = 'https://www.youtube.com/shorts/' + video.id;
-      a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.setAttribute('aria-label', 'Voir le Short « ' + video.title + ' » sur YouTube');
 

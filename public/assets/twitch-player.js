@@ -72,7 +72,6 @@
       const link = document.createElement('a');
       link.className = 'btn btn-gold';
       link.href = config.twitch;
-      link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = 'Voir la chaîne Twitch ↗';
       const retry = document.createElement('button');

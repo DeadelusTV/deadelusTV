@@ -9,7 +9,7 @@
   const transient = new Set([
     'soutien', 'code', 'state', 'scope', 'access_token', 'refresh_token', 'id_token',
     'token_type', 'token_hash', 'expires_at', 'expires_in', 'provider_token', 'provider_refresh_token',
-    'error', 'error_code', 'error_description', 'portal_bridge', 'streamer_oauth', 'twitch_sync',
+    'error', 'error_code', 'error_description', 'portal_bridge', 'portal_frame', 'streamer_oauth', 'twitch_sync',
     'crew_auth', 'admin_session', 'ba_token', 'subscription_id'
   ]);
 
@@ -72,12 +72,19 @@
     }
   }
 
-  function openApproval(raw, source) {
+  function openApproval(raw, source, {resumeFrame = false} = {}) {
     const approval = approvalUrl(raw);
     if (!approval) return false;
     const origin = window.location.origin;
+    if (origin === gameOrigin && window.parent && window.parent !== window) {
+      if (!window.DCGSession?.navigateInTab?.('paypal', approval)) throw Error('unavailable');
+      return true;
+    }
     const page = sourcePage(source);
-    const saved = page && (origin === gameOrigin || portalOrigins.has(origin)) && remember({page});
+    const frameReturn = resumeFrame === true && portalOrigins.has(origin);
+    const saved = page && (origin === gameOrigin || portalOrigins.has(origin))
+      && remember(frameReturn ? {page, frameReturn: true} : {page});
+    if (frameReturn && !saved) throw Error('unavailable');
     if (!saved || origin === gameOrigin) {
       window.location.assign(approval);
       return true;
@@ -93,6 +100,13 @@
     input.name = 'approval';
     input.value = approval;
     form.append(input);
+    if (frameReturn) {
+      const field = window.document.createElement('input');
+      field.type = 'hidden';
+      field.name = 'frame_return';
+      field.value = '1';
+      form.append(field);
+    }
     window.document.body.append(form);
     form.submit();
     return true;
@@ -105,7 +119,13 @@
     const transfer = window.document.body?.dataset;
     const approval = approvalUrl(transfer?.paypalApproval);
     if (approval && portalOrigins.has(transfer?.paypalReturnOrigin)) {
-      remember({portal: transfer.paypalReturnOrigin});
+      const portal = transfer.paypalReturnOrigin;
+      const frameReturn = transfer.paypalFrameReturn === '1';
+      const saved = remember(frameReturn ? {portal, frameReturn: true} : {portal});
+      if (frameReturn && !saved) {
+        window.document.querySelector('p').textContent = 'Impossible de sauvegarder le retour vers ton DCG dans cet onglet.';
+        return;
+      }
       window.location.replace(approval);
     }
     return;
@@ -115,10 +135,11 @@
   const outcome = location.searchParams.get('soutien');
   if (outcome !== 'annule' && outcome !== 'retour') return;
   const saved = takeDestination();
-  if (outcome === 'retour') return;
-  if (location.origin === gameOrigin && portalOrigins.has(saved?.portal)) {
-    window.location.replace(saved.portal + '/?soutien=annule');
+  if (location.origin === gameOrigin && portalOrigins.has(saved?.portal)
+      && (outcome === 'annule' || saved.frameReturn === true)) {
+    window.location.replace(saved.portal + '/?soutien=' + outcome);
     return;
   }
+  if (outcome === 'retour' && saved?.frameReturn !== true) return;
   window.location.replace(sourcePage(saved?.page) ?? (location.origin === gameOrigin ? '/#/profil' : '/'));
 })();

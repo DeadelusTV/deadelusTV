@@ -10,7 +10,7 @@ async function until(fn,message='UI condition timed out'){for(let i=0;i<150;i++)
 function page(options={}){
  const errors=[],v=new VirtualConsole();v.on('jsdomError',e=>{if(!/navigation|canvas|scrollTo|scrollIntoView/i.test(e.message))errors.push(e);});
  const dom=new JSDOM(read('public/index.html'),{url:'https://deadelustv.pages.dev/'+(options.search||'')+(options.hash||'#tcg'),runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:v});
- const w=dom.window,d=w.document,calls=[],passes=[],windows=[],signedRequests=[];let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
+ const w=dom.window,d=w.document,calls=[],passes=[],windows=[],frames=[],signedRequests=[];let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
  w.DEADELUSTV_CONFIG={};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.crypto.randomUUID=crypto.randomUUID;
  w.DEADELUSTV_TWITCH={sync(){}};
  w.DEADELUSTV_CREW={render(){},cancel(){}};w.DEADELUSTV_PAVILLON={render(){},cancel(){}};
@@ -18,6 +18,18 @@ function page(options={}){
  w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.fetch=async()=>({ok:true,json:async()=>({})});
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  w.open=(url,name)=>{const child={location:{href:url},document:{body:{}},sessionStorage:new Map(),closed:false,name,messages:[],focus(){},postMessage(value,origin){this.messages.push({value,origin});},close(){this.closed=true;}};child.sessionStorage.setItem=child.sessionStorage.set;windows.push(child);return child;};
+ const createElement=d.createElement.bind(d);
+ d.createElement=(tag,...args)=>{
+  const element=createElement(tag,...args);
+  if(tag==='iframe'){
+   const messages=[];
+   const target={messages,location:{get href(){return element.src||'about:blank';}},
+    get closed(){return !element.isConnected;},postMessage(value,origin){messages.push({value,origin});}};
+   Object.defineProperty(element,'contentWindow',{value:target});
+   frames.push(target);
+  }
+  return element;
+ };
  if(options.opener)w.opener=options.opener;
  for(const [key,value] of Object.entries(options.sessionStorage||{}))w.sessionStorage.setItem(key,value);
  const members=()=>actor===ids.shared?rows:actor===ids.onlyA||actor===ids.ownerA?[rows[0]]:actor===ids.ownerB?[rows[1]]:[];
@@ -70,7 +82,7 @@ function page(options={}){
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
  for(const file of ['config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
  w.eval(read('public/assets/app.js'));
- return{w,d,dom,calls,passes,windows,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
+ return{w,d,dom,calls,passes,windows,frames,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
   async go(hash){w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));await tick();},
   async auth(id){actor=id;if(id)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');else w.localStorage.clear();w.dispatchEvent(new w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:!!id,userId:id}}));await tick();},
   close(){w.DCGPortalView?.cancel?.();w.DCGCommon?.unmount();w.DCGProfile?.unmount();dom.window.close();}};
