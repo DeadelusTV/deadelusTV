@@ -72,6 +72,7 @@
       const link = document.createElement('a');
       link.className = 'btn btn-gold';
       link.href = config.twitch;
+      link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = 'Voir la chaîne Twitch ↗';
       const retry = document.createElement('button');
@@ -145,7 +146,9 @@
         [this.badge.textContent, this.title.textContent, this.description.textContent] = messages[state];
       }
       this.retry.hidden = ['loading', 'small', 'blocked'].includes(state);
-      this.link.textContent = state === 'blocked' ? 'Regarder sur Twitch ↗' : 'Voir la chaîne Twitch ↗';
+      const linkLabel = state === 'blocked' ? 'Regarder sur Twitch' : 'Voir la chaîne Twitch';
+      this.link.textContent = linkLabel + ' ↗';
+      this.link.setAttribute('aria-label', linkLabel + ' (nouvel onglet)');
       window.DEADELUSTV_TWITCH_FLOAT?.onState(state);
     }
 

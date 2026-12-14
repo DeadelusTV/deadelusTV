@@ -139,7 +139,7 @@ window.addEventListener('resize', () => {
       }
 
       link.href = 'https://www.youtube.com/watch?v=' + video.videoId;
-      link.setAttribute('aria-label', 'Voir « ' + video.title + ' » sur YouTube');
+      link.setAttribute('aria-label', 'Voir « ' + video.title + ' » sur YouTube (nouvel onglet)');
       title.textContent = video.title;
       title.href = CONFIG.youtube;
       if (thumbnail.src !== image.href) thumbnail.src = image.href;
