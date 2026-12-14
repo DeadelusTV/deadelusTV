@@ -233,7 +233,44 @@ test('stock, XP and live use each explicit DCG and preserve unknown live states'
 test('profile home preserves detailed Pass and four personal statistics with evidence period',async()=>{const s=page({hash:'#tcg/mon-compte'});try{await until(()=>s.d.querySelectorAll('.portal-stat-card').length===4);assert.equal(s.d.querySelectorAll('[data-general-xp]').length,1);assert.equal(s.passes.at(-1).opts.view,'details');assert.match(s.d.querySelector('[data-portal-stats]').textContent,/12|120/);assert.match(s.d.querySelector('[data-portal-stats]').textContent,/depuis le/);assert.ok(s.calls.some(c=>c.name==='tcg_portal_stats'));}finally{s.close();}});
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
-test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
+test('rules display the rewritten FAQ and open the existing support and search dialogs', () => {
+ const s = page({hash: '#tcg/regles', user: null});
+ try {
+  s.w.eval(read('public/assets/paypal-navigation.js'));
+  s.w.eval(read('public/assets/paypal-support.js'));
+  const faq = s.d.querySelector('.portal-faq');
+  assert.equal(faq.querySelector('h2').textContent, 'Comment ça marche');
+  assert.deepEqual([...faq.querySelectorAll('summary')].map(node => node.textContent), [
+   'Le Connexion Pass', 'Comment jouer', 'Les drops', 'Bonus et soutien'
+  ]);
+  assert.equal(s.d.querySelectorAll('.portal-rules-card').length, 5);
+  assert.match(faq.textContent, /jusqu’à trois par live/);
+  assert.match(faq.textContent, /À venir.*drops manuels/);
+
+  const twitch = faq.querySelector('a[href="https://www.twitch.tv/deadelustv"]');
+  assert.equal(twitch.textContent, 'DeadelusTV');
+  assert.equal(twitch.target, '_blank');
+  assert.ok(twitch.relList.contains('noopener'));
+
+  const paypal = faq.querySelector('button[data-paypal-support-open]');
+  const supportDialog = s.d.getElementById(paypal.getAttribute('aria-controls'));
+  assert.equal(paypal.textContent, 'PayPal');
+  assert.equal(supportDialog.id, 'paypal-support-dialog');
+  paypal.click();
+  assert.equal(supportDialog.open, true);
+  assert.equal(s.signed, 0);
+  supportDialog.querySelector('[data-paypal-support-close]').click();
+  assert.equal(supportDialog.open, false);
+
+  const search = faq.querySelector('button[data-portal-rules-search]');
+  const searchDialog = s.d.querySelector('[data-portal-search-dialog]');
+  assert.equal(search.textContent, 'ta propre carte');
+  search.click();
+  assert.equal(searchDialog.open, true);
+  assert.equal(s.d.activeElement, searchDialog.querySelector('[data-portal-search]'));
+  assert.equal(s.w.location.hash, '#tcg/regles');
+ } finally { s.close(); }
+});
 test('the rules login status follows Twitch authentication without rebuilding the card', async () => {
  const s = page({hash: '#tcg/regles', user: null});
  try {
@@ -280,12 +317,12 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'invitation-proprietaire-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'faq-regles-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=statut-twitch-regles-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=faq-regles-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
