@@ -83,12 +83,13 @@
  }
  let viewerBridgeReady=false;
  const peers=new Map();let epoch=0;
- const globalRoutes=new Set(['streamer','admin','admin-cartes','admin-collections']);
+ const globalRoutes=new Set(['streamer','streamer-creation','admin','admin-cartes','admin-collections']);
  const bridgeKey='dcg:portal-window-binding';
  const approvalsKey='dcg:portal-approved-windows';let approvals=[];
  const streamerLoginKey='dcg:streamer-login-until';
  const streamerLoginDuration=15*60*1000;
- let streamerLogin=null,streamerReturnUntil=0;
+ const frameHash='#tcg/jeu', frameReturnKey='dcg:frame-return';
+ let frame=null,openRun=0,streamerReturnUntil=0,restoring=false;
  if(location.origin===site)try{
   streamerReturnUntil=Number(sessionStorage.getItem(streamerLoginKey));
   sessionStorage.removeItem(streamerLoginKey);
@@ -141,86 +142,195 @@
   error.code='viewer_session_unverified';
   return error;
  }
- async function openGameInTab(id,path,options,beforeOpen,reservedTab){
-  const code=optionCode(id,path,options), nonce=crypto.randomUUID(),url=new URL(href(id,path,options));
-  url.hash+='&portal_bridge='+nonce;
-  const child=reservedTab||window.open('about:blank','dcg-'+nonce);if(!child)throw Error('Autorise l’ouverture du DCG dans un nouvel onglet.');
-  try{const client=await window.DEADELUSTV_AUTH.getClient(),r=await client.auth.getUser();
-   const viewerId=r.data?.user?.id;
-   const verified=!r.error&&uid(viewerId);
-   if(options.expectedViewerId&&(!verified||viewerId!==options.expectedViewerId))throw viewerSessionError();
-   if(!verified){
-    if((code&&path!=='rejoindre')||(path==='rejoindre'&&uid(options.invitation)))throw Error('Connecte-toi au portail pour poursuivre.');
-    child.location.href=code&&path==='rejoindre'?invitationHref(code):href(id,path,options);return child;
-   }
-   if(code){
-    const resolved=await resolveCode(code,client);
-    if(id!==null&&id.toLowerCase()!==resolved)throw Error('Contexte DCG différent.');
-    id=resolved;rememberCode(id,code);
-   }
-   for(const [target]of peers)if(target.closed)peers.delete(target);
-   if(peers.size>=64)throw Error('Ferme un ancien onglet DCG avant de continuer.');
-   if(beforeOpen){
-    if(child.closed)throw Error('L’onglet du DCG a été fermé. Réessaie.');
-    const openingEpoch=epoch;
-    await beforeOpen();
-    const current=await client.auth.getUser();
-    if(current.error||current.data?.user?.id!==viewerId||epoch!==openingEpoch)throw viewerSessionError();
-    if(child.closed)throw Error('L’onglet du DCG a été fermé. Ouvre ton profil depuis cette page.');
-   }
-   if(child.closed)throw Error('L’onglet du DCG a été fermé.');
-   const p={nonce,dcg:id,actor:viewerId,epoch};peers.set(child,p);approvals=approvals.filter(a=>a.nonce!==nonce).slice(-63);approvals.push(p);saveApprovals();child.location.href=url.href;return child;
-  }catch(e){if(!reservedTab)child.close();throw e;}
+ function closeFrame(){
+  if(!frame)return;
+  const {element,target,inert,focus}=frame;
+  frame=null;
+  peers.delete(target);
+  element.remove();
+  for(const node of inert)node.inert=false;
+  if(focus?.isConnected)focus.focus({preventScroll:true});
  }
- function openGame(id,path='boosters',options={},beforeOpen){
-  return openGameInTab(id,path,options,beforeOpen);
+ function mountFrame(url,peer,state,replace){
+  closeFrame();
+  const focus=document.activeElement,element=document.createElement('iframe'),inert=[];
+  element.className='dcg-game-frame';
+  element.title='DeadelusTV DCG';
+  element.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation');
+  element.setAttribute('allow','clipboard-write; fullscreen');
+  element.referrerPolicy='no-referrer';
+  for(const node of document.body.children){
+   if(node.inert||['SCRIPT','STYLE','LINK'].includes(node.tagName))continue;
+   node.inert=true;inert.push(node);
+  }
+  document.body.append(element);
+  const target=element.contentWindow;
+  frame={element,target,inert,focus,state,peer};
+  peers.set(target,peer);
+  const stateWithGame={...history.state,dcgFrame:state};
+  if(replace)history.replaceState(stateWithGame,'',frameHash);
+  else history.pushState(stateWithGame,'',frameHash);
+  element.src=url.href;
+  element.focus({preventScroll:true});
  }
- async function openStreamerLogin(){
-  if(location.origin!==site)return false;
-  if(streamerLogin?.until>Date.now()&&!streamerLogin.tab.closed){
-   streamerLogin.tab.focus();
+ async function verifiedViewer(client){
+  const read=await client.auth.getSession(),session=read.data?.session;
+  if(read.error||!session?.access_token||!uid(session.user?.id))return null;
+  const {data,error}=await client.auth.getUser(session.access_token);
+  if(error||data?.user?.id!==session.user.id)return null;
+  return {actor:session.user.id,sid:sessionId(session.access_token)};
+ }
+ async function openGame(id,path='boosters',options={},beforeOpen,restore=null){
+  const run=++openRun,openingEpoch=epoch,from=location.href;
+  const code=optionCode(id,path,options),nonce=crypto.randomUUID(),url=new URL(href(id,path,options));
+  const client=await window.DEADELUSTV_AUTH.getClient(),viewer=await verifiedViewer(client);
+  const current=()=>run===openRun&&openingEpoch===epoch&&from===location.href;
+  if(!current())return false;
+  if((options.expectedViewerId&&viewer?.actor!==options.expectedViewerId)||(restore&&viewer?.sid!==restore.sid))throw viewerSessionError();
+  if(!viewer){
+   if((code&&path!=='rejoindre')||(path==='rejoindre'&&uid(options.invitation)))throw Error('Connecte-toi au portail pour poursuivre.');
+   location.assign(code&&path==='rejoindre'?invitationHref(code):url.href);
    return true;
   }
-  const tab=window.open('about:blank','dcg-'+crypto.randomUUID());
-  if(!tab)return false;
-  const until=Date.now()+streamerLoginDuration;
-  try{
-   tab.sessionStorage.setItem(streamerLoginKey,String(until));
-  }catch{
-   tab.close();
-   return false;
+  if(code){
+   const resolved=await resolveCode(code,client);
+   if(id!==null&&id.toLowerCase()!==resolved)throw Error('Contexte DCG différent.');
+   id=resolved;rememberCode(id,code);
   }
-  streamerLogin={tab,until};
-  tab.document.title='Connexion à Twitch';
-  tab.document.body.textContent='Ouverture de Twitch…';
-  if(await window.DEADELUSTV_AUTH.signIn({target:tab})===false){
-   if(streamerLogin?.tab===tab)streamerLogin=null;
-   tab.close();
-   throw Error('Connexion à Twitch impossible.');
+  if(!current())return false;
+  if(beforeOpen){
+   await beforeOpen();
+   const fresh=await verifiedViewer(client);
+   if(!current()||fresh?.actor!==viewer.actor||fresh.sid!==viewer.sid)throw viewerSessionError();
   }
+  const route=Object.fromEntries(routeFilters(path,options));
+  const state={id,path,options:{...route,dcgCode:code,invitation:path==='rejoindre'&&uid(options.invitation)?options.invitation:null},
+   actor:viewer.actor,sid:viewer.sid};
+  const query=new URLSearchParams(url.hash.split('?')[1]||'');
+  query.set('portal_bridge',nonce);query.set('portal_frame','1');
+  url.hash='#/'+path+'?'+query;
+  if(restore?.oauth)url.searchParams.set('streamer_oauth','return');
+  mountFrame(url,{nonce,dcg:id,actor:viewer.actor,session_id:viewer.sid,epoch,framed:true},state,Boolean(restore));
   return true;
  }
- async function completeStreamerLogin(tab,actor){
-  if(!streamerLogin||streamerLogin.tab!==tab||streamerLogin.until<=Date.now()||tab.closed||!uid(actor))return false;
-  streamerLogin=null;
-  await openGameInTab(null,'streamer',{commencer:'1',expectedViewerId:actor},undefined,tab);
-  return true;
+ function isFrameState(state){
+  return state&&(uid(state.id)||state.id===null)&&canOpenRoute(state.path)&&uid(state.actor)&&uid(state.sid);
+ }
+ async function restoreFrame(state,oauth=false){
+  if(frame||restoring||location.hash!==frameHash)return;
+  restoring=true;
+  try{
+   if(isFrameState(state)&&await openGame(state.id,state.path,{...state.options,expectedViewerId:state.actor},undefined,{sid:state.sid,oauth}))return;
+  }catch{}finally{restoring=false;}
+  if(!frame&&location.hash===frameHash)location.replace('#tcg');
+ }
+ function syncFrame(){
+  if(location.hash===frameHash){void restoreFrame(history.state?.dcgFrame);return;}
+  if(frame)closeFrame();
+ }
+ function resumeExternalFrame(){
+  const url=new URL(location.href),mode=url.searchParams.get('dcg_frame_return');
+  const oauth=url.searchParams.get('streamer_oauth')==='frame-return';
+  if(mode!=='paypal'&&!oauth){syncFrame();return;}
+  let saved=null;
+  try{
+   saved=JSON.parse(sessionStorage.getItem(frameReturnKey));
+   sessionStorage.removeItem(frameReturnKey);
+  }catch{}
+  const match=saved?.expires>Date.now()&&saved.action===(oauth?'twitch':'paypal')&&isFrameState(saved.state);
+  if(oauth)url.searchParams.delete('streamer_oauth');
+  if(mode==='paypal')url.searchParams.delete('dcg_frame_return');
+  url.hash=match?frameHash:'#tcg';
+  history.replaceState(match?{...history.state,dcgFrame:saved.state}:history.state,'',url);
+  if(match)void restoreFrame(saved.state,oauth);
+ }
+ function rememberExternalFrame(action){
+  const duration=action==='twitch'?streamerLoginDuration:60*60*1000;
+  sessionStorage.setItem(frameReturnKey,JSON.stringify({action,state:frame.state,expires:Date.now()+duration}));
+ }
+ async function frameMessage(m,p){
+  if(frame?.peer!==p||!p.ready||p.epoch!==epoch||location.hash!==frameHash)return;
+  if(m.kind==='dcg-frame-route'){
+   if(typeof m.hash!=='string'||m.hash.length>512)return;
+   const [route,query='']=m.hash.split('?'),path=route.slice(2),params=new URLSearchParams(query);
+   if(!route.startsWith('#/')||!canOpenRoute(path))return;
+   const code=codeValue(params.get('chaine')),id=params.get('dcg');
+   const old=frame.state,attachedCode=old.options.dcgCode;
+   if(p.dcg&&((code&&attachedCode&&code!==attachedCode)||(uid(id)&&id!==p.dcg)))return;
+   const options={...Object.fromEntries(routeFilters(path,params)),dcgCode:code||attachedCode,
+    invitation:path==='rejoindre'&&uid(params.get('invitation'))?params.get('invitation'):null};
+   const next={...old,id:p.dcg||(code?null:uid(id)?id:old.id),path,options};
+   frame.state=next;
+   if(location.hash===frameHash)history.replaceState({...history.state,dcgFrame:next},'');
+   return;
+  }
+  if(m.kind!=='dcg-frame-navigate'||typeof m.href!=='string'||m.href.length>2048)return;
+  const url=new URL(m.href);
+  if(url.username||url.password)return;
+  const client=await window.DEADELUSTV_AUTH.getClient();
+  const viewer=await verifiedViewer(client);
+  if(frame?.peer!==p||p.epoch!==epoch||location.hash!==frameHash)return;
+  if(viewer?.actor!==p.actor||viewer.sid!==p.session_id){
+   closeFrame();
+   location.replace('#tcg');
+   return;
+  }
+  if(m.action==='portal'&&url.origin===site&&url.pathname==='/'&&/^#tcg(?:\/|$)/.test(url.hash)&&
+   [...url.searchParams].every(([key,value])=>url.searchParams.getAll(key).length===1&&
+    (key==='streamer_entry'&&value==='1'||key==='dcg_return'&&(uid(value)||Boolean(codeValue(value)))))){
+   location.assign(url.href);return;
+  }
+  if(m.action==='twitch'&&url.origin==='https://id.twitch.tv'&&url.pathname==='/oauth2/authorize'&&!url.hash&&
+   url.searchParams.getAll('redirect_uri').length===1&&url.searchParams.get('redirect_uri')===project+'/functions/v1/tcg-streamer-oauth/callback'&&
+   url.searchParams.get('response_type')==='code'&&/^[a-f0-9]{64}$/.test(url.searchParams.get('state')||'')){
+   rememberExternalFrame('twitch');
+   location.assign(url.href);return;
+  }
+  const navigation=window.DEADELUSTV_PAYPAL_NAVIGATION;
+  if(m.action==='paypal'&&navigation?.approvalUrl(url.href)){
+   rememberExternalFrame('paypal');
+   const home=new URL(location.href);
+   home.searchParams.set('dcg_frame_return','paypal');
+   navigation.openApproval(url.href,home.href,{resumeFrame:true});
+  }
+ }
+
+ async function openStreamerLogin(){
+  if(location.origin!==site)return false;
+  const until=Date.now()+streamerLoginDuration;
+  try{sessionStorage.setItem(streamerLoginKey,String(until));}catch{return false;}
+  try{
+   if(await window.DEADELUSTV_AUTH.signIn()!==false)return true;
+   throw Error('Connexion à Twitch impossible.');
+  }catch(error){sessionStorage.removeItem(streamerLoginKey);throw error;}
  }
  async function resumeStreamerLogin(actor){
-  const until=streamerReturnUntil;
+  if(streamerReturnUntil<=Date.now()||!uid(actor))return null;
   streamerReturnUntil=0;
-  if(until<=Date.now()||!uid(actor))return null;
-  try{return await window.opener?.DCGSession?.completeStreamerLogin(window,actor)===true;}
+  try{return await openGame(null,'streamer',{commencer:'1',expectedViewerId:actor});}
   catch{return false;}
  }
  if(location.origin===site){
+  document.addEventListener('DOMContentLoaded',resumeExternalFrame,{once:true});
+  window.addEventListener('popstate',syncFrame);
+  window.addEventListener('hashchange',syncFrame);
   window.addEventListener('deadelustv:auth-change',event=>{
-   if(uid(event.detail?.userId)&&approvals.length&&approvals.every(p=>p.actor===event.detail.userId))return;
+   const actor=event.detail?.userId;
+   const viewers=[...peers.values(),...approvals];
+   if(uid(actor)&&viewers.length&&viewers.every(p=>p.actor===actor))return;
+   if(!viewers.length&&uid(actor))return;
    epoch++;for(const [target,p]of peers)target.postMessage({kind:'dcg-session-ended',nonce:p.nonce},game);peers.clear();approvals=[];saveApprovals();
+   if(frame){closeFrame();if(location.hash===frameHash)location.replace('#tcg');}
   });
   window.addEventListener('message',async e=>{
-   const m=e.data;if(m?.realm&&m.realm!=='viewer')return;if(e.origin!==game||!m||m.kind!=='dcg-session-request'||!uid(m.nonce)||!uid(m.request))return;
+   const m=e.data;
+   if(e.origin!==game||!m||m.realm&&m.realm!=='viewer'||!uid(m.nonce))return;
    let p=peers.get(e.source);
+   if(m.kind==='dcg-frame-route'||m.kind==='dcg-frame-navigate'){
+    if(p?.framed&&p.nonce===m.nonce&&p.dcg===m.dcg)void frameMessage(m,p).catch(()=>{});
+    return;
+   }
+   if(m.kind!=='dcg-session-request'||!uid(m.request))return;
    if(!p){const saved=approvals.find(p=>p.nonce===m.nonce&&p.dcg===m.dcg);try{if(!saved||e.source.opener!==window)return;}catch{return;}p={...saved,epoch};peers.set(e.source,p);}
    if(m.nonce!==p.nonce||m.dcg!==p.dcg||p.epoch!==epoch)return;
    try{
@@ -234,7 +344,7 @@
     if(p.session_id&&p.session_id!==sid)throw Error('Session changée');
     if(peers.get(e.source)!==p||p.epoch!==epoch||e.source.closed)return;
     if(m.action==='signout'){await client.auth.signOut();return;}
-    p.actor=session.user.id;p.session_id=sid;approvals=approvals.map(a=>a.nonce===p.nonce?p:a);saveApprovals();
+    p.actor=session.user.id;p.session_id=sid;p.ready=true;if(!p.framed){approvals=approvals.map(a=>a.nonce===p.nonce?p:a);saveApprovals();}
     e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,session:{access_token:session.access_token,expires_at:session.expires_at,session_id:sid,user:{id:p.actor}}},game);
    }catch{if(peers.get(e.source)===p)e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,session:null},game);}
   });
@@ -327,7 +437,7 @@
    signOut:async()=>{window.opener.postMessage({kind:'dcg-session-request',nonce,dcg,request:crypto.randomUUID(),action:'signout'},site);ended();return{error:null};}};
   return{auth,accessToken:async()=>{const s=await read();return s.access_token;}};
  }
- window.DCGSession=Object.freeze({href,openGame,openStreamerLogin,resumeStreamerLogin,completeStreamerLogin,connectGame,site,game,invitationHref,returnToInvitation,canOpenRoute,routeFilters,rememberCode,saveRoute:()=>saveRoute(),get dcgRoute(){return routeContext();},get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:(dcg,entry)=>location.assign(portalHref(dcg,entry))});
+ window.DCGSession=Object.freeze({href,openGame,openStreamerLogin,resumeStreamerLogin,connectGame,site,game,invitationHref,returnToInvitation,canOpenRoute,routeFilters,rememberCode,saveRoute:()=>saveRoute(),get dcgRoute(){return routeContext();},get viewerBridgeReady(){return viewerBridgeReady;},returnToPortal:(dcg,entry)=>location.assign(portalHref(dcg,entry))});
  // The same canonical portal links also work in the explicit two-origin local fixture.
  if(test&&location.origin===game)document.addEventListener('DOMContentLoaded',()=>{
   const sync=()=>{for(const link of document.querySelectorAll('a[href^="https://deadelustv.pages.dev/#tcg"]'))link.href=site+'/'+new URL(link.href).hash;};

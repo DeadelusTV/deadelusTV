@@ -348,7 +348,7 @@ html.journal-viewer #stage-viewport.is-dragging #book .layer{cursor:grabbing!imp
         <p id="journal-publish-status" class="tip" role="status" aria-live="polite">Publie un instantané du dernier brouillon enregistré. Cette copie reste distincte de tes futurs changements.</p>
         <div class="buttons">
           <button type="button" class="btn small" id="journal-publish-preview">Publier pour test (admin)</button>
-          <a class="btn small" id="journal-published-preview-link" href="journal-editor.html?viewer=1&amp;publication=preview" target="_blank" rel="noopener noreferrer">Voir le livre publié en test</a>
+          <a class="btn small" id="journal-published-preview-link" href="journal-editor.html?viewer=1&amp;publication=preview" rel="noopener noreferrer">Voir le livre publié en test</a>
         </div>
         <p class="tip">Ce test exige le rôle administrateur. Seule la révision enregistrée sur Supabase est publiée, jamais les modifications locales non sauvegardées. Ce contenu n'est visible ni sur main, ni pour les visiteurs anonymes.</p>
       </div>
@@ -965,7 +965,21 @@ function fitStage(){
 function updateInfo(){
  $('#view-info').textContent=(mode==='edit'?'Édition':'Test des clics')+' · '+(view.page==='sommaire'?'Sommaire':(view.name||(view.folderId?folderPath(view.group,view.folderId):state.groups[view.group].label)));
 }
-function save(){if(PUBLICATION_REMOTE_VIEW)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));}catch(e){/* Certains navigateurs bloquent le stockage local : exporter le JSON. */}},350);}
+let localStateDirty=false;
+function saveLocalState(){
+ clearTimeout(saveTimer);saveTimer=null;
+ try{
+  localStorage.setItem(SAVE_KEY,JSON.stringify(state));
+  localStateDirty=false;
+  return true;
+ }catch{return false;}
+}
+function save(){
+ if(PUBLICATION_REMOTE_VIEW)return;
+ localStateDirty=true;
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(saveLocalState,350);
+}
 function updateCurrentElement(){
  const e=getSelected();if(!e)return;const old=surface.querySelector(`[data-id="${e.id}"]`);
  if(old)old.replaceWith(makeLayer(e));renderLayerList();save();
@@ -1655,6 +1669,10 @@ function setup(){
  $('#delete-layer-dialog').addEventListener('close',()=>{pendingDeleteId=null;});
  $('#zoom-in').addEventListener('click',()=>{state.zoom=safeNum(state.zoom+10,100,60,170);fitStage();save();});
  $('#zoom-out').addEventListener('click',()=>{state.zoom=safeNum(state.zoom-10,100,60,170);fitStage();save();});
+ $('#journal-published-preview-link').addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!localStateDirty||saveLocalState())return;
+  if(!confirm('Tes réglages locaux n’ont pas pu être sauvegardés. Veux-tu ouvrir quand même l’aperçu publié ?'))event.preventDefault();
+ });
  $('#export').addEventListener('click',exportSettings);
  $('#import').addEventListener('click',()=>$('#json-input').click());
  $('#json-input').addEventListener('change',async ev=>{const file=ev.target.files[0];if(!file)return;try{await loadSettings(file);}catch(err){note('Import : '+err.message);}ev.target.value='';});

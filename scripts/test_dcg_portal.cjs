@@ -180,7 +180,7 @@ test('anonymous discovery opens the short invitation on the same portal tab',asy
   s.d.querySelector('[data-discovery-dcg="'+ids.a+'"]').click();
   await until(()=>s.d.querySelector('#dcg-portal-root h1')?.textContent.includes('Rejoindre Étoile A'));
   assert.equal(s.w.location.hash,'#tcg/rejoindre/'+codes.a);
-  assert.equal(s.windows.length,0);
+  assert.equal(s.frames.length,0);
   assert.equal(s.signed,0);
   assert.ok(!s.calls.some(c=>c.name==='tcg_dcg_join_by_code'||c.args.p_action==='join'));
  }finally{s.close();}
@@ -192,12 +192,12 @@ test('old Pass URL redirects home; profile and common routes are real and outsid
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'parcours-roles-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'deconnexion-dcg-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'deconnexion-dcg-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=deconnexion-dcg-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=dcg-meme-onglet-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
@@ -217,7 +217,7 @@ test('a returning owner first sees Mon DCG after both the session and membership
   assert.equal(viewer.hidden,true);
   streamer.click();viewer.click();
   assert.equal(s.signed,0);
-  assert.equal(s.windows.length,0);
+  assert.equal(s.frames.length,0);
   resolveUser({data:{user:{id:ids.ownerA}},error:null});
   await until(()=>membershipPending);
   assert.equal(streamer.hidden,true);
@@ -296,7 +296,7 @@ test('Viewer returns to the directory even if membership retrieval fails',async(
    assert.equal(dialog.open,false);
    assert.equal(s.d.querySelector('[data-portal-viewer]').hidden,true);
    assert.equal(s.w.sessionStorage.getItem(marker),null);
-   assert.equal(s.windows.length,0);
+   assert.equal(s.frames.length,0);
    if(rejected){
     assert.equal(list.querySelector('button'),null);
     assert.doesNotMatch(s.d.querySelector('#dcg-annuaire').textContent,/Recharger mes DCG|Impossible de retrouver tes DCG/);
@@ -336,12 +336,12 @@ test('the invitation displays static rules after Twitch login and opens the card
   assert.match(displayed.textContent,/signale-le en privé à l’équipe via le formulaire de contact/);
   assert.equal(s.signedRequests.length,0);
   accept.click();
-  assert.equal(s.windows[0].location.href,'about:blank');
+  assert.equal(s.frames.length,0);
   await until(()=>completeJoin);
-  assert.equal(s.windows[0].location.href,'about:blank');
+  assert.equal(s.frames.length,0);
   completeJoin();
-  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
-  const url=new URL(s.windows[0].location.href), params=new URLSearchParams(url.hash.split('?')[1]);
+  await until(()=>s.frames[0]?.location.href.startsWith('https://'));
+  const url=new URL(s.frames[0].location.href), params=new URLSearchParams(url.hash.split('?')[1]);
   assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');
   assert.equal(url.search,'');
   assert.equal(url.hash.split('?')[0],'#/profil');
@@ -368,7 +368,7 @@ test('a stale portal session asks to reconnect and preserves the invitation',asy
   const root=s.d.querySelector('#dcg-portal-root');
   assert.match(root.querySelector('[role="alert"]').textContent,/Reconnecte-toi avec Twitch/);
   assert.equal(root.querySelector('[data-portal-invitation-continue]'),null);
-  assert.equal(s.windows.length,0);
+  assert.equal(s.frames.length,0);
   root.querySelector('[data-portal-login]').click();
   assert.equal(s.signed,1);
   assert.equal(s.w.location.hash,hash);
@@ -377,8 +377,8 @@ test('a stale portal session asks to reconnect and preserves the invitation',asy
   await s.auth(ids.shared);
   await until(()=>root.querySelector('[data-portal-invitation-continue]'));
   root.querySelector('[data-portal-invitation-continue]').click();
-  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
-  const params=new URLSearchParams(new URL(s.windows[0].location.href).hash.split('?')[1]);
+  await until(()=>s.frames[0]?.location.href.startsWith('https://'));
+  const params=new URLSearchParams(new URL(s.frames[0].location.href).hash.split('?')[1]);
   assert.equal(params.get('chaine'),codes.a);
   assert.match(params.get('portal_bridge'),/^[0-9a-f-]{36}$/);
  }finally{s.close();}
@@ -398,7 +398,7 @@ test('an invitation continues only with the same verified viewer as on the porta
    root.querySelector('[data-portal-invitation-continue]').click();
    await until(()=>root.querySelector('[data-portal-login]'));
    assert.match(root.querySelector('[role="alert"]').textContent,/Reconnecte-toi avec Twitch/);
-   assert.deepEqual(s.windows.map(child=>[child.closed,child.location.href]),[[true,'about:blank']]);
+   assert.equal(s.frames.length,0);assert.equal(s.windows.length,0);
    assert.equal(s.w.location.hash,hash);
    assert.equal(s.w.sessionStorage.getItem('dcg:portal-approved-windows'),null);
    assert.equal(s.signedRequests.length,0);
@@ -418,10 +418,10 @@ test('legacy invitation validates its UUID pair before upgrading the destination
    await tick();
    const link=s.d.querySelector('[data-portal-invitation-continue]');
    assert.equal(Boolean(link),allowed);
-   if(!link){assert.equal(s.windows.length,0);continue;}
+   if(!link){assert.equal(s.frames.length,0);continue;}
    link.click();
-   await until(()=>s.windows[0]?.location.href.startsWith('https://'));
-   const params=new URLSearchParams(new URL(s.windows[0].location.href).hash.split('?')[1]);
+   await until(()=>s.frames[0]?.location.href.startsWith('https://'));
+   const params=new URLSearchParams(new URL(s.frames[0].location.href).hash.split('?')[1]);
    assert.equal(params.get('dcg'),null);
    assert.equal(params.get('invitation'),null);
    assert.equal(params.get('chaine'),codes.a);
@@ -444,8 +444,8 @@ test('fresh scoped URL can resume through login even when the community has clos
   assert.equal(s.w.location.hash,path);
   await s.auth(ids.shared);
   s.d.querySelector('[data-portal-invitation-continue]').click();
-  await until(()=>s.windows[0]?.location.href.startsWith('https://'));
-  const url=new URL(s.windows[0].location.href),params=new URLSearchParams(url.hash.split('?')[1]);
+  await until(()=>s.frames[0]?.location.href.startsWith('https://'));
+  const url=new URL(s.frames[0].location.href),params=new URLSearchParams(url.hash.split('?')[1]);
   assert.equal(url.hash.split('?')[0],'#/catalogue');
   assert.equal(params.get('chaine'),codes.b);
   assert.equal(params.get('dcg'),null);
@@ -467,24 +467,25 @@ test('a closed short-code invitation keeps join unavailable to a signed-in viewe
   await until(()=>root.textContent.includes('Les inscriptions de ce DCG sont fermées.'));
   assert.equal(root.querySelector('[data-portal-invitation-continue]'),null);
   assert.equal(s.signedRequests.length,0);
-  assert.equal(s.windows.length,0);
+  assert.equal(s.frames.length,0);
  }finally{s.close();}
 });
 
-test('a closed child can be reopened after joining without joining again',async()=>{
+test('a double click joins once then opens a single frame',async()=>{
  let completeJoin;
  const s=page({hash:'#tcg/rejoindre/'+codes.a,rpc:(name,args,normal)=>name==='tcg_dcg_join_by_code'
   ?new Promise(resolve=>{completeJoin=()=>resolve(normal(name,args));}):normal(name,args)});
  try{
   const root=s.d.querySelector('#dcg-portal-root');
   await until(()=>root.querySelector('[data-portal-invitation-continue]'));
-  root.querySelector('[data-portal-invitation-continue]').click();
+  const button=root.querySelector('[data-portal-invitation-continue]');
+  button.click();button.click();
   await until(()=>completeJoin);
-  s.windows[0].close();
+  assert.equal(s.frames.length,0);
   completeJoin();
-  await until(()=>root.textContent.includes('Ouvrir mon profil'));
-  root.querySelector('[data-portal-invitation-continue]').click();
-  await until(()=>s.windows[1]?.location.href.includes('#/profil'));
+  await until(()=>s.frames[0]?.location.href.includes('#/profil'));
+  assert.equal(s.w.location.hash,'#tcg/jeu');
+  assert.equal(s.windows.length,0);
   assert.deepEqual(s.signedRequests.map(c=>c.name),['tcg_dcg_join_by_code']);
  }finally{s.close();}
 });
@@ -503,10 +504,10 @@ test('a refused admission keeps the rules on the invitation and retries only the
   assert.match(root.querySelector('[role="alert"]').textContent,/compte Twitch n’est pas autorisé/);
   assert.equal(root.querySelector('[data-portal-invitation-continue]').textContent,'Accepter');
   assert.equal(root.querySelectorAll('.portal-viewer-rule-text li').length,5);
-  assert.equal(s.windows[0].closed,true);
+  assert.equal(s.frames.length,0);
   denied=false;
   root.querySelector('[data-portal-invitation-continue]').click();
-  await until(()=>s.windows[1]?.location.href.includes('#/profil'));
+  await until(()=>s.frames[0]?.location.href.includes('#/profil'));
   assert.deepEqual(s.signedRequests.map(c=>c.name),['tcg_dcg_join_by_code','tcg_dcg_join_by_code']);
  }finally{s.close();}
 });
@@ -518,7 +519,7 @@ test('resume refuses unknown routes and route parameters before any lookup',asyn
    await tick();
    assert.match(s.d.querySelector('#dcg-portal-root').textContent,/Lien indisponible/);
    assert.equal(s.calls.length,0);
-   assert.equal(s.windows.length,0);
+   assert.equal(s.frames.length,0);
   }finally{s.close();}
  }
 });
@@ -529,8 +530,8 @@ test('notification links resume the market, trade or news entry with its origina
   try{
    await until(()=>s.d.querySelector('[data-portal-invitation-continue]'));
    s.d.querySelector('[data-portal-invitation-continue]').click();
-   await until(()=>s.windows[0]?.location.href.startsWith('https://'));
-   const url=new URL(s.windows[0].location.href),params=new URLSearchParams(url.hash.split('?')[1]);
+   await until(()=>s.frames[0]?.location.href.startsWith('https://'));
+   const url=new URL(s.frames[0].location.href),params=new URLSearchParams(url.hash.split('?')[1]);
    assert.equal(url.hash.split('?')[0],'#/'+route);
    assert.equal(params.get('chaine'),codes.a);
    assert.equal(params.get(key),ids.ownerA);

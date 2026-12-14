@@ -75,7 +75,7 @@ window.addEventListener('resize', () => {
     const name = link.textContent.trim();
     const icon = link.querySelector('svg');
 
-    link.setAttribute('aria-label', name + ' (nouvel onglet)');
+    link.setAttribute('aria-label', name);
     link.title = name;
 
     if (icon) link.replaceChildren(icon);
@@ -139,7 +139,7 @@ window.addEventListener('resize', () => {
       }
 
       link.href = 'https://www.youtube.com/watch?v=' + video.videoId;
-      link.setAttribute('aria-label', 'Voir « ' + video.title + ' » sur YouTube (nouvel onglet)');
+      link.setAttribute('aria-label', 'Voir « ' + video.title + ' » sur YouTube');
       title.textContent = video.title;
       title.href = CONFIG.youtube;
       if (thumbnail.src !== image.href) thumbnail.src = image.href;

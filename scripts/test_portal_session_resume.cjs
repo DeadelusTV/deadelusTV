@@ -27,7 +27,8 @@ test('session change or lost portal refuses reuse and clears the game binding',a
  const s2=gamePage({closed:true});try{await assert.rejects(s2.w.DCGSession.connectGame(),/portail/);}finally{s2.close();}
 });
 test('portal F5 rebinds only a previously approved direct child and same Auth session',async()=>{
- const first=page({hash:'#phasmophobia'});let child,nonce,saved;try{child=await first.w.DCGSession.openGame(ids.a);nonce=new URLSearchParams(new URL(child.location.href).hash.split('?')[1]).get('portal_bridge');saved=first.w.sessionStorage.getItem('dcg:portal-approved-windows');}finally{first.close();}
+ const nonce=ids.ownerA,child={messages:[],postMessage(value,origin){this.messages.push({value,origin});}};
+ const saved=JSON.stringify([{nonce,dcg:ids.a,actor:ids.shared,session_id:ids.admin}]);
  const dom=new JSDOM('',{url:site,runScripts:'outside-only'}),w=dom.window;const token=['e30',Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url'),'FICTION'].join('.');
  const client={auth:{getSession:async()=>({data:{session:{access_token:token,user:{id:ids.shared}}}}),getUser:async()=>({data:{user:{id:ids.shared}}})}};
  w.DEADELUSTV_AUTH={getClient:async()=>client};w.sessionStorage.setItem('dcg:portal-approved-windows',saved);w.eval(source);
@@ -135,9 +136,10 @@ test('a deep-link filter is retained in the verified binding and recovers after 
 test('signed-out fallback sends a short invitation to the portal without a bridge',async()=>{
  const s=page({hash:'#phasmophobia',user:null});
  try{
-  const child=await s.w.DCGSession.openGame(null,'rejoindre',{dcgCode:'k7m2p4'});
-  assert.equal(child.location.href,site+'/#tcg/rejoindre/k7m2p4');
-  assert.equal(child.messages.length,0);
+  await s.w.DCGSession.openGame(null,'rejoindre',{dcgCode:'k7m2p4'});
+  assert.equal(s.w.location.href,site+'/#tcg/rejoindre/k7m2p4');
+  assert.equal(s.frames.length,0);
+  assert.equal(s.windows.length,0);
   assert.equal(s.w.sessionStorage.getItem('dcg:portal-approved-windows'),null);
   assert.ok(!s.calls.some(call=>call.name==='tcg_dcg_join_by_code'));
  }finally{s.close();}

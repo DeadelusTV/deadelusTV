@@ -70,7 +70,7 @@ const characterImage = (p) => p.image || characterImageById[p.id] || "";
 const vodLink = (session, className = "btn bronze") => {
   if (!session.vod || !session.vod.url) return "";
   const plateforme = session.vod.plateforme || "VOD";
-  return `<a class="${className}" href="${escapeHtml(session.vod.url)}" target="_blank" rel="noopener noreferrer">Voir la VOD sur ${escapeHtml(plateforme)} <span aria-hidden="true">↗</span></a>`;
+  return `<a class="${className}" href="${escapeHtml(session.vod.url)}" rel="noopener noreferrer">Voir la VOD sur ${escapeHtml(plateforme)} <span aria-hidden="true">↗</span></a>`;
 };
 
 const imageFigure = (src, alt, _caption, crop = false, extraClass = "") => `
@@ -105,7 +105,7 @@ const personCard = (p) => {
         <p>${escapeHtml(p.resume)}</p>
         <div class="character-card-links">
           <a class="card-link" href="#personnage-${p.id}">Voir le profil <span aria-hidden="true">→</span></a>
-          ${p.fiche ? `<a class="card-link card-link--sheet" href="${escapeHtml(p.fiche)}" target="_blank" rel="noopener noreferrer">Fiche personnage <span aria-hidden="true">↗</span></a>` : ""}
+          ${p.fiche ? `<a class="card-link card-link--sheet" href="${escapeHtml(p.fiche)}" rel="noopener noreferrer">Fiche personnage <span aria-hidden="true">↗</span></a>` : ""}
         </div>
       </div>
     </article>
@@ -359,7 +359,7 @@ function renderPersonnage(p) {
           <h1>${escapeHtml(p.nom)}</h1>
           ${p.surnom ? `<p class="character-surname">« ${escapeHtml(p.surnom)} »</p>` : ""}
           <p class="lede">${escapeHtml(p.resume)}</p>
-          ${p.fiche ? `<div class="cta-row"><a class="btn bronze" href="${escapeHtml(p.fiche)}" target="_blank" rel="noopener noreferrer">Voir la fiche personnage <span aria-hidden="true">↗</span></a></div>` : ""}
+          ${p.fiche ? `<div class="cta-row"><a class="btn bronze" href="${escapeHtml(p.fiche)}" rel="noopener noreferrer">Voir la fiche personnage <span aria-hidden="true">↗</span></a></div>` : ""}
         </div>
       </header>
 
