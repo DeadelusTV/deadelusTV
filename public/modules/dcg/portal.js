@@ -57,7 +57,6 @@
     return discovery === null ? 'Annuaire momentanément indisponible.' : 'Aucune communauté disponible pour le moment.';
   }
   function paintDiscovery() {
-    if (currentPage !== 'accueil') return;
     const section = root.querySelector('#dcg-decouverte');
     if (section) section.innerHTML = discoveryContents();
     const search = root.querySelector('[data-portal-search-dialog][open] [data-portal-search]');
@@ -158,11 +157,11 @@
         <span class="portal-rules-description" id="dcg-rules-login-description">Connecte toi avec ton compte Twitch</span>
         <span class="portal-rules-login-status" id="dcg-rules-login-status"></span>
       </button>
-      <a href="#tcg" class="portal-common portal-rules-card" data-portal-search-link>
+      <button type="button" class="portal-common portal-rules-card" data-portal-rules-search aria-haspopup="dialog">
         <img class="portal-rule-art" src="modules/dcg/assets/rules-avatar.svg" alt="">
         <span class="portal-rules-title">Ton Streameur</span>
         <span class="portal-rules-description">Recherche ton Streameur préféré</span>
-      </a>
+      </button>
       <article class="portal-common portal-rules-card">
         <img class="portal-rule-art portal-rule-art-print" src="modules/dcg/assets/rules-card.svg" alt="">
         <span class="portal-rules-title">Ta propre carte</span>
@@ -216,7 +215,7 @@
           <li>L’abonnement à ma chaîne : Le fait d’être abonné à la chaîne d’un streameur vous octroie un double drop pendant les lives. Être abonné à <a class="text-link" href="https://www.twitch.tv/deadelustv">MA chaîne Twitch</a> vous donne bien sûr ce même bonus sur les drops de ma chaîne, ainsi que toutes les contreparties de l’abonnement PayPal (le but n’étant pas que ceux qui me soutiennent déjà sur Twitch aient à payer 2 fois. En revanche, si vous le voulez et que vous pouvez me le permettre, le double soutien est possible et sera toujours le bienvenu, mais il n’accordera aucun bonus supplémentaire).</li>
         </ul>
       </details>
-    </section>`;
+    </section>${searchDialog()}`;
   const profileNav = () => '<nav class="portal-profile-tabs" aria-label="Rubriques du profil"><a href="#tcg/mon-compte"'+(accountSection==='accueil'?' aria-current="page"':'')+'>Accueil</a><a href="#tcg/mon-compte/constellations"'+(accountSection!=='accueil'?' aria-current="page"':'')+'>Mes constellations</a></nav>'+(accountSection==='accueil'?'':'<nav class="portal-profile-views" aria-label="Affichage des constellations"><a href="#tcg/mon-compte/constellations"'+(accountSection==='constellations'?' aria-current="page"':'')+'>Par constellation</a><a href="#tcg/mon-compte/cartes"'+(accountSection==='cartes'?' aria-current="page"':'')+'>Toutes mes cartes</a></nav>');
   function account() {
     const meta=accountUser?.user_metadata||{},name=meta.preferred_username||meta.user_name||meta.display_name||'Collectionneur';
@@ -613,7 +612,7 @@
   root.addEventListener('input',event=>{if(event.target.matches('[data-portal-search]'))updateSearch(event.target);});
   root.addEventListener('submit',event=>{if(event.target.matches('[data-portal-search-form]')){event.preventDefault();updateSearch(event.target.querySelector('input'));}});
   root.addEventListener('keydown',event=>{if(event.key==='Escape'&&root.querySelector('[data-portal-search-dialog]')?.open){event.preventDefault();event.stopPropagation();closeSearch();}});
-  root.addEventListener('close',event=>{if(!event.target.matches('[data-portal-search-dialog]'))return;const saved=searchStates.get(event.target);searchStates.delete(event.target);if(saved?.restore&&currentPage==='accueil'&&saved.trigger?.isConnected)saved.trigger.focus();},true);
+  root.addEventListener('close',event=>{if(!event.target.matches('[data-portal-search-dialog]'))return;const saved=searchStates.get(event.target);searchStates.delete(event.target);if(saved?.restore&&saved.trigger?.isConnected)saved.trigger.focus();},true);
   root.addEventListener('click',event=>{
     if(event.target.closest('[data-daily-pass-claim-all]')&&accountUser&&currentPage==='mon-compte'&&accountSection==='accueil')passGainRequest={user:accountUser.id,bulk:true,generation,at:Date.now()};
     const passClaim=event.target.closest('[data-daily-pass-claim]');
@@ -621,17 +620,8 @@
       const day=Number(passClaim.dataset.rewardDay||passClaim.closest('[data-day]')?.dataset.day);
       if(Number.isInteger(day)&&day>=1&&day<=10)passGainRequest={user:accountUser.id,day,visit:passClaim.dataset.visitId,generation,at:Date.now()};
     }
-    const searchTrigger=event.target.closest('[data-portal-search-open]');if(searchTrigger)openSearch(searchTrigger);
-    if(event.target.closest('[data-portal-search-link]') && !event.defaultPrevented &&
-       event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){
-      // Le routeur affiche d’abord l’accueil et remonte en haut de la page.
-      window.addEventListener('hashchange', () => {
-        if(location.hash !== '#tcg') return;
-        const button = root.querySelector('[data-portal-search-open]');
-        button?.focus({preventScroll:true});
-        button?.scrollIntoView({block:'center', behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-      }, {once:true});
-    }
+    const searchTrigger=event.target.closest('[data-portal-search-open], [data-portal-rules-search]');
+    if(searchTrigger)openSearch(searchTrigger);
     if(event.target.closest('[data-portal-search-close]'))closeSearch();
     if(event.target.closest('[data-portal-search-result]'))closeSearch(false);
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
@@ -645,7 +635,9 @@
   window.addEventListener('tcg:directory-change',()=>{
     discovery = null;
     discoveryRequest = null;
-    if (currentPage === 'accueil') void loadDiscovery();
+    if (currentPage === 'accueil' || root.querySelector('[data-portal-search-dialog][open]')) {
+      void loadDiscovery();
+    }
   });
   window.addEventListener('deadelustv:auth-change',event=>{signedInHint=event.detail?.authenticated===true;
     if(currentPage==='regles'){
