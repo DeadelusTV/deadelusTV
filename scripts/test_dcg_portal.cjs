@@ -190,14 +190,58 @@ test('profile home preserves detailed Pass and four personal statistics with evi
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
 test('rules keep cards, FAQ, costs, effects and guarded opening explanations',()=>{const s=page({hash:'#tcg/regles',user:null});try{const text=s.d.querySelector('#dcg-portal-root').textContent;for(const term of ['jusqu’à 5 boosters','jusqu’à 3 boosters','jusqu’à 6 boosters','fusionne tes cartes'])assert.ok(text.includes(term),term);assert.equal(s.d.querySelectorAll('.portal-rules-card').length,5);assert.ok(s.d.querySelectorAll('details').length>=4);}finally{s.close();}});
+test('the rules login status follows Twitch authentication without rebuilding the card', async () => {
+ const s = page({hash: '#tcg/regles', user: null});
+ try {
+  const button = s.d.querySelector('.portal-rules-card[data-portal-login]');
+  const status = button.querySelector('#dcg-rules-login-status');
+  const faq = s.d.querySelector('.portal-faq details');
+  assert.equal(status.textContent, 'Non connecté');
+  assert.equal(status.hasAttribute('data-connected'), false);
+  assert.ok(button.getAttribute('aria-describedby').split(' ').includes(status.id));
+  button.click();
+  assert.equal(s.signed, 1);
+  faq.open = true;
+  await s.auth(ids.shared);
+  assert.equal(status.textContent, 'Connecté');
+  assert.equal(status.hasAttribute('data-connected'), true);
+  assert.equal(s.d.querySelector('.portal-faq details'), faq);
+  assert.equal(faq.open, true);
+  await s.go('#tcg/mon-compte');
+  await s.go('#tcg/regles');
+  assert.equal(s.d.querySelector('#dcg-rules-login-status').textContent, 'Connecté');
+  await s.auth(null);
+  assert.equal(s.d.querySelector('#dcg-rules-login-status').textContent, 'Non connecté');
+ } finally { s.close(); }
+});
+
+test('the rules login status waits for a saved Twitch session to be checked', async () => {
+ const s = page({hash: '#phasmophobia', user: null});
+ let finishRefresh;
+ try {
+  s.w.localStorage.setItem('sb-supabase-auth-token', 'SESSION_HINT');
+  s.w.DEADELUSTV_AUTH = {
+   ...s.w.DEADELUSTV_AUTH,
+   refresh: () => new Promise(resolve => { finishRefresh = resolve; })
+  };
+  s.w.DEADELUSTV_DCG.render('regles');
+  const status = s.d.querySelector('#dcg-rules-login-status');
+  assert.equal(status.textContent, '');
+  assert.equal(typeof finishRefresh, 'function');
+  finishRefresh();
+  await tick();
+  assert.equal(status.textContent, 'Non connecté');
+ } finally { s.close(); }
+});
+
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'deconnexion-dcg-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'statut-twitch-regles-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=dcg-meme-onglet-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=statut-twitch-regles-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
