@@ -179,23 +179,25 @@
       </article>
     </div>
     <section class="portal-faq" aria-labelledby="dcg-faq-title">
-      <h2 id="dcg-faq-title">FAQ</h2>
+      <h2 id="dcg-faq-title">Comment ça marche</h2>
       <details>
-        <summary>Le pass quotidien</summary>
-        <p>Connecte-toi chaque jour sur le site pour valider ta récompense. Clique dessus dans le pass pour la récupérer. Si tu oublies de cliquer, ta connexion du jour suffit à te la réserver.</p>
+        <summary>Le Connexion Pass</summary>
+        <p>Connecte-toi chaque jour sur le site pour récupérer ta récompense du Connexion Pass. Si tu oublies de la réclamer, ta connexion du jour suffit à te la réserver.</p>
+        <p>Toutes tes récompenses quotidiennes sont doublées si tu t’abonnes à la chaîne Twitch de <a class="text-link" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer" aria-label="DeadelusTV sur Twitch (nouvel onglet)">DeadelusTV</a> ou si tu soutiens le site à hauteur de 1 € par mois via <button type="button" class="text-link" data-paypal-support-open aria-haspopup="dialog" aria-controls="paypal-support-dialog">PayPal</button>.</p>
       </details>
       <details>
-        <summary>Comment récupérer des boosters ?</summary>
-        <p>Regarde les streamers que tu suis en live. Selon la durée du live, tu peux gagner jusqu’à 5 boosters par jour. Par ta simple présence, tu soutiens ton streamer et tu récupères plus de boosters. C’est gagnant-gagnant !</p>
+        <summary>Comment jouer</summary>
+        <p>Rejoins les communautés de tes streameurs préférés et participe à leur aventure.</p>
+        <p>Crée <button type="button" class="text-link" data-portal-rules-search aria-haspopup="dialog">ta propre carte</button> à collectionner. Récupère aussi les cartes des Viewers, des modos et des clips, ainsi que les cartes exclusives de tes communautés préférées.</p>
+        <p>Obtiens des boosters en visitant régulièrement les DCG de tes streameurs et en participant à leurs lives.</p>
+        <p>Fusionne tes cartes pour augmenter leur rareté.</p>
+        <p>Fais des échanges avec les autres membres de ta communauté pour compléter ta collection.</p>
+        <small>Bientôt, les collections uniques, les combats et bien d’autres nouveautés.</small>
       </details>
       <details>
         <summary>Les drops</summary>
-        <p>Le streamer déclenche les drops. Tu peux ainsi récupérer jusqu’à 3 boosters par live. Si tu es abonné à sa chaîne, chaque drop te rapporte le double, soit jusqu’à 6 boosters par live.</p>
-      </details>
-      <details>
-        <summary>Principe du jeu</summary>
-        <p>Ouvre des boosters, puis fusionne tes cartes pour en obtenir de plus rares. Collectionne aussi les versions shiny et collector, ainsi que les cartes exclusives de ton streamer.</p>
-        <small>Des événements et des collections communes se préparent…</small>
+        <p>Si tu as rejoint un DCG, ta présence dans le chat Twitch du streameur te permet de gagner des boosters de live. La limite de ta réserve est affichée dans le jeu.</p>
+        <p>Ton streameur peut aussi déclencher des drops manuels d’un booster pendant son live. Par défaut, il peut en distribuer jusqu’à trois par live. Si tu es abonné à sa chaîne, chaque drop manuel te rapporte le double selon les réglages du DCG.</p>
       </details>
       <details>
         <summary>Bonus et soutien</summary>
@@ -207,6 +209,7 @@
             <ul>
               <li>Mes remerciements pour m’aider à financer cette aventure</li>
               <li>Toutes les récompenses quotidiennes du Connexion Pass doublées du jour 1 au jour 10</li>
+              <li>À venir – le doublement des boosters reçus lors des drops manuels</li>
               <li>Un contour de PP doré sur le site</li>
               <li>Un design particulier sur le pseudo de votre carte (visible par tous)</li>
               <li>Votre nom sur la page des Remerciements du site (visible par tous)</li>
