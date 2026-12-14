@@ -8,7 +8,7 @@ export async function onRequestGet({ request, env }) {
   try {
     const response = await fetch(upstream, {
       headers: { Accept: 'application/json' },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(3500)
     });
     if (!response.ok) return fallback();
