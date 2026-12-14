@@ -84,6 +84,50 @@ test('an XP read failure has a retry in the account profile but none on the port
 });
 test('empty and unavailable directory never invent a central community',async()=>{for(const fail of [false,true]){const s=page({user:null,directory:[],rpc:(n,a,normal)=>n==='tcg_portal_directory'?(fail?{data:null,error:Error('private diagnostic')}:{data:[],error:null}):normal(n,a)});try{await tick();assert.equal(s.d.querySelectorAll('[data-discovery-dcg]').length,0);assert.match(s.d.querySelector('#dcg-decouverte').textContent,fail?/indisponible/:/Aucune communauté/);assert.doesNotMatch(s.d.querySelector('#dcg-decouverte').textContent,/private diagnostic|DeadelusTV/);}finally{s.close();}}});
 test('search is global, accent insensitive and keeps personal cards unchanged',async()=>{const s=page({user:ids.onlyA});try{await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);s.d.querySelector('[data-portal-search-open]').click();const field=s.d.querySelector('[data-portal-search]');field.value='ETOILE';field.dispatchEvent(new s.w.Event('input',{bubbles:true}));assert.equal(s.d.querySelectorAll('[data-portal-search-result]').length,1);assert.match(s.d.querySelector('[data-portal-search-results]').textContent,/Étoile A/);assert.equal(s.d.querySelectorAll('[data-dcg]').length,1);assert.equal(s.d.querySelector('[data-portal-search]'),field);s.d.querySelector('[data-portal-search-close]').click();assert.equal(s.d.querySelector('dialog').open,false);}finally{s.close();}});
+test('the rules card opens streamer search in place and loads the public directory', async () => {
+ let finishDirectory;
+ const s = page({hash: '#tcg/regles', user: null, rpc: (name, args, normal) =>
+  name === 'tcg_portal_directory' ? new Promise(resolve => {
+   finishDirectory = () => resolve(normal(name, args));
+  }) : normal(name, args)
+ });
+ try {
+  const trigger = s.d.querySelector('.portal-rules-card[data-portal-rules-search]');
+  const dialog = s.d.querySelector('[data-portal-search-dialog]');
+  const faq = s.d.querySelector('.portal-faq details');
+  assert.match(trigger.textContent, /Ton Streameur/);
+  assert.equal(dialog.open, false);
+  assert.equal(finishDirectory, undefined);
+  faq.open = true;
+
+  trigger.click();
+  const field = dialog.querySelector('[data-portal-search]');
+  assert.equal(dialog.open, true);
+  assert.equal(s.w.location.hash, '#tcg/regles');
+  assert.equal(s.d.activeElement, field);
+  await until(() => finishDirectory);
+  field.value = 'ETOILE';
+  field.dispatchEvent(new s.w.Event('input', {bubbles: true}));
+  finishDirectory();
+
+  const result = () => dialog.querySelector('[data-portal-search-result]');
+  await until(result);
+  assert.equal(dialog.querySelectorAll('[data-portal-search-result]').length, 1);
+  assert.match(result().textContent, /Étoile A/);
+  assert.equal(s.d.activeElement, field);
+  dialog.querySelector('[data-portal-search-close]').click();
+  assert.equal(dialog.open, false);
+  assert.equal(s.d.activeElement, trigger);
+  assert.equal(s.w.location.hash, '#tcg/regles');
+  assert.equal(faq.open, true);
+
+  trigger.click();
+  result().click();
+  await until(() => s.w.location.hash === '#tcg/rejoindre/' + codes.a);
+  assert.equal(s.signed, 0);
+ } finally { s.close(); }
+});
+
 test('changing listing refreshes the cached directory and the open search after navigation',async()=>{
  let listed=true,reads=0;
  const listingRequests=[],directoryRequests=[];
@@ -236,7 +280,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'statut-twitch-regles-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'connexion-pass-vps-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'recherche-streamer-regles-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
