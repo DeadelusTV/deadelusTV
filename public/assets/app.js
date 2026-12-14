@@ -122,7 +122,9 @@ window.addEventListener('resize', () => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch('data/latest-youtube.json', {
+      const pages = /(^|\.)deadelustv\.pages\.dev$/.test(location.hostname);
+      const source = pages ? '/api/latest-youtube' : 'data/latest-youtube.json';
+      const response = await fetch(source, {
         cache: 'no-store',
         signal: controller.signal
       });
