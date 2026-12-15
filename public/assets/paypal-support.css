@@ -72,11 +72,7 @@
 }
 
 .footer-social-actions :is(.socials a, .footer-support):is(:hover, :focus-visible) {
-  background: #d7d6db;
-}
-
-.footer-social-actions :is(.socials a, .footer-support):is(:hover, :focus-visible) .icon {
-  color: #24232a;
+  background: rgb(255 255 255 / 7%);
 }
 
 .footer-social-actions :is(.socials a, .footer-support):is(:hover, :focus-visible) .footer-social-label {
