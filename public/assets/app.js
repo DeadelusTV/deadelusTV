@@ -67,9 +67,10 @@ window.addEventListener('resize', () => {
   const footerSocials = document.querySelector('.site-footer .socials');
   if (!footerSocials) return;
 
+  const footerActions = footerSocials.closest('.footer-social-actions');
   const floatingSocials = footerSocials.cloneNode(true);
   floatingSocials.classList.add('floating-socials');
-  floatingSocials.setAttribute('aria-label', 'Accès rapide aux réseaux');
+  floatingSocials.setAttribute('aria-label', 'Accès rapides');
 
   floatingSocials.querySelectorAll('a').forEach(link => {
     const name = link.textContent.trim();
@@ -81,6 +82,17 @@ window.addEventListener('resize', () => {
     if (icon) link.replaceChildren(icon);
   });
 
+  const support = footerActions?.querySelector('[data-paypal-support-open]')?.cloneNode(true);
+  const supportIcon = support?.querySelector('img');
+  if (supportIcon) {
+    const label = support.textContent.trim();
+    support.classList.replace('footer-support', 'floating-support');
+    support.setAttribute('aria-label', label);
+    support.title = label;
+    support.replaceChildren(supportIcon);
+    floatingSocials.append(support);
+  }
+
   floatingSocials.hidden = true;
   document.body.append(floatingSocials);
   document.body.classList.add('has-floating-socials');
@@ -89,7 +101,7 @@ window.addEventListener('resize', () => {
   let footerVisible = false;
 
   function updateSocials() {
-    floatingSocials.hidden = footerVisible;;
+    floatingSocials.hidden = footerVisible;
   }
 
   const observer = new IntersectionObserver(entries => {
@@ -98,7 +110,7 @@ window.addEventListener('resize', () => {
     updateSocials();
   }, { threshold: [0, 1] });
 
-  observer.observe(footerSocials);
+  observer.observe(footerActions ?? footerSocials);
   mobile.addEventListener('change', updateSocials);
   updateSocials();
 })();
