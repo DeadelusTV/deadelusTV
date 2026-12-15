@@ -2,6 +2,44 @@
 const CONFIG = window.DEADELUSTV_CONFIG;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.link];});
+
+$$('.community-discord-link').forEach(link => {
+  const button = link.querySelector('.community-discord-button');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let opening = false;
+
+  link.addEventListener('click', event => {
+    if (!event.isTrusted || event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || typeof button.animate !== 'function') return;
+
+    event.preventDefault();
+    if (opening) return;
+    opening = true;
+
+    const halo = document.createElement('span');
+    halo.className = 'community-discord-halo';
+    halo.setAttribute('aria-hidden', 'true');
+    button.append(halo);
+    const reduced = motion.matches;
+    const keyframes = reduced ? [{opacity: 1}, {opacity: 1}] : [
+      {transform: 'scale(1)', opacity: 1},
+      {transform: 'scale(1.11, 1.36)', opacity: .63, offset: .43},
+      {transform: 'scale(1.22, 1.72)', opacity: 0}
+    ];
+    const animation = halo.animate(keyframes, {duration: reduced ? 150 : 530, easing: 'ease-out'});
+    const stopMotion = event => { if (event.matches) animation.cancel(); };
+    motion.addEventListener('change', stopMotion);
+    const followLink = () => {
+      halo.remove();
+      motion.removeEventListener('change', stopMotion);
+      opening = false;
+      // Use the original link so its referrer policy and navigation behavior apply.
+      link.click();
+    };
+    void animation.finished.then(followLink, followLink);
+  });
+});
+
 const nav=$('#main-nav'), menu=$('.menu-toggle');
 function closeMenu(){nav.classList.remove('is-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Ouvrir le menu');}
 menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';nav.classList.toggle('is-open',open);menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Fermer le menu':'Ouvrir le menu');});
