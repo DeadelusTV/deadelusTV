@@ -40,6 +40,48 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   object-fit: contain;
   flex-shrink: 0;
 }
+@supports ((mask-image: url("logo-chaine.webp")) or (-webkit-mask-image: url("logo-chaine.webp")))
+  and ((background-clip: text) or (-webkit-background-clip: text)) {
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .site-header .brand { position: relative; }
+
+    .site-header .brand::before,
+    .site-header .brand-name[data-reflet]::after {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(110deg, transparent 44%, #f5cb7273 48%, #fff1bd 50%, #f5cb7273 52%, transparent 56%)
+        100% center / 280% 100% no-repeat;
+    }
+
+    .site-header .brand::before {
+      content: "";
+      -webkit-mask: url("logo-chaine.webp") left center / 42px auto no-repeat;
+      mask: url("logo-chaine.webp") left center / 42px auto no-repeat;
+    }
+
+    .site-header .brand-name[data-reflet]::after {
+      content: attr(data-reflet) / "";
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      color: transparent;
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
+    .site-header .brand:is(:hover, :focus-visible)::before,
+    .site-header .brand:is(:hover, :focus-visible) .brand-name[data-reflet]::after {
+      animation: header-brand-reflection .64s ease-out;
+    }
+  }
+}
+
+@keyframes header-brand-reflection {
+  from { background-position: 100% center; }
+  to { background-position: 0% center; }
+}
+
 /* Réseaux flottants */
 .socials.floating-socials {
   position: fixed;
