@@ -6,15 +6,13 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
 $$('.community-discord-link').forEach(link => {
   const button = link.querySelector('.community-discord-button');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let opening = false;
+  let animating = false;
 
   link.addEventListener('click', event => {
-    if (!event.isTrusted || event.defaultPrevented || event.button !== 0 ||
+    if (animating || !event.isTrusted || event.defaultPrevented || event.button !== 0 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || typeof button.animate !== 'function') return;
 
-    event.preventDefault();
-    if (opening) return;
-    opening = true;
+    animating = true;
 
     const halo = document.createElement('span');
     halo.className = 'community-discord-halo';
@@ -29,14 +27,12 @@ $$('.community-discord-link').forEach(link => {
     const animation = halo.animate(keyframes, {duration: reduced ? 150 : 530, easing: 'ease-out'});
     const stopMotion = event => { if (event.matches) animation.cancel(); };
     motion.addEventListener('change', stopMotion);
-    const followLink = () => {
+    const cleanup = () => {
       halo.remove();
       motion.removeEventListener('change', stopMotion);
-      opening = false;
-      // Use the original link so its referrer policy and navigation behavior apply.
-      link.click();
+      animating = false;
     };
-    void animation.finished.then(followLink, followLink);
+    void animation.finished.then(cleanup, cleanup);
   });
 });
 
