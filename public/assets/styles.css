@@ -254,6 +254,48 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 .video-thumbnail:focus-visible {
   border-color: var(--gold);
 }
+.youtube-videos-link {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-block-size: 35px;
+}
+
+.youtube-videos-label,
+.youtube-videos-preview {
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+
+.youtube-videos-preview {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  opacity: 0;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.youtube-videos-preview .icon {
+  width: 23px;
+  height: 23px;
+  color: #ff0033;
+}
+
+@media (hover: hover) {
+  .youtube-videos-link:is(:hover, :focus-visible) .youtube-videos-label { opacity: 0; }
+  .youtube-videos-link:is(:hover, :focus-visible) .youtube-videos-preview { opacity: 1; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .youtube-videos-label,
+  .youtube-videos-preview {
+    transition: opacity .23s ease-in-out;
+  }
+}
+
 .video-main h3 a:hover,
 .video-main h3 a:focus-visible {
   color: var(--gold-bright);
