@@ -58,7 +58,7 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   box-shadow: 0 8px 24px #0005;
 }
 
-.floating-socials a {
+.floating-socials :is(a, .floating-support) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,8 +67,24 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   border-radius: 7px;
 }
 
-.floating-socials a:hover {
+.floating-socials .floating-support {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.floating-socials :is(a, .floating-support):hover {
   background: #dcb77218;
+}
+
+.floating-socials .floating-support:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.floating-socials .floating-support img {
+  object-fit: contain;
 }
 
 .floating-socials .icon {
@@ -85,8 +101,20 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 
 /* Barre fixe sur mobile et tablette */
 @media (max-width: 900px) {
+  :root {
+    --floating-socials-height: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+
+  :root:has(.floating-socials .floating-support) {
+    --floating-socials-height: calc(114px + env(safe-area-inset-bottom, 0px));
+  }
+
+  :root:has(.floating-socials:not([hidden])) {
+    scroll-padding-block-end: var(--floating-socials-height);
+  }
+
   body.has-floating-socials {
-    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--floating-socials-height) + 10px);
   }
 
   .socials.floating-socials {
@@ -96,17 +124,22 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
     right: 0;
     transform: none;
     width: 100%;
-    flex-direction: row;
-    justify-content: space-around;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-items: center;
     gap: 0;
     padding: 8px 12px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     border-radius: 12px 12px 0 0;
   }
 
-  .floating-socials a {
+  .floating-socials :is(a, .floating-support) {
     width: 48px;
     height: 48px;
+  }
+
+  .floating-socials .floating-support {
+    grid-column: 1 / -1;
   }
 }
 
