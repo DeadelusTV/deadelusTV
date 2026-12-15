@@ -7,6 +7,7 @@
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
   const verificationLimit = 90000;
+  const accountStateLifetime = 30000;
   const verifyingMessage = 'Vérification de ta demande auprès de PayPal…';
   const pendingMessage = 'La vérification auprès de PayPal prend plus de temps. Tu peux réessayer dans un instant.';
   const subscriptions = state => state.items.filter(item => item.kind === 'subscription');
@@ -170,35 +171,53 @@
     status.textContent = '';
   }
 
-  async function pay() {
-    if (!dialog.open || activeView) return;
-    const source = window.location.href;
+  function createView() {
     const siteAuth = endpoint === portalEndpoint ? window.DEADELUSTV_AUTH : null;
     const gameAuth = endpoint === gameEndpoint ? window.TCGAuth : null;
-    const view = {endpoint, controller: new AbortController(), requests};
-    activeView = view;
-    confirm.disabled = true;
-    status.textContent = 'Vérification de ton abonnement…';
-    const current = () => activeView === view && dialog.open;
-    view.current = () => current() && (siteAuth
+    const view = {endpoint, siteAuth, auth: siteAuth ?? gameAuth, controller: new AbortController(), requests};
+    view.isOpen = () => activeView === view && dialog.open;
+    view.current = () => view.isOpen() && (siteAuth
       ? window.DEADELUSTV_AUTH === siteAuth && (!siteAuth.userId || siteAuth.userId === view.owner)
       : window.TCGAuth === gameAuth && gameAuth?.user?.id === view.owner && gameAuth?.client === view.client);
+    activeView = view;
+    return view;
+  }
+
+  async function readAccountState(view) {
+    if (!view.auth) throw Error('unavailable');
+    view.client = view.siteAuth ? await view.auth.getClient() : view.auth.client;
+    if (!view.isOpen()) throw Error('cancelled');
+    const session = await view.client?.auth.getSession();
+    if (!view.isOpen()) throw Error('cancelled');
+    const owner = session?.data?.session?.user?.id;
+    if (session?.error || (view.owner && view.owner !== owner)) throw Error('session');
+    view.owner = owner;
+    if (!uuid.test(owner ?? '')) return null;
+    const {state} = await request(view, {action: 'state'});
+    return {state, token: session.data.session.access_token, preparedAt: Date.now()};
+  }
+
+  async function pay() {
+    if (!dialog.open || activeView?.paying) return;
+    const source = window.location.href;
+    const view = activeView ?? createView();
+    view.paying = true;
+    confirm.disabled = true;
+    status.textContent = 'Vérification de ton abonnement…';
     try {
-      if (!siteAuth && !gameAuth) throw Error('unavailable');
-      view.client = siteAuth ? await siteAuth.getClient() : gameAuth.client;
-      if (!current()) return;
-      const session = await view.client?.auth.getSession();
-      if (!current()) return;
-      view.owner = session?.data?.session?.user?.id;
-      if (session?.error) throw Error('session');
-      if (!uuid.test(view.owner ?? '')) {
-        const auth = siteAuth ?? gameAuth;
+      let prepared = await view.preparation;
+      if (!view.isOpen()) return;
+      if (!prepared || Date.now() - prepared.preparedAt >= accountStateLifetime
+          || await sessionToken(view) !== prepared.token) {
+        prepared = await readAccountState(view);
+      }
+      if (!view.isOpen()) return;
+      if (!prepared) {
         status.textContent = 'Connecte-toi avec Twitch pour associer le soutien à ton compte, puis ouvre de nouveau cette fenêtre.';
-        await auth.signIn();
+        await view.auth.signIn();
         return;
       }
-      const {state} = await request(view, {action: 'state'});
-      const input = startInput(view, state);
+      const input = startInput(view, prepared.state);
       if (!input) {
         status.textContent = 'Un abonnement est déjà associé à ce compte. Consulte son statut dans ton profil TCG.';
         return;
@@ -211,14 +230,14 @@
       status.textContent = 'Ouverture de PayPal…';
       navigation.openApproval(approval, source);
     } catch (error) {
-      if (current()) {
+      if (view.isOpen()) {
         if (error.message === 'pending') status.textContent = pendingMessage;
         else if (error.message === 'session') status.textContent = 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.';
         else if (error.message === 'review') status.textContent = 'L’état de ta demande a changé. Réessaie pour le vérifier.';
         else status.textContent = 'Le paiement est momentanément indisponible. Tu peux réessayer.';
       }
     } finally {
-      if (current()) {
+      if (view.isOpen()) {
         activeView = null;
         confirm.disabled = false;
       }
@@ -231,6 +250,8 @@
     reset();
     dialog.showModal();
     back.focus();
+    const view = createView();
+    view.preparation = readAccountState(view).catch(() => null);
   });
   back.addEventListener('click', () => { reset(); dialog.close(); });
   confirm.addEventListener('click', () => { if (!confirm.disabled) void pay(); });
