@@ -18,48 +18,80 @@
 }
 
 .footer-social-actions {
+  --footer-social-target: 36px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0 25px;
+  gap: 4px;
   min-inline-size: 0;
 }
 
 .footer-social-actions .socials {
   flex-wrap: wrap;
+  justify-content: flex-start;
   inline-size: auto;
   min-inline-size: 0;
+  gap: 4px;
+}
+
+.footer-social-actions :is(.socials a, .footer-support) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--footer-social-target);
+  min-block-size: var(--footer-social-target);
+  border-radius: 50%;
+  color: #bdbac0;
 }
 
 .footer-support {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-block-size: 36px;
   padding: 0;
   border: 0;
-  background: none;
-  color: #bdbac0;
-  font: inherit;
-  font-size: 11px;
+  background: transparent;
   cursor: pointer;
 }
 
 .footer-support .icon {
   inline-size: 17px;
   block-size: 17px;
-  flex: none;
   object-fit: contain;
 }
 
-.footer-support:is(:hover, :focus-visible) {
-  color: var(--gold);
+.footer-social-label {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  visibility: hidden;
+  padding-block-end: 3px;
+  color: #f5f2eb;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
 }
 
-.footer-support:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+.footer-social-actions :is(.socials a, .footer-support):is(:hover, :focus-visible) {
+  background: #d7d6db;
+}
+
+.footer-social-actions :is(.socials a, .footer-support):is(:hover, :focus-visible) .icon {
+  color: #24232a;
+}
+
+.footer-social-actions :is(.socials a, .footer-support):is(:hover, :focus-visible) .footer-social-label {
+  visibility: visible;
+}
+
+.footer-social-actions :is(.socials a, .footer-support):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (any-pointer: coarse), (max-width: 600px) {
+  .footer-social-actions {
+    --footer-social-target: 44px;
+  }
 }
 
 .paypal-support-dialog h2 img {
@@ -151,12 +183,6 @@
   cursor: wait;
 }
 
-@media (max-width: 900px) {
-  .footer-social-actions {
-    column-gap: 16px;
-  }
-}
-
 @media (max-width: 600px) {
   .header-inner > .brand {
     min-width: 0;
@@ -171,17 +197,6 @@
   .footer-social-actions {
     inline-size: 100%;
     justify-content: flex-start;
-    column-gap: 10px;
-  }
-
-  .footer-social-actions .socials {
-    flex: 1 1 auto;
-  }
-
-  .footer-support {
-    gap: 5px;
-    min-block-size: 44px;
-    font-size: 12px;
   }
 }
 
