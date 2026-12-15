@@ -3,35 +3,6 @@ const CONFIG = window.DEADELUSTV_CONFIG;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.link];});
 
-const headerBrand = $('.site-header .brand');
-const headerLogo = headerBrand?.querySelector('.brand-avatar');
-if (typeof headerLogo?.animate === 'function') {
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let turn;
-  const spinLogo = () => {
-    if (motion.matches || turn) return;
-    turn = headerLogo.animate([
-      { transform: 'perspective(220px) rotateY(0deg)' },
-      { filter: 'brightness(1) drop-shadow(0 0 0 transparent)', offset: .34 },
-      { filter: 'brightness(1.38) drop-shadow(0 0 3px #ffd78caa)', offset: .5 },
-      { filter: 'brightness(1) drop-shadow(0 0 0 transparent)', offset: .66 },
-      { transform: 'perspective(220px) rotateY(360deg)' }
-    ], { duration: 380, easing: 'ease-in-out' });
-    const finish = () => { turn = undefined; };
-    void turn.finished.then(finish, finish);
-  };
-
-  headerBrand.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse') spinLogo();
-  });
-  headerBrand.addEventListener('focus', () => {
-    if (headerBrand.matches(':focus-visible')) spinLogo();
-  });
-  motion.addEventListener('change', event => {
-    if (event.matches) turn?.cancel();
-  });
-}
-
 $$('.community-discord-link').forEach(link => {
   const button = link.querySelector('.community-discord-button');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
