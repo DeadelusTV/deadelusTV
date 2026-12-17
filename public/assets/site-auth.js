@@ -541,6 +541,13 @@
     }
   } catch { /* Navigateur ou stockage indisponible. */ }
 
+  // Réutiliser le cache et sa requête en cours dès que le compte est ciblé.
+  function warmAccountMenu() {
+    if (sessionKey && menu.hidden && document.visibilityState !== 'hidden')
+      void ensureDisplayPermissions();
+  }
+  toggle.addEventListener('pointerenter', warmAccountMenu);
+  toggle.addEventListener('focus', warmAccountMenu);
   toggle.addEventListener('click', () => {
     const next = menu.hidden;
     setOpen(next);

@@ -7,6 +7,9 @@ const visible=(p,kind)=>!p.$('site-account-'+kind+'-link').hidden;
 const count=(p,name)=>p.calls.filter(c=>c.name===name).length;
 
 for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; blocked storage='+blockedStorage,{user:null,blockedStorage},async p=>{
+  const toggle=p.$('site-account-toggle');
+  toggle.dispatchEvent(new p.w.Event('pointerenter'));
+  toggle.focus();
   await tick();assert.equal(p.created,0);assert.equal(p.calls.length,0);
   p.click();await tick();assert.equal(p.created,1);assert.equal(p.permissionsCount(),0);
   assert.equal(p.api.userId,null);assert.equal(p.$('site-account-signin').hidden,false);
@@ -290,6 +293,32 @@ scenario('01A: reopening an expired cache starts exactly one shared revalidation
   await tick();assert.equal(p.permissionsCount()-permissions,6);assert.equal(count(p,'user')-users,1);
   wait.resolve({data:{enabled:true}});await pending;
 });
+
+for(const event of ['pointerenter','focus']){
+  scenario(event+' warms expired permissions while the menu stays closed',{rights:all},async p=>{
+    await p.api.refresh();
+    await p.advance(60000);
+    const toggle=p.$('site-account-toggle'), menu=p.$('site-account-menu');
+    const permissions=p.permissionsCount(), users=count(p,'user'), wait=deferred();
+    p.handlers.phasmo_news_editors=()=>wait.promise;
+
+    toggle.dispatchEvent(new p.w.Event(event));
+    await tick();
+    assert.equal(menu.hidden,true);
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(count(p,'user')-users,1);
+    assert.equal(p.permissionsCount()-permissions,6);
+
+    p.click();
+    assert.equal(menu.hidden,false);
+    assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    wait.resolve({data:{enabled:true}});
+    await tick();
+    assert.equal(visible(p,'news'),true);
+    assert.equal(count(p,'user')-users,1);
+    assert.equal(p.permissionsCount()-permissions,6);
+  });
+}
 
 scenario('01A: an open menu revalidates at expiry; closing it stops display renewal',{rights:all},async p=>{
   await p.api.refresh();p.click();const avatar=p.$('site-account-toggle').querySelector('img');
