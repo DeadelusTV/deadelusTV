@@ -431,7 +431,7 @@
   function syncLive(){
     const host=currentPage==='accueil'&&accountUser&&!myLoading&&!myError&&mySpaces.length?root.querySelector('[data-portal-spaces]'):null;
     if(!host||!window.DCGPortalLive){clearLive();return;}
-    const id=accountUser.id,key=JSON.stringify(mySpaces.map(space=>space.broadcasterId).sort());
+    const id=accountUser.id,key=JSON.stringify(mySpaces.map(space=>[space.id,space.broadcasterId]).sort());
     if(liveHost===host&&liveUser===id&&liveKey===key){liveWidget?.sync();return;}
     clearLive();liveHost=host;liveUser=id;liveKey=key;
     liveWidget=window.DCGPortalLive.mount(host,{userId:id,spaces:mySpaces,read:async space=>(await window.DCGPortal.client()).portal('live',{dcg_id:space.id}),isCurrent:()=>currentPage==='accueil'&&accountUser?.id===id&&liveHost===host&&!myLoading&&!myError});

@@ -145,3 +145,13 @@ Le portail affiche uniquement un petit point et le libellé rouge « En live »,
 Sur Cloudflare Pages TEST, `functions/api/dcg-live-status.js` relaie la lecture publique GET de `https://www.deadelustv.com/api/twitch-status`, avec cache facultatif de 15 secondes, sans compte joueur, secret ni iframe. Le service historique OVH décrit uniquement DeadelusTV (99977368). Le module peut aussi utiliser ce service même origine comme repli pour cette chaîne uniquement. Les autres identifiants sont inconnus jusqu'au raccordement d'une source de statut serveur multi-chaînes ; l'interface n'invente jamais leur état. Aucun serveur OVH ni Supabase n'est modifié. Le relais est préparé pour un projet Pages dont la racine de build est celle du dépôt. Son fonctionnement réel et la disponibilité de l'API OVH depuis Pages restent à confirmer.
 
 Vérifications locales sur réponses fictives : `node --test scripts/test_portal_live.cjs`. La suite `scripts/test_dcg_portal.cjs` contient un contrôle d'intégration du cycle de vie. La recette connectée live/hors live, l'absence de chevauchement responsive, les tests complets et le déploiement TEST restent à vérifier séparément.
+
+## Retour sur l’onglet « Mes DCG » — 17 décembre 2026
+
+Le portail interroge désormais `tcg_portal` avec l’action `live` pour chaque DCG du compte. Le relais décrit le 25 novembre appartient à l’ancienne architecture. Le portail vérifie que la réponse concerne bien le DCG demandé et sa chaîne Twitch.
+
+Quand l’onglet revient au premier plan, le portail réaffiche immédiatement « En live » si la dernière confirmation est encore valable. Il demande en même temps un nouveau statut. La confirmation reste en mémoire uniquement pour cette page, ce compte et ces communautés. Elle expire deux minutes après la mesure `checked_at`. Si le champ est absent, la limite est de 60 secondes à compter du début de la requête. Changer d’onglet ne prolonge aucun de ces délais.
+
+Une fin de direct, un statut inconnu, une erreur ou une attente de huit secondes sans réponse masque le badge de la chaîne concernée. Les réponses tardives d’une vérification abandonnée sont ignorées. L’affichage ne déclenche aucun gain de présence ni drop manuel.
+
+Pour reproduire le contrôle local, lancer `node --test scripts/test_portal_live.cjs scripts/test_dcg_portal.cjs`. Dans Chrome avec deux DCG fictifs, quitter l’onglet une seconde puis revenir en retardant la réponse de 1,7 seconde. Le badge de la chaîne en direct doit être visible dès le retour et disparaître à réception d’un statut hors ligne. Ce scénario a été vérifié localement.

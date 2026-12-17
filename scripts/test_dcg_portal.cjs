@@ -317,7 +317,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'dcg-route-code-1',portal:'faq-regles-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'dcg-route-code-1','portal-live':'live-focus-1',portal:'live-focus-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -739,4 +739,35 @@ test('notification links resume the market, trade or news entry with its origina
    assert.equal(params.get('dcg'),null);
   }finally{s.close();}
  }
+});
+
+test('a quick tab switch keeps the live badge during focus, directory redraw and a delayed refresh',async()=>{
+  let slow=false,release,reads=0;
+  const wait=new Promise(resolve=>{release=resolve;});
+  const s=page({async rpc(name,args,normal){
+    if(name!=='tcg_portal'||args.p_action!=='live')return normal(name,args);
+    reads++;
+    if(slow)await wait;
+    const result=await normal(name,args);
+    result.data.data.checked_at=new Date().toISOString();
+    if(slow)result.data.data.online=false;
+    return result;
+  }});
+  const badges=()=>Array.from(s.d.querySelectorAll('[data-portal-live]:not([hidden])'),el=>el.dataset.portalLive);
+  const visible=value=>{
+    Object.defineProperty(s.d,'hidden',{value:!value,configurable:true});
+    s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  };
+  try{
+    await until(()=>badges().length===1);await tick();
+    assert.deepEqual(badges(),['22002']);
+    slow=true;
+    visible(false);visible(true);
+    assert.deepEqual(badges(),['22002']);
+    s.w.dispatchEvent(new s.w.Event('focus'));await tick();
+    assert.equal(reads,4);
+    assert.deepEqual(badges(),['22002']);
+    release();await tick();
+    assert.deepEqual(badges(),[]);
+  }finally{release();s.close();}
 });
