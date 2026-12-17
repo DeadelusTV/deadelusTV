@@ -317,7 +317,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'dcg-annuaire-1',common:'dcg-route-code-1',portal:'faq-regles-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'dcg-route-code-1',portal:'faq-regles-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
