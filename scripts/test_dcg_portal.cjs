@@ -371,7 +371,7 @@ test('PayPal cancellation closes the desktop popup and preserves the opening pag
   s.d.querySelector('.footer-support').click();
   s.confirm.click();
   await until(() => s.posts.length);
-  assert.deepEqual(s.posts[0].fields, [['approval', paypalApproval]]);
+  assert.deepEqual(s.posts[0].fields, [['approval', paypalApproval], ['popup_return', '1']]);
   const popup = s.windows[0];
   const storage = popup.sessionStorage;
   storage.removeItem = key => storage.delete(key);
@@ -388,6 +388,62 @@ test('PayPal cancellation closes the desktop popup and preserves the opening pag
   assert.equal(storage.getItem(paypalReturnKey), null);
   assert.equal(s.w.sessionStorage.getItem(paypalReturnKey), null);
   assert.equal(s.w.location.href, openingPage);
+ } finally { s.close(); }
+});
+
+test('PayPal popup returns only an opaque signal and the portal waits for server confirmation', async () => {
+ const s = supportPage();
+ try {
+  const openingPage = s.w.location.href;
+  Object.defineProperty(s.w, 'screen', {value: {availWidth: 1600, availHeight: 900}});
+  s.w.matchMedia = () => ({matches: false});
+  const refreshed = [];
+  s.w.TCGSupport = {refresh: () => refreshed.push('appearance')};
+  s.w.DCGDailyPass = {refresh: () => refreshed.push('pass')};
+  s.d.querySelector('.floating-support').click();
+  s.confirm.click();
+  await until(() => s.posts.length);
+  const popup = s.windows[0];
+  const storage = popup.sessionStorage;
+  storage.removeItem = key => storage.delete(key);
+  const {popupId} = JSON.parse(storage.getItem(paypalReturnKey));
+  assert.ok(popupId && popupId !== ids.ownerA);
+  const events = [];
+  const signal = (key, newValue) => s.w.dispatchEvent(new s.w.StorageEvent('storage', {key, newValue}));
+  const origin = s.w.location.origin;
+  const callback = {
+   sessionStorage: storage, close: () => popup.close(), get closed() { return popup.closed; },
+   localStorage: {setItem(key, value) { events.push([key, value]); signal(key, value); }, removeItem(key) { signal(key, null); }},
+   location: {origin, href: origin + '/?soutien=retour'}
+  };
+  callback.top = callback;
+  const requests = [];
+  let confirm;
+  s.w.fetch = (_, options) => {
+   requests.push(JSON.parse(options.body));
+   return new Promise(resolve => { confirm = resolve; });
+  };
+  const key = s.w.DEADELUSTV_PAYPAL_NAVIGATION.popupKey;
+  signal(key, ids.onlyA);
+  await tick();
+  assert.equal(requests.length, 0);
+  require('node:vm').runInNewContext(read('public/assets/paypal-navigation.js'), {window: callback, URL, URLSearchParams});
+  assert.equal(popup.closed, true);
+  assert.deepEqual(events, [[key, popupId]]);
+  signal(key, popupId);
+  await until(() => confirm);
+  assert.deepEqual(requests, [{action: 'state', afterApproval: true}]);
+  assert.deepEqual(refreshed, []);
+  const notice = s.d.getElementById('paypal-return-status');
+  assert.match(notice.textContent, /Vérification/);
+  const item = {kind: 'subscription', intentId: ids.ownerA, state: 'active', providerState: 'ACTIVE'};
+  confirm({status: 200, json: async () => ({ownerId: s.actor, checkoutMode: 'monthly', subscriptionAmount: '1.00',
+   items: [item], support: {eligible: true, benefits_enabled: true}})});
+  await until(() => refreshed.length);
+  assert.deepEqual(refreshed, ['appearance', 'pass']);
+  assert.match(notice.textContent, /abonnement PayPal est actif/);
+  assert.equal(s.w.location.href, openingPage);
+  assert.deepEqual(s.actions, ['state', 'start']);
  } finally { s.close(); }
 });
 

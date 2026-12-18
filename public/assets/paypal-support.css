@@ -177,6 +177,24 @@
   }
 }
 
+#paypal-return-status:not(:empty) {
+  position: fixed;
+  z-index: 10000;
+  inset: auto 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  margin-inline: auto;
+  width: fit-content;
+  max-width: min(32rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: .8rem 1.15rem;
+  color: #ffe2a6;
+  background: #16191ff5;
+  border: 1px solid #bb934c;
+  border-radius: 1rem;
+  box-shadow: 0 .4rem 1.6rem #0008;
+  text-align: center;
+  pointer-events: none;
+}
+
 .paypal-support-dialog [data-paypal-support-status]:empty {
   margin: 0;
 }
