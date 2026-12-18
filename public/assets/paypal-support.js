@@ -38,13 +38,13 @@
     return navigation.approvalUrl(payload.creation.approvalUrl);
   }
 
-  function requestId(view, action, previous = 'initial') {
+  function requestId(view, action, previous = 'initial', confirmedId) {
     const key = 'tcg:paypal:monthly:' + view.owner + ':' + action + ':' + previous;
     if (view.requests.has(key)) return view.requests.get(key);
     let id;
     try { id = window.sessionStorage.getItem(key); } catch {}
     if (!uuid.test(id ?? '')) {
-      id = window.crypto.randomUUID();
+      id = confirmedId ?? window.crypto.randomUUID();
       try { window.sessionStorage.setItem(key, id); } catch {}
     }
     view.requests.set(key, id);
@@ -55,12 +55,14 @@
     const items = subscriptions(state);
     const item = currentSubscription(items);
     if (!canStart(item)) return null;
-    const previous = terminal(item) ? item : items.find(candidate => terminal(candidate) || superseded(candidate));
-    const action = superseded(previous) ? 'restart' : 'start';
-    const input = {
-      action: 'start', kind: 'subscription', amount: '1.00',
-      requestId: requestId(view, action, previous?.intentId)
-    };
+    const input = {action: 'start', kind: 'subscription', amount: '1.00'};
+    // L’historique peut être tronqué ou avoir changé depuis la dernière visite.
+    // Une reprise dépend uniquement de la demande en cours pour ce compte.
+    if (continuable(item)) {
+      return {...input, requestId: requestId(view, 'resume', item.intentId), resumeId: item.intentId};
+    }
+    const previous = item ?? items.find(superseded);
+    input.requestId = requestId(view, superseded(previous) ? 'restart' : 'start', previous?.intentId);
     if (terminal(item)) input.newAfter = item.intentId;
     return input;
   }
@@ -123,7 +125,7 @@
     });
   }
 
-  async function startCheckout(view, initial, onVerifying, paymentWindow) {
+  async function startCheckout(view, {resumeId, ...initial}, onVerifying, paymentWindow) {
     const viewSignal = view.controller.signal;
     const controller = new AbortController();
     const cancel = () => controller.abort();
@@ -140,8 +142,16 @@
           onVerifying(verifyingMessage, 0);
           continue;
         }
-        if (!result.previousIntentId) return result;
-        if (input.recover) throw Error('review');
+        if (!result.previousIntentId) {
+          const created = result.payload.creation?.intentId;
+          if (resumeId && !input.recover && created !== resumeId) throw Error('review');
+          const item = currentSubscription(subscriptions(result.state));
+          if (continuable(item) && item.intentId === created) {
+            requestId(view, 'resume', created, input.requestId);
+          }
+          return result;
+        }
+        if (input.recover || (resumeId && result.previousIntentId !== resumeId)) throw Error('review');
         const previous = result.previousIntentId;
         input = {...initial, requestId: requestId(view, 'restart', previous), newAfter: previous, recover: true};
       }
@@ -386,8 +396,9 @@
         const key = storage.key(i);
         if (!key?.startsWith(prefix)) continue;
         const [action, previous] = key.slice(prefix.length).split(':');
-        if ((action === 'start' || action === 'restart') && (previous === 'initial' || uuid.test(previous))
-            && uuid.test(storage.getItem(key))) return true;
+        const knownAttempt = action === 'resume' ? uuid.test(previous)
+          : (action === 'start' || action === 'restart') && (previous === 'initial' || uuid.test(previous));
+        if (knownAttempt && uuid.test(storage.getItem(key))) return true;
       }
     } catch { /* Storage is optional. The dialog still checks the account at opening. */ }
     return false;
