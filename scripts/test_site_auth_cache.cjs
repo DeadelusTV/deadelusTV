@@ -350,6 +350,42 @@ scenario('mouse hover opens immediately and each return to the menu or toggle re
   assert.equal(p.calls.length,calls);
 });
 
+scenario('the closing transition can reverse on either surface without a stale hide',{user:null},async p=>{
+  const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
+  let transitions=[];
+  menu.getAnimations=()=>transitions;
+  pointer(p,toggle,'pointerenter');
+  for(const area of [menu,toggle]){
+    const fade=deferred();
+    transitions=[{finished:fade.promise}];
+    pointer(p,area===menu?toggle:menu,'pointerleave');
+    await p.advance(500);
+    assert.equal(menu.hidden,false);
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(p.$('site-account-signin').inert,true);
+
+    pointer(p,area,'pointerenter');
+    transitions=[];
+    fade.reject(new Error('Transition reversed'));
+    await tick();
+    assert.equal(menu.hidden,false);
+    assert.equal(menu.classList.contains('is-closing'),false);
+    assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(p.$('site-account-signin').inert,false);
+  }
+
+  const fade=deferred();
+  transitions=[{finished:fade.promise}];
+  pointer(p,toggle,'pointerleave');
+  await p.advance(500);
+  assert.equal(menu.hidden,false);
+  transitions=[];
+  fade.resolve();
+  await tick();
+  assert.equal(menu.hidden,true);
+  assert.equal(p.created,0);
+});
+
 scenario('touch stays click-driven and Escape clears the mouse timer before a keyboard reopen',{rights:all},async p=>{
   await p.api.refresh();
   const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
