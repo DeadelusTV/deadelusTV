@@ -52,9 +52,9 @@
     }
   }
 
-  function remember(destination) {
+  function remember(destination, target = window) {
     try {
-      window.sessionStorage.setItem(storageKey, JSON.stringify({...destination, expiresAt: Date.now() + lifetime}));
+      target.sessionStorage.setItem(storageKey, JSON.stringify({...destination, expiresAt: Date.now() + lifetime}));
       return true;
     } catch {
       return false;
@@ -72,7 +72,7 @@
     }
   }
 
-  function openApproval(raw, source, {resumeFrame = false} = {}) {
+  function openApproval(raw, source, {resumeFrame = false, target = window} = {}) {
     const approval = approvalUrl(raw);
     if (!approval) return false;
     const origin = window.location.origin;
@@ -83,31 +83,32 @@
     const page = sourcePage(source);
     const frameReturn = resumeFrame === true && portalOrigins.has(origin);
     const saved = page && (origin === gameOrigin || portalOrigins.has(origin))
-      && remember(frameReturn ? {page, frameReturn: true} : {page});
+      && remember(frameReturn ? {page, frameReturn: true} : {page}, target);
     if (frameReturn && !saved) throw Error('unavailable');
     if (!saved || origin === gameOrigin) {
-      window.location.assign(approval);
+      target.location.assign(approval);
       return true;
     }
 
     // The full page stays in this origin's tab storage. The POST carries only the PayPal approval link.
-    const form = window.document.createElement('form');
+    const doc = target.document;
+    const form = doc.createElement('form');
     form.method = 'post';
     form.action = gameOrigin + checkoutPath;
     form.hidden = true;
-    const input = window.document.createElement('input');
+    const input = doc.createElement('input');
     input.type = 'hidden';
     input.name = 'approval';
     input.value = approval;
     form.append(input);
     if (frameReturn) {
-      const field = window.document.createElement('input');
+      const field = doc.createElement('input');
       field.type = 'hidden';
       field.name = 'frame_return';
       field.value = '1';
       form.append(field);
     }
-    window.document.body.append(form);
+    doc.body.append(form);
     form.submit();
     return true;
   }
