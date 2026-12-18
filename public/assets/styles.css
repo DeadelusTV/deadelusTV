@@ -455,6 +455,11 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 
 
 /* Images des encarts de l’accueil */
+.universe-slot {
+  display: grid;
+  min-width: 0;
+}
+
 .universe-card {
   position: relative;
   isolation: isolate;
@@ -481,11 +486,11 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 }
 
 @media (hover: hover) {
-  .universe-card:hover {
+  .universe-slot:hover .universe-card {
     border-color: #786545;
   }
 
-  .universe-card:hover::before {
+  .universe-slot:hover .universe-card::before {
     opacity: 1;
   }
 }
@@ -499,11 +504,36 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
     transition: transform .25s ease;
   }
 
-  .universe-card:hover {
+  .universe-slot:hover .universe-card {
     transform: translateY(-4px);
   }
 
-  .universe-card:hover .universe-art-link > .art {
+  .universe-slot.is-tilting .universe-card {
+    transform: perspective(950px) translateY(-4px)
+      rotateX(calc((.5 - var(--universe-y)) * 10deg))
+      rotateY(calc((var(--universe-x) - .5) * 13deg));
+    transition-duration: .12s, .25s;
+    transition-timing-function: ease-out, ease;
+  }
+
+  .universe-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(circle 96px at
+      calc(var(--universe-x, .5) * 100%) calc(var(--universe-y, .5) * 100% + 4px),
+      #fff1bd4d, #f8c56d29 32%, #e8ad460d 65%, transparent);
+    opacity: 0;
+    transition: opacity .25s ease;
+  }
+
+  .universe-slot.is-tilting .universe-card::after {
+    opacity: 1;
+  }
+
+  .universe-slot:hover .universe-art-link > .art {
     transform: scale(1.02);
   }
 }
