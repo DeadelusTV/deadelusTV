@@ -20,12 +20,14 @@
   font: 13px/1.5 Arial, sans-serif;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .site-account-menu:not([hidden]) { animation: site-account-reveal 180ms ease-out both; }
+  .site-account-menu {
+    transition: opacity 240ms ease-in-out, transform 240ms ease-in-out;
+  }
+  @starting-style {
+    .site-account-menu { opacity: 0; transform: translateY(-6px); }
+  }
+  .site-account-menu.is-closing { opacity: 0; transform: translateY(-6px); }
   .site-account-avatar, .site-account-avatar-fallback { transition: filter 160ms ease-out; }
-}
-@keyframes site-account-reveal {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 @media (hover: hover) {
   .site-account-toggle:hover > :is(.site-account-avatar, .site-account-avatar-fallback) {

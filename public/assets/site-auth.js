@@ -143,10 +143,30 @@
     note.hidden = !message;
   }
   let menuCloseTimer;
+  function menuIsOpen() {
+    return toggle.getAttribute('aria-expanded') === 'true';
+  }
   function setOpen(open) {
     clearTimeout(menuCloseTimer);
-    menu.hidden = !open;
+    if (open === menuIsOpen()) return;
     toggle.setAttribute('aria-expanded', String(open));
+    // Le panneau reste survolable pendant le fondu, mais ses liens ne sont plus activables.
+    for (const child of menu.children) child.inert = !open;
+    if (open) {
+      menu.classList.remove('is-closing');
+      menu.hidden = false;
+    } else {
+      // Attendre la fin du fondu avant display:none, sauf si le menu a été rouvert.
+      menu.classList.add('is-closing');
+      const transitions = menu.getAnimations?.() || [];
+      if (transitions.length) {
+        Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+          if (!menuIsOpen() && !menu.getAnimations().length) menu.hidden = true;
+        });
+      } else {
+        menu.hidden = true;
+      }
+    }
     scheduleDisplayExpiry();
   }
 
@@ -357,7 +377,7 @@
     if (document.visibilityState === 'hidden') return false;
     const news = document.querySelector('#page-phasmophobia [data-phasma-section="news"]');
     const page = document.getElementById('page-phasmophobia');
-    return !menu.hidden || Boolean(news?.open && !page?.hidden);
+    return menuIsOpen() || Boolean(news?.open && !page?.hidden);
   }
   function scheduleSessionExpiry() {
     clearTimeout(sessionTimer);
@@ -545,7 +565,7 @@
 
   // Réutiliser le cache et sa requête en cours dès que le compte est ciblé.
   function warmAccountMenu() {
-    if (sessionKey && menu.hidden && document.visibilityState !== 'hidden')
+    if (sessionKey && !menuIsOpen() && document.visibilityState !== 'hidden')
       void ensureDisplayPermissions();
   }
   // Le bouton et le panneau sont séparés par un espace. Un seul délai couvre les deux.
@@ -553,13 +573,13 @@
     area.addEventListener('pointerenter', event => {
       if (event.pointerType !== 'mouse') return;
       clearTimeout(menuCloseTimer);
-      if (area === toggle && menu.hidden) {
+      if (!menuIsOpen() && (area === toggle || !menu.hidden)) {
         warmAccountMenu();
         setOpen(true);
       }
     });
     area.addEventListener('pointerleave', event => {
-      if (event.pointerType !== 'mouse' || menu.hidden) return;
+      if (event.pointerType !== 'mouse' || !menuIsOpen()) return;
       clearTimeout(menuCloseTimer);
       menuCloseTimer = setTimeout(() => {
         if (!menu.querySelector(':focus-visible')) setOpen(false);
@@ -571,7 +591,7 @@
   });
   toggle.addEventListener('focus', warmAccountMenu);
   toggle.addEventListener('click', () => {
-    const next = menu.hidden;
+    const next = !menuIsOpen();
     setOpen(next);
     if (next) void ensureDisplayPermissions();
   });
@@ -583,7 +603,7 @@
     if (!root.contains(event.target)) setOpen(false);
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !menu.hidden) {
+    if (event.key === 'Escape' && menuIsOpen()) {
       setOpen(false);
       toggle.focus();
     }
