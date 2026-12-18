@@ -355,11 +355,41 @@ for (const coarse of [false, true]) {
    assert.deepEqual(s.actions, ['state', 'start']);
    assert.equal(s.posts.length, 1);
    assert.equal(s.posts[0].document, child.document);
+   assert.equal(JSON.parse(child.sessionStorage.getItem(paypalReturnKey)).closeOnCancel, coarse ? undefined : true);
    assert.equal(s.dialog.open, false);
    assert.ok(!status.hasAttribute('data-verifying'));
   } finally { s.close(); }
  });
 }
+
+test('PayPal cancellation closes the desktop popup and preserves the opening page', async () => {
+ const s = supportPage();
+ try {
+  const openingPage = s.w.location.href;
+  Object.defineProperty(s.w, 'screen', {value: {availWidth: 1600, availHeight: 900}});
+  s.w.matchMedia = () => ({matches: false});
+  s.d.querySelector('.footer-support').click();
+  s.confirm.click();
+  await until(() => s.posts.length);
+  assert.deepEqual(s.posts[0].fields, [['approval', paypalApproval]]);
+  const popup = s.windows[0];
+  const storage = popup.sessionStorage;
+  storage.removeItem = key => storage.delete(key);
+  const replacements = [];
+  const origin = s.w.location.origin;
+  const callback = {
+   sessionStorage: storage, close: () => popup.close(), get closed() { return popup.closed; },
+   location: {origin, href: origin + '/?soutien=annule', replace: url => replacements.push(url)}
+  };
+  callback.top = callback;
+  require('node:vm').runInNewContext(read('public/assets/paypal-navigation.js'), {window: callback, URL, URLSearchParams});
+  assert.equal(popup.closed, true);
+  assert.deepEqual(replacements, []);
+  assert.equal(storage.getItem(paypalReturnKey), null);
+  assert.equal(s.w.sessionStorage.getItem(paypalReturnKey), null);
+  assert.equal(s.w.location.href, openingPage);
+ } finally { s.close(); }
+});
 
 test('PayPal resumes the current request even if older history disappears between visits', async () => {
  const s = supportPage();

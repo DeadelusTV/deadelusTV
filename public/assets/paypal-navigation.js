@@ -72,7 +72,7 @@
     }
   }
 
-  function openApproval(raw, source, {resumeFrame = false, target = window} = {}) {
+  function openApproval(raw, source, {resumeFrame = false, target = window, closeOnCancel = false} = {}) {
     const approval = approvalUrl(raw);
     if (!approval) return false;
     const origin = window.location.origin;
@@ -82,8 +82,12 @@
     }
     const page = sourcePage(source);
     const frameReturn = resumeFrame === true && portalOrigins.has(origin);
+    // Le marqueur reste dans la fenêtre de paiement, sur le domaine de départ.
+    const destination = {page};
+    if (frameReturn) destination.frameReturn = true;
+    else if (closeOnCancel && target !== window) destination.closeOnCancel = true;
     const saved = page && (origin === gameOrigin || portalOrigins.has(origin))
-      && remember(frameReturn ? {page, frameReturn: true} : {page}, target);
+      && remember(destination, target);
     if (frameReturn && !saved) throw Error('unavailable');
     if (!saved || origin === gameOrigin) {
       target.location.assign(approval);
@@ -142,5 +146,10 @@
     return;
   }
   if (outcome === 'retour' && saved?.frameReturn !== true) return;
-  window.location.replace(sourcePage(saved?.page) ?? (location.origin === gameOrigin ? '/#/profil' : '/'));
+  const page = sourcePage(saved?.page);
+  if (outcome === 'annule' && saved?.closeOnCancel === true && !saved.frameReturn && page && window.top === window) {
+    try { window.close(); } catch { /* Si la fermeture est bloquée, reprendre la page d’origine. */ }
+    if (window.closed) return;
+  }
+  window.location.replace(page ?? (location.origin === gameOrigin ? '/#/profil' : '/'));
 })();

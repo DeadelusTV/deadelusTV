@@ -358,7 +358,9 @@
       if (!view.current()) return;
       if (!approval) throw Error('unavailable');
       status.textContent = 'Ouverture de PayPal…';
-      if (!navigation.openApproval(approval, source, {target: pendingTab?.target() ?? window})) throw Error('unavailable');
+      if (!navigation.openApproval(approval, source, {
+        target: pendingTab?.target() ?? window, closeOnCancel: Boolean(features && pendingTab)
+      })) throw Error('unavailable');
       if (pendingTab) {
         pendingTab = null;
         dialog.close();
