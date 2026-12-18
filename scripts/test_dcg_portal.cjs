@@ -233,6 +233,132 @@ test('stock, XP and live use each explicit DCG and preserve unknown live states'
 test('profile home preserves detailed Pass and four personal statistics with evidence period',async()=>{const s=page({hash:'#tcg/mon-compte'});try{await until(()=>s.d.querySelectorAll('.portal-stat-card').length===4);assert.equal(s.d.querySelectorAll('[data-general-xp]').length,1);assert.equal(s.passes.at(-1).opts.view,'details');assert.match(s.d.querySelector('[data-portal-stats]').textContent,/12|120/);assert.match(s.d.querySelector('[data-portal-stats]').textContent,/depuis le/);assert.ok(s.calls.some(c=>c.name==='tcg_portal_stats'));}finally{s.close();}});
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
+test('footer and floating social links announce and isolate the new tab', () => {
+ const s = page({hash: '#phasmophobia'});
+ try {
+  const names = {twitch: 'Twitch', youtube: 'YouTube', tiktok: 'TikTok', discord: 'Discord'};
+  for (const selector of ['.site-footer .socials', '.floating-socials']) {
+   const links = s.d.querySelectorAll(selector + ' a');
+   assert.deepEqual([...links].map(link => link.dataset.link).sort(), Object.keys(names).sort());
+   for (const link of links) {
+    assert.equal(link.target, '_blank');
+    assert.ok(link.relList.contains('noopener'));
+    assert.ok(link.relList.contains('noreferrer'));
+    assert.equal(link.getAttribute('aria-label'), names[link.dataset.link] + ' (nouvel onglet)');
+   }
+  }
+ } finally { s.close(); }
+});
+
+const paypalReturnKey = 'deadelustv:paypal:return:v1';
+const paypalApproval = 'https://www.paypal.com/webapps/billing/subscriptions?ba_token=BA-FICTITIOUS';
+
+function supportPage({blocked = false} = {}) {
+ const s = page({hash: '#phasmophobia', search: '?scope=fictitious'});
+ const opens = [], actions = [], posts = [];
+ const open = s.w.open;
+ s.w.open = (url, target) => {
+  opens.push([url, target]);
+  if (blocked) return null;
+  const tab = open(url, target);
+  tab.opener = s.w;
+  tab.document = s.d.implementation.createHTMLDocument();
+  tab.sessionStorage.getItem = key => tab.sessionStorage.get(key) ?? null;
+  return tab;
+ };
+ s.w.HTMLFormElement.prototype.submit = function () {
+  posts.push({document: this.ownerDocument, method: this.method, action: this.action,
+   fields: Array.from(this.elements, field => [field.name, field.value])});
+ };
+ s.w.fetch = async (url, options) => {
+  const {action} = JSON.parse(options.body);
+  actions.push(action);
+  if (url !== 'https://tcg.yekelle-boulet.workers.dev/api/paypal/subscription' ||
+      options.method !== 'POST' || !options.headers.Authorization?.startsWith('Bearer ')) {
+   throw Error('Unexpected subscription request');
+  }
+  const state = {ownerId: s.actor, checkoutMode: 'monthly', subscriptionAmount: '1.00', items: []};
+  if (action === 'state') return {status: 200, json: async () => state};
+  if (action !== 'start') throw Error('Unexpected subscription action');
+  const intentId = ids.ownerA;
+  state.items.push({kind: 'subscription', intentId, state: 'pending', providerState: 'APPROVAL_PENDING'});
+  return {status: 200, json: async () => ({state, creation: {intentId, approvalUrl: paypalApproval}})};
+ };
+ s.w.eval(read('public/assets/paypal-navigation.js'));
+ s.w.eval(read('public/assets/paypal-support.js'));
+ const dialog = s.d.getElementById('paypal-support-dialog');
+ return {...s, opens, actions, posts, dialog, confirm: dialog.querySelector('[data-paypal-support-confirm]')};
+}
+
+for (const selector of ['.footer-support', '.floating-support']) {
+ test(selector + ' reserves a separate PayPal tab only on confirmation', async () => {
+  const s = supportPage();
+  try {
+   const initial = s.w.location.href;
+   s.d.querySelector(selector).click();
+   assert.ok(s.dialog.open);
+   assert.equal(s.opens.length, 0);
+   s.confirm.click();
+   // Popup permission belongs to this click and may be gone after the first await.
+   assert.deepEqual(s.opens, [['about:blank', '_blank']]);
+   const tab = s.windows[0];
+   assert.equal(tab.opener, null);
+   assert.equal(tab.location.href, 'about:blank');
+   assert.ok(tab.document.title.trim());
+   assert.match(tab.document.documentElement.lang, /^fr\b/);
+   assert.ok(tab.document.body.textContent.trim());
+   assert.ok(tab.document.body.style.length);
+   await until(() => s.posts.length);
+   assert.deepEqual(s.actions, ['state', 'start']);
+   assert.equal(s.opens.length, 1);
+   assert.equal(tab.closed, false);
+   assert.equal(s.posts.length, 1);
+   const {document, method, action, fields} = s.posts[0];
+   assert.equal(document, tab.document);
+   assert.equal(method, 'post');
+   assert.equal(action, 'https://tcg.yekelle-boulet.workers.dev/api/paypal/checkout');
+   assert.deepEqual(fields, [['approval', paypalApproval]]);
+   const saved = JSON.parse(tab.sessionStorage.getItem(paypalReturnKey));
+   assert.equal(saved.page, '/#phasmophobia');
+   assert.ok(saved.expiresAt > Date.now());
+   assert.equal(s.w.sessionStorage.getItem(paypalReturnKey), null);
+   assert.equal(s.w.location.href, initial);
+  } finally { s.close(); }
+ });
+}
+
+test('a blocked PayPal tab leaves the portal available for retry without starting checkout', async () => {
+ const s = supportPage({blocked: true});
+ try {
+  const initial = s.w.location.href;
+  s.d.querySelector('.footer-support').click();
+  s.confirm.click();
+  await tick();
+  assert.deepEqual(s.opens, [['about:blank', '_blank']]);
+  assert.ok(s.dialog.open);
+  assert.equal(s.confirm.disabled, false);
+  assert.ok(s.dialog.querySelector('[data-paypal-support-status]').textContent.trim());
+  assert.ok(!s.actions.includes('start'));
+  assert.equal(s.posts.length, 0);
+  assert.equal(s.w.location.href, initial);
+ } finally { s.close(); }
+});
+
+test('cancelling support while the account loads closes the reserved tab', async () => {
+ const s = supportPage();
+ try {
+  s.d.querySelector('.floating-support').click();
+  s.confirm.click();
+  s.dialog.querySelector('[data-paypal-support-close]').click();
+  await tick();
+  assert.equal(s.dialog.open, false);
+  assert.equal(s.windows.length, 1);
+  assert.equal(s.windows[0].closed, true);
+  assert.ok(!s.actions.includes('start'));
+  assert.equal(s.posts.length, 0);
+ } finally { s.close(); }
+});
+
 test('rules display the rewritten FAQ and open the existing support and search dialogs', () => {
  const s = page({hash: '#tcg/regles', user: null});
  try {

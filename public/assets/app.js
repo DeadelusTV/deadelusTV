@@ -110,7 +110,7 @@ window.addEventListener('resize', () => {
     const name = link.textContent.trim();
     const icon = link.querySelector('svg');
 
-    link.setAttribute('aria-label', name);
+    if (!link.hasAttribute('aria-label')) link.setAttribute('aria-label', name);
     link.title = name;
 
     if (icon) link.replaceChildren(icon);

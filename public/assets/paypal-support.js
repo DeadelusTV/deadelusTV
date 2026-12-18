@@ -163,6 +163,7 @@
   const back = dialog.querySelector('[data-paypal-support-close]');
   const requests = new Map();
   let activeView;
+  let newTab = false;
 
   function reset() {
     activeView?.controller.abort();
@@ -197,6 +198,34 @@
     return {state, token: session.data.session.access_token, preparedAt: Date.now()};
   }
 
+  // Réserver l’onglet pendant le clic, avant les vérifications asynchrones.
+  function reserveTab() {
+    const tab = window.open('about:blank', '_blank');
+    if (!tab || tab.closed) throw Error('blocked');
+    tab.opener = null;
+    const doc = tab.document;
+    doc.documentElement.lang = 'fr';
+    doc.title = 'Soutenir le site · DeadelusTV';
+    doc.body.textContent = 'Préparation de PayPal…';
+    Object.assign(doc.body.style, {
+      margin: '0', minHeight: '100vh', display: 'grid', placeItems: 'center',
+      background: '#101114', color: '#e8c782', font: '1.1rem system-ui, sans-serif'
+    });
+
+    // Si la personne a quitté cet onglet, ne pas le rediriger ni le fermer.
+    function waiting() {
+      try { return !tab.closed && tab.document === doc && tab.location.href === 'about:blank'; }
+      catch { return false; }
+    }
+    return {
+      target() {
+        if (!waiting()) throw Error('closed');
+        return tab;
+      },
+      close() { if (waiting()) tab.close(); }
+    };
+  }
+
   async function pay() {
     if (!dialog.open || activeView?.paying) return;
     const source = window.location.href;
@@ -204,7 +233,13 @@
     view.paying = true;
     confirm.disabled = true;
     status.textContent = 'Vérification de ton abonnement…';
+    let pendingTab;
+    const closePending = () => pendingTab?.close();
     try {
+      if (newTab) {
+        pendingTab = reserveTab();
+        view.controller.signal.addEventListener('abort', closePending, {once: true});
+      }
       let prepared = await view.preparation;
       if (!view.isOpen()) return;
       if (!prepared || Date.now() - prepared.preparedAt >= accountStateLifetime
@@ -212,9 +247,11 @@
         prepared = await readAccountState(view);
       }
       if (!view.isOpen()) return;
+      const target = pendingTab?.target() ?? window;
       if (!prepared) {
         status.textContent = 'Connecte-toi avec Twitch pour associer le soutien à ton compte, puis ouvre de nouveau cette fenêtre.';
-        await view.auth.signIn();
+        if (await view.auth.signIn({target}) === false) throw Error('session');
+        pendingTab = null;
         return;
       }
       const input = startInput(view, prepared.state);
@@ -228,15 +265,23 @@
       if (!view.current()) return;
       if (!approval) throw Error('unavailable');
       status.textContent = 'Ouverture de PayPal…';
-      navigation.openApproval(approval, source);
+      if (!navigation.openApproval(approval, source, {target: pendingTab?.target() ?? window})) throw Error('unavailable');
+      if (pendingTab) {
+        pendingTab = null;
+        dialog.close();
+      }
     } catch (error) {
       if (view.isOpen()) {
-        if (error.message === 'pending') status.textContent = pendingMessage;
+        if (error.message === 'blocked') status.textContent = 'Autorise l’ouverture d’un nouvel onglet sur ce site, puis réessaie.';
+        else if (error.message === 'closed') status.textContent = 'L’onglet de paiement a été fermé. Tu peux réessayer.';
+        else if (error.message === 'pending') status.textContent = pendingMessage;
         else if (error.message === 'session') status.textContent = 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.';
         else if (error.message === 'review') status.textContent = 'L’état de ta demande a changé. Réessaie pour le vérifier.';
         else status.textContent = 'Le paiement est momentanément indisponible. Tu peux réessayer.';
       }
     } finally {
+      view.controller.signal.removeEventListener('abort', closePending);
+      closePending();
       if (view.isOpen()) {
         activeView = null;
         confirm.disabled = false;
@@ -248,6 +293,9 @@
     const trigger = event.target.closest('[data-paypal-support-open]');
     if (!trigger || trigger.disabled || dialog.open) return;
     reset();
+    newTab = endpoint === portalEndpoint && trigger.hasAttribute('data-paypal-new-tab');
+    if (newTab) confirm.setAttribute('aria-label', 'Soutenir (nouvel onglet)');
+    else confirm.removeAttribute('aria-label');
     dialog.showModal();
     back.focus();
     const view = createView();
