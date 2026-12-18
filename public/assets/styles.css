@@ -37,15 +37,19 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 .main-nav-icon {
   flex: none;
   object-fit: contain;
-  margin-inline-end: 7px;
+  margin-inline-end: 4px;
   pointer-events: none;
 }
 
 @media (min-width: 901px) and (max-width: 980px) {
   .main-nav-icon {
-    width: 24px;
-    height: 24px;
-    margin-inline-end: 5px;
+    width: 28px;
+    height: 28px;
+    margin-inline-end: 3px;
+  }
+
+  [data-nav="tcg"] .main-nav-icon {
+    height: 34px;
   }
 }
 
@@ -55,7 +59,7 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   }
 
   .main-nav a:is(:hover, :focus-visible) .main-nav-icon {
-    transform: scale(1.08) rotate(-6deg);
+    transform: scale(1.16) rotate(12deg);
   }
 }
 
