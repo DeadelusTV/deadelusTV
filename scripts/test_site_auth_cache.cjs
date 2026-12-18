@@ -5,10 +5,15 @@ const all={phasmo_news_editors:true,phasmo_journal_editors:true,crew:'admin',adm
 function scenario(name,options,run){test(name,async()=>{const p=fixture(options);try{await run(p);}finally{p.close();}});}
 const visible=(p,kind)=>!p.$('site-account-'+kind+'-link').hidden;
 const count=(p,name)=>p.calls.filter(c=>c.name===name).length;
+const pointer=(p,element,type,pointerType='mouse')=>element.dispatchEvent(new p.w.PointerEvent(type,{pointerType}));
 
 for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; blocked storage='+blockedStorage,{user:null,blockedStorage},async p=>{
   const toggle=p.$('site-account-toggle');
-  toggle.dispatchEvent(new p.w.Event('pointerenter'));
+  pointer(p,toggle,'pointerenter');
+  assert.equal(p.$('site-account-menu').hidden,false);
+  pointer(p,toggle,'pointerleave');
+  await p.advance(500);
+  assert.equal(p.$('site-account-menu').hidden,true);
   toggle.focus();
   await tick();assert.equal(p.created,0);assert.equal(p.calls.length,0);
   p.click();await tick();assert.equal(p.created,1);assert.equal(p.permissionsCount(),0);
@@ -295,21 +300,22 @@ scenario('01A: reopening an expired cache starts exactly one shared revalidation
 });
 
 for(const event of ['pointerenter','focus']){
-  scenario(event+' warms expired permissions while the menu stays closed',{rights:all},async p=>{
+  scenario(event+' revalidates expired permissions once, only mouse hover opens the menu',{rights:all},async p=>{
     await p.api.refresh();
     await p.advance(60000);
     const toggle=p.$('site-account-toggle'), menu=p.$('site-account-menu');
     const permissions=p.permissionsCount(), users=count(p,'user'), wait=deferred();
     p.handlers.phasmo_news_editors=()=>wait.promise;
 
-    toggle.dispatchEvent(new p.w.Event(event));
+    if(event==='focus')toggle.focus();
+    else pointer(p,toggle,event);
     await tick();
-    assert.equal(menu.hidden,true);
-    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(menu.hidden,event==='focus');
+    assert.equal(toggle.getAttribute('aria-expanded'),String(event==='pointerenter'));
     assert.equal(count(p,'user')-users,1);
     assert.equal(p.permissionsCount()-permissions,6);
 
-    p.click();
+    if(event==='focus')p.click();
     assert.equal(menu.hidden,false);
     assert.equal(toggle.getAttribute('aria-expanded'),'true');
     wait.resolve({data:{enabled:true}});
@@ -319,6 +325,62 @@ for(const event of ['pointerenter','focus']){
     assert.equal(p.permissionsCount()-permissions,6);
   });
 }
+
+scenario('mouse hover opens immediately and each return to the menu or toggle resets the 500 ms delay',{rights:all},async p=>{
+  await p.api.refresh();
+  const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu'),calls=p.calls.length;
+  pointer(p,toggle,'pointerenter');
+  assert.equal(menu.hidden,false);
+  assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  assert.equal(p.w.document.activeElement,p.w.document.body);
+  for(const [from,to] of [[toggle,menu],[menu,toggle]]){
+    pointer(p,from,'pointerleave');
+    await p.advance(499);
+    assert.equal(menu.hidden,false);
+    pointer(p,to,'pointerenter');
+    await p.advance(600);
+    assert.equal(menu.hidden,false);
+  }
+  pointer(p,toggle,'pointerleave');
+  await p.advance(499);
+  assert.equal(menu.hidden,false);
+  await p.advance(1);
+  assert.equal(menu.hidden,true);
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(p.calls.length,calls);
+});
+
+scenario('touch stays click-driven and Escape clears the mouse timer before a keyboard reopen',{rights:all},async p=>{
+  await p.api.refresh();
+  const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
+  pointer(p,toggle,'pointerenter','touch');
+  assert.equal(menu.hidden,true);
+  p.click();
+  pointer(p,toggle,'pointerleave','touch');
+  await p.advance(600);
+  assert.equal(menu.hidden,false);
+  pointer(p,toggle,'pointerleave');
+  p.w.document.dispatchEvent(new p.w.KeyboardEvent('keydown',{key:'Escape'}));
+  assert.equal(menu.hidden,true);
+  assert.equal(p.w.document.activeElement,toggle);
+  p.click();
+  await p.advance(600);
+  assert.equal(menu.hidden,false);
+  p.w.document.body.click();
+  assert.equal(menu.hidden,true);
+});
+
+scenario('keyboard focus inside the panel survives mouse exit until focus leaves the account',{rights:all},async p=>{
+  await p.api.refresh();
+  const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
+  pointer(p,toggle,'pointerenter');
+  pointer(p,toggle,'pointerleave');
+  p.$('site-account-news-link').focus();
+  await p.advance(600);
+  assert.equal(menu.hidden,false);
+  p.w.document.querySelector('.site-header .brand').focus();
+  assert.equal(menu.hidden,true);
+});
 
 scenario('01A: an open menu revalidates at expiry; closing it stops display renewal',{rights:all},async p=>{
   await p.api.refresh();p.click();const avatar=p.$('site-account-toggle').querySelector('img');
