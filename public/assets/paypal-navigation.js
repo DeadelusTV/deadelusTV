@@ -6,6 +6,8 @@
   const checkoutPath = '/api/paypal/checkout';
   const storageKey = 'deadelustv:paypal:return:v1';
   const lifetime = 60 * 60 * 1000;
+  const popupKey = 'deadelustv:paypal:popup:v1';
+  const validPopup = id => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
   const transient = new Set([
     'soutien', 'code', 'state', 'scope', 'access_token', 'refresh_token', 'id_token',
     'token_type', 'token_hash', 'expires_at', 'expires_in', 'provider_token', 'provider_refresh_token',
@@ -72,7 +74,7 @@
     }
   }
 
-  function openApproval(raw, source, {resumeFrame = false, target = window, closeOnCancel = false} = {}) {
+  function openApproval(raw, source, {resumeFrame = false, target = window, closeOnCancel = false, popupId} = {}) {
     const approval = approvalUrl(raw);
     if (!approval) return false;
     const origin = window.location.origin;
@@ -85,7 +87,10 @@
     // Le marqueur reste dans la fenêtre de paiement, sur le domaine de départ.
     const destination = {page};
     if (frameReturn) destination.frameReturn = true;
-    else if (closeOnCancel && target !== window) destination.closeOnCancel = true;
+    else if (closeOnCancel && target !== window) {
+      destination.closeOnCancel = true;
+      if (validPopup(popupId)) destination.popupId = popupId;
+    }
     const saved = page && (origin === gameOrigin || portalOrigins.has(origin))
       && remember(destination, target);
     if (frameReturn && !saved) throw Error('unavailable');
@@ -94,7 +99,7 @@
       return true;
     }
 
-    // The full page stays in this origin's tab storage. The POST carries only the PayPal approval link.
+    // La page de départ et la clé de la fenêtre restent sur leur domaine.
     const doc = target.document;
     const form = doc.createElement('form');
     form.method = 'post';
@@ -105,10 +110,10 @@
     input.name = 'approval';
     input.value = approval;
     form.append(input);
-    if (frameReturn) {
+    if (frameReturn || destination.popupId) {
       const field = doc.createElement('input');
       field.type = 'hidden';
-      field.name = 'frame_return';
+      field.name = frameReturn ? 'frame_return' : 'popup_return';
       field.value = '1';
       form.append(field);
     }
@@ -117,7 +122,7 @@
     return true;
   }
 
-  window.DEADELUSTV_PAYPAL_NAVIGATION = Object.freeze({approvalUrl, openApproval});
+  window.DEADELUSTV_PAYPAL_NAVIGATION = Object.freeze({approvalUrl, openApproval, popupKey, lifetime});
 
   const location = new URL(window.location.href);
   if (location.origin === gameOrigin && location.pathname === checkoutPath) {
@@ -126,7 +131,10 @@
     if (approval && portalOrigins.has(transfer?.paypalReturnOrigin)) {
       const portal = transfer.paypalReturnOrigin;
       const frameReturn = transfer.paypalFrameReturn === '1';
-      const saved = remember(frameReturn ? {portal, frameReturn: true} : {portal});
+      const destination = {portal};
+      if (frameReturn) destination.frameReturn = true;
+      else if (transfer.paypalPopupReturn === '1') destination.popupReturn = true;
+      const saved = remember(destination);
       if (frameReturn && !saved) {
         window.document.querySelector('p').textContent = 'Impossible de sauvegarder le retour vers ton DCG dans cet onglet.';
         return;
@@ -141,13 +149,21 @@
   if (outcome !== 'annule' && outcome !== 'retour') return;
   const saved = takeDestination();
   if (location.origin === gameOrigin && portalOrigins.has(saved?.portal)
-      && (outcome === 'annule' || saved.frameReturn === true)) {
+      && (outcome === 'annule' || saved.frameReturn === true || saved.popupReturn === true)) {
     window.location.replace(saved.portal + '/?soutien=' + outcome);
     return;
   }
-  if (outcome === 'retour' && saved?.frameReturn !== true) return;
   const page = sourcePage(saved?.page);
-  if (outcome === 'annule' && saved?.closeOnCancel === true && !saved.frameReturn && page && window.top === window) {
+  const popup = saved?.closeOnCancel === true && !saved.frameReturn && page && window.top === window;
+  if (outcome === 'retour' && saved?.frameReturn !== true) {
+    if (!popup || !validPopup(saved.popupId)) return;
+    // Le signal éphémère ne contient ni paiement ni identité. Seul le serveur confirme le soutien.
+    try {
+      window.localStorage.setItem(popupKey, saved.popupId);
+      window.localStorage.removeItem(popupKey);
+    } catch { /* Le retour reste possible si le navigateur bloque le stockage. */ }
+  }
+  if (popup) {
     try { window.close(); } catch { /* Si la fermeture est bloquée, reprendre la page d’origine. */ }
     if (window.closed) return;
   }

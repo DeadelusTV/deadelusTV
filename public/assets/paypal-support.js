@@ -305,6 +305,87 @@
     };
   }
 
+  const pendingReturn = 'Confirmation PayPal en attente. Consulte ton profil pour suivre ton abonnement.';
+  let checkout;
+  let noticeTimer;
+  function showReturnNotice(message) {
+    clearTimeout(noticeTimer);
+    const notice = window.document.getElementById('paypal-return-status');
+    if (!notice) return;
+    notice.textContent = message;
+    if (message) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 8000);
+  }
+
+  function stopCheckout() {
+    checkout?.controller.abort();
+    checkout = null;
+    showReturnNotice('');
+  }
+
+  function watchCheckout({owner, auth, client}, intentId, popupId) {
+    stopCheckout();
+    const view = {owner, client, endpoint, intentId, popupId, controller: new AbortController(),
+      expiresAt: Date.now() + navigation.lifetime};
+    view.current = () => checkout === view && signedInOwner() === owner
+      && (endpoint === portalEndpoint ? window.DEADELUSTV_AUTH === auth
+        : window.TCGAuth === auth && auth.client === client);
+    checkout = view;
+  }
+
+  async function checkSubscription(view) {
+    const {signal} = view.controller;
+    const timeout = setTimeout(() => view.controller.abort(), 90000);
+    let active = false;
+    try {
+      // L’activation de l’abonnement et la projection des avantages peuvent arriver séparément.
+      for (const [attempt, delay] of [0, 3000, 7000, 25000, 30000].entries()) {
+        if (delay) await waitForRetry(delay, signal);
+        if (!view.current()) return;
+        let state;
+        try {
+          // Seul le jeu peut demander une synchronisation directe, une fois si nécessaire.
+          const input = endpoint === gameEndpoint && attempt === 1 && !active
+            ? {action: 'refresh', intentId: view.intentId}
+            : {action: 'state', afterApproval: true};
+          ({state} = await request(view, input));
+        } catch (error) {
+          if (signal.aborted || error.message === 'session' || !view.current()) return;
+          continue;
+        }
+        const item = currentSubscription(subscriptions(state));
+        if (item?.intentId !== view.intentId) return;
+        window.TCGPayPalSupport?.sync?.(state);
+        if (terminal(item) || ['suspended', 'archived', 'review'].includes(item.state)) return;
+        if (item.state !== 'active' || item.providerState !== 'ACTIVE') continue;
+        const benefits = state.support?.eligible === true && state.support?.benefits_enabled === true;
+        if (!active || benefits) {
+          void window.TCGSupport?.refresh();
+          void window.DCGDailyPass?.refresh();
+        }
+        if (!active) showReturnNotice('Merci pour ton soutien ! Ton abonnement PayPal est actif.');
+        active = true;
+        if (benefits || state.support?.benefits_enabled === false) return;
+      }
+      if (!active && view.current()) showReturnNotice(pendingReturn);
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    } finally {
+      clearTimeout(timeout);
+      if (view.current() && !active && signal.aborted) showReturnNotice(pendingReturn);
+      if (checkout === view) checkout = null;
+    }
+  }
+
+  window.addEventListener('storage', event => {
+    const view = checkout;
+    if (!view?.popupId || event.key !== navigation.popupKey || event.newValue !== view.popupId
+        || !view.current() || Date.now() >= view.expiresAt) return;
+    view.popupId = null;
+    lastRead = {owner: view.owner, at: Date.now()};
+    showReturnNotice('Vérification de ton abonnement PayPal…');
+    void checkSubscription(view);
+  });
+
   async function pay() {
     if (!dialog.open || activeView?.paying) return;
     const source = window.location.href;
@@ -358,9 +439,11 @@
       if (!view.current()) return;
       if (!approval) throw Error('unavailable');
       status.textContent = 'Ouverture de PayPal…';
+      const popupId = features && pendingTab ? window.crypto.randomUUID() : null;
       if (!navigation.openApproval(approval, source, {
-        target: pendingTab?.target() ?? window, closeOnCancel: Boolean(features && pendingTab)
+        target: pendingTab?.target() ?? window, closeOnCancel: Boolean(popupId), popupId
       })) throw Error('unavailable');
+      if (popupId) watchCheckout(view, result.payload.creation.intentId, popupId);
       if (pendingTab) {
         pendingTab = null;
         dialog.close();
@@ -412,7 +495,8 @@
       returningView.controller.abort();
       returningView = null;
     }
-    if (!uuid.test(owner ?? '') || dialog.open || returningView || window.document.hidden
+    if (checkout && !checkout.current()) stopCheckout();
+    if ((checkout && !checkout.popupId) || !uuid.test(owner ?? '') || dialog.open || returningView || window.document.hidden
         || window.top !== window.self || !hasCheckoutAttempt(owner)) return;
     if (lastRead?.owner === owner && Date.now() - lastRead.at < 120000) return;
 
@@ -424,7 +508,10 @@
     });
   }
 
-  window.addEventListener(endpoint === portalEndpoint ? 'deadelustv:auth-change' : 'tcg:auth-change', prepareOnReturn);
+  window.addEventListener(endpoint === portalEndpoint ? 'deadelustv:auth-change' : 'tcg:auth-change', () => {
+    if (!checkout?.current()) stopCheckout();
+    prepareOnReturn();
+  });
   window.document.addEventListener('visibilitychange', prepareOnReturn);
   prepareOnReturn();
 
