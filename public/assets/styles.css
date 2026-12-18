@@ -54,11 +54,13 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .main-nav-icon {
+  .main-nav-icon,
+  :is(.footer-social-actions, .floating-socials) .icon {
     transition: transform 240ms ease-in-out;
   }
 
-  .main-nav a:is(:hover, :focus-visible) .main-nav-icon {
+  .main-nav a:is(:hover, :focus-visible) .main-nav-icon,
+  :is(.footer-social-actions, .floating-socials) :is(a, button):is(:hover, :focus-visible) > .icon {
     transform: scale(1.16) rotate(12deg);
   }
 }

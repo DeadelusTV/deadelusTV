@@ -142,7 +142,9 @@
     note.textContent = message || '';
     note.hidden = !message;
   }
+  let menuCloseTimer;
   function setOpen(open) {
+    clearTimeout(menuCloseTimer);
     menu.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
     scheduleDisplayExpiry();
@@ -546,7 +548,27 @@
     if (sessionKey && menu.hidden && document.visibilityState !== 'hidden')
       void ensureDisplayPermissions();
   }
-  toggle.addEventListener('pointerenter', warmAccountMenu);
+  // Le bouton et le panneau sont séparés par un espace. Un seul délai couvre les deux.
+  for (const area of [toggle, menu]) {
+    area.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'mouse') return;
+      clearTimeout(menuCloseTimer);
+      if (area === toggle && menu.hidden) {
+        warmAccountMenu();
+        setOpen(true);
+      }
+    });
+    area.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'mouse' || menu.hidden) return;
+      clearTimeout(menuCloseTimer);
+      menuCloseTimer = setTimeout(() => {
+        if (!menu.querySelector(':focus-visible')) setOpen(false);
+      }, 500);
+    });
+  }
+  root.addEventListener('focusout', event => {
+    if (event.relatedTarget && !root.contains(event.relatedTarget) && !root.matches(':hover')) setOpen(false);
+  });
   toggle.addEventListener('focus', warmAccountMenu);
   toggle.addEventListener('click', () => {
     const next = menu.hidden;
