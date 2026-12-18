@@ -361,6 +361,59 @@ for (const coarse of [false, true]) {
  });
 }
 
+test('PayPal resumes the current request even if older history disappears between visits', async () => {
+ const s = supportPage();
+ try {
+  const storage = s.w.sessionStorage;
+  const prefix = 'tcg:paypal:monthly:' + s.actor + ':';
+  storage.setItem(prefix + 'start:initial', ids.a);
+  storage.setItem(prefix + 'restart:' + ids.ownerA, ids.b);
+  const prior = {kind: 'subscription', intentId: ids.ownerA, state: 'superseded'};
+  const current = {kind: 'subscription', intentId: ids.onlyA, state: 'unverified', providerState: null};
+  const calls = [];
+  s.w.fetch = async (_, options) => {
+   const body = JSON.parse(options.body);
+   calls.push(body);
+   const items = calls.length <= 2 ? [current, prior] : [current];
+   const state = {ownerId: s.actor, checkoutMode: 'monthly', subscriptionAmount: '1.00', items};
+   if (body.action === 'state') return {status: 200, json: async () => state};
+   if ([ids.a, ids.b].includes(body.requestId)) return {status: 409};
+   return {status: 200, json: async () => ({state, creation: {intentId: current.intentId, approvalUrl: paypalApproval}})};
+  };
+  for (const selector of ['.footer-support', '.floating-support']) {
+   s.d.querySelector(selector).click();
+   s.confirm.click();
+   await until(() => !s.dialog.open || s.windows.at(-1)?.closed);
+   assert.equal(s.windows.at(-1).closed, false);
+   assert.deepEqual(s.posts.at(-1).fields, [['approval', paypalApproval]]);
+  }
+  assert.deepEqual(calls.map(body => body.action), ['state', 'start', 'state', 'start']);
+  const requestId = storage.getItem(prefix + 'resume:' + current.intentId);
+  assert.ok(requestId);
+  assert.deepEqual(calls[1], {action: 'start', kind: 'subscription', amount: '1.00', requestId});
+  assert.deepEqual(calls[3], calls[1]);
+  assert.equal(storage.getItem(prefix + 'restart:' + ids.ownerA), ids.b);
+ } finally { s.close(); }
+});
+
+test('PayPal stops on a real conflict instead of requesting a second checkout', async () => {
+ const s = supportPage();
+ try {
+  const read = s.w.fetch;
+  s.w.fetch = (url, options) => {
+   if (JSON.parse(options.body).action === 'state') return read(url, options);
+   s.actions.push('start');
+   return {status: 409};
+  };
+  s.d.querySelector('.footer-support').click();
+  s.confirm.click();
+  await until(() => s.windows[0]?.closed);
+  assert.deepEqual(s.actions, ['state', 'start']);
+  assert.equal(s.posts.length, 0);
+  assert.match(s.dialog.textContent, /état de ta demande a changé/);
+ } finally { s.close(); }
+});
+
 test('only a returning owner with a prior checkout in this tab prepares PayPal before opening the dialog', async () => {
  const s = supportPage();
  try {
