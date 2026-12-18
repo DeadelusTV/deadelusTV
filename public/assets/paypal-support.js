@@ -8,7 +8,8 @@
   const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
   const verificationLimit = 90000;
   const accountStateLifetime = 30000;
-  const verifyingMessage = 'Vérification de ta demande auprès de PayPal…';
+  const verifyingMessage = 'Vérification de ta demande auprès de PayPal… Cela peut prendre environ 20 secondes.';
+  const closedMessage = 'La fenêtre de paiement a été fermée. Tu peux réessayer.';
   const pendingMessage = 'La vérification auprès de PayPal prend plus de temps. Tu peux réessayer dans un instant.';
   const subscriptions = state => state.items.filter(item => item.kind === 'subscription');
   const terminal = item => (item?.state === 'cancelled' && item.providerState === 'CANCELLED')
@@ -105,19 +106,24 @@
     return {payload, state};
   }
 
-  function waitForRetry(delay, signal) {
+  function waitForRetry(delay, signal, paymentWindow) {
     return new Promise((resolve, reject) => {
       if (signal.aborted) { reject(Error('cancelled')); return; }
-      const cancel = () => { clearTimeout(timer); reject(Error('cancelled')); };
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', cancel);
-        resolve();
-      }, delay);
-      signal.addEventListener('abort', cancel, {once: true});
+      // Le navigateur peut ralentir les minuteries du portail en arrière-plan.
+      // Les deux fenêtres réveillent la même promesse, sans doubler la requête.
+      const timers = paymentWindow && paymentWindow !== window ? [window, paymentWindow] : [window];
+      const stop = timers.map(host => host.clearTimeout.bind(host, host.setTimeout(finish, delay)));
+      function finish() {
+        signal.removeEventListener('abort', finish);
+        for (const clear of stop) clear();
+        if (signal.aborted) reject(Error('cancelled'));
+        else resolve();
+      }
+      signal.addEventListener('abort', finish, {once: true});
     });
   }
 
-  async function startCheckout(view, initial, onVerifying) {
+  async function startCheckout(view, initial, onVerifying, paymentWindow) {
     const viewSignal = view.controller.signal;
     const controller = new AbortController();
     const cancel = () => controller.abort();
@@ -125,14 +131,13 @@
     if (viewSignal.aborted) cancel();
     const timer = setTimeout(cancel, verificationLimit);
     let input = initial;
-    let verifying = false;
     try {
       while (true) {
         const result = await request(view, input, controller.signal);
         if (result.retryAfterMs) {
-          if (!verifying) onVerifying(verifyingMessage);
-          verifying = true;
-          await waitForRetry(result.retryAfterMs, controller.signal);
+          onVerifying(verifyingMessage, result.retryAfterMs);
+          await waitForRetry(result.retryAfterMs, controller.signal, paymentWindow);
+          onVerifying(verifyingMessage, 0);
           continue;
         }
         if (!result.previousIntentId) return result;
@@ -163,24 +168,29 @@
   const back = dialog.querySelector('[data-paypal-support-close]');
   const requests = new Map();
   let activeView;
+  let returningView;
+  let lastRead;
   let newTab = false;
+  let features = '';
 
   function reset() {
     activeView?.controller.abort();
     activeView = null;
     confirm.disabled = false;
+    delete status.dataset.verifying;
     status.textContent = '';
   }
 
-  function createView() {
+  function createView(returningOwner) {
     const siteAuth = endpoint === portalEndpoint ? window.DEADELUSTV_AUTH : null;
     const gameAuth = endpoint === gameEndpoint ? window.TCGAuth : null;
     const view = {endpoint, siteAuth, auth: siteAuth ?? gameAuth, controller: new AbortController(), requests};
-    view.isOpen = () => activeView === view && dialog.open;
+    view.isOpen = () => (activeView === view && dialog.open) || returningView === view;
     view.current = () => view.isOpen() && (siteAuth
       ? window.DEADELUSTV_AUTH === siteAuth && (!siteAuth.userId || siteAuth.userId === view.owner)
       : window.TCGAuth === gameAuth && gameAuth?.user?.id === view.owner && gameAuth?.client === view.client);
-    activeView = view;
+    if (returningOwner) view.owner = returningOwner;
+    else activeView = view;
     return view;
   }
 
@@ -194,25 +204,66 @@
     if (session?.error || (view.owner && view.owner !== owner)) throw Error('session');
     view.owner = owner;
     if (!uuid.test(owner ?? '')) return null;
+    lastRead = {owner, at: Date.now()};
     const {state} = await request(view, {action: 'state'});
     return {state, token: session.data.session.access_token, preparedAt: Date.now()};
   }
 
-  // Réserver l’onglet pendant le clic, avant les vérifications asynchrones.
-  function reserveTab() {
-    const tab = window.open('about:blank', '_blank');
+  function popupFeatures() {
+    // Le jeu intégré confie le retour de paiement au portail.
+    if (window.top !== window.self || window.matchMedia?.('(pointer: coarse)').matches) return '';
+    const {availWidth, availHeight, availLeft = 0, availTop = 0} = window.screen ?? {};
+    if (!(availWidth >= 900 && availHeight >= 600)) return '';
+    const width = 500;
+    const height = Math.min(700, availHeight - 80);
+    const center = (start, size, offset, available, length) =>
+      Math.max(offset, Math.min(offset + available - length,
+        Math.round((start ?? offset) + ((size || available) - length) / 2)));
+    const left = center(window.screenX, window.outerWidth, availLeft, availWidth, width);
+    const top = center(window.screenY, window.outerHeight, availTop, availHeight, height);
+    return 'popup=yes,resizable=yes,scrollbars=yes,width=' + width + ',height=' + height
+      + ',left=' + left + ',top=' + top;
+  }
+
+  // Ouvrir pendant le clic, avant les vérifications asynchrones.
+  function reservePaymentWindow(features) {
+    const tab = features ? window.open('about:blank', '_blank', features) : window.open('about:blank', '_blank');
     if (!tab || tab.closed) throw Error('blocked');
     tab.opener = null;
     const doc = tab.document;
     doc.documentElement.lang = 'fr';
     doc.title = 'Soutenir le site · DeadelusTV';
-    doc.body.textContent = 'Préparation de PayPal…';
+    const main = doc.createElement('main');
+    const title = doc.createElement('h1');
+    title.textContent = 'Soutenir le site';
+    const note = doc.createElement('p');
+    note.textContent = verifyingMessage;
+    note.setAttribute('role', 'status');
+    const next = doc.createElement('p');
+    const spinner = doc.createElement('span');
+    spinner.setAttribute('aria-hidden', 'true');
+    Object.assign(spinner.style, {
+      display: 'block', margin: '1.5rem auto', width: '2rem', height: '2rem',
+      border: '4px solid #91ddff40', borderTopColor: '#91ddff', borderRadius: '50%'
+    });
+    main.append(title, spinner, note, next);
+    doc.body.append(main);
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      spinner.animate?.([{transform: 'rotate(0)'}, {transform: 'rotate(1turn)'}], {duration: 850, iterations: Infinity});
+    }
+    Object.assign(main.style, {textAlign: 'center', padding: '1.5rem', maxWidth: '30rem'});
+    Object.assign(title.style, {fontSize: '1.4rem', margin: '0'});
+    note.style.color = '#f1f1f2';
+    next.style.fontSize = '.95rem';
     Object.assign(doc.body.style, {
       margin: '0', minHeight: '100vh', display: 'grid', placeItems: 'center',
       background: '#101114', color: '#e8c782', font: '1.1rem system-ui, sans-serif'
     });
 
-    // Si la personne a quitté cet onglet, ne pas le rediriger ni le fermer.
+    const host = doc.defaultView ?? window.document.defaultView;
+    const stopCountdown = host.clearInterval.bind(host);
+    let countdown;
+    // Ne jamais rediriger ou fermer une fenêtre si la personne a déjà changé de page.
     function waiting() {
       try { return !tab.closed && tab.document === doc && tab.location.href === 'about:blank'; }
       catch { return false; }
@@ -222,7 +273,25 @@
         if (!waiting()) throw Error('closed');
         return tab;
       },
-      close() { if (waiting()) tab.close(); }
+      showCheck(message, delay) {
+        this.target();
+        stopCountdown(countdown);
+        if (note.textContent !== message) note.textContent = message;
+        next.textContent = '';
+        if (!delay) return;
+        const until = Date.now() + delay;
+        const tick = () => {
+          if (!waiting()) { stopCountdown(countdown); return; }
+          const seconds = Math.ceil((until - Date.now()) / 1000);
+          next.textContent = seconds > 0 ? 'Prochaine vérification automatique dans ' + seconds + ' s.' : '';
+        };
+        tick();
+        countdown = host.setInterval(tick, 1000);
+      },
+      close() {
+        stopCountdown(countdown);
+        if (waiting()) tab.close();
+      }
     };
   }
 
@@ -232,12 +301,24 @@
     const view = activeView ?? createView();
     view.paying = true;
     confirm.disabled = true;
-    status.textContent = 'Vérification de ton abonnement…';
+    status.dataset.verifying = '';
+    status.textContent = verifyingMessage;
     let pendingTab;
-    const closePending = () => pendingTab?.close();
+    const closePending = () => {
+      const current = pendingTab;
+      pendingTab = null;
+      current?.close();
+    };
     try {
-      if (newTab) {
-        pendingTab = reserveTab();
+      if (features || newTab) {
+        pendingTab = reservePaymentWindow(features);
+        // Une fermeture manuelle pendant l’attente doit libérer le bouton immédiatement.
+        pendingTab.target().addEventListener?.('pagehide', () => {
+          if (!pendingTab || !view.isOpen()) return;
+          pendingTab = null;
+          reset();
+          status.textContent = closedMessage;
+        }, {once: true});
         view.controller.signal.addEventListener('abort', closePending, {once: true});
       }
       let prepared = await view.preparation;
@@ -260,7 +341,9 @@
         return;
       }
       if (!view.current()) return;
-      const result = await startCheckout(view, input, message => { status.textContent = message; });
+      const result = await startCheckout(view, input, (message, delay) => {
+        pendingTab?.showCheck(message, delay);
+      }, pendingTab ? target.document.defaultView : undefined);
       const approval = approvalFor(result.state, result.payload);
       if (!view.current()) return;
       if (!approval) throw Error('unavailable');
@@ -272,8 +355,8 @@
       }
     } catch (error) {
       if (view.isOpen()) {
-        if (error.message === 'blocked') status.textContent = 'Autorise l’ouverture d’un nouvel onglet sur ce site, puis réessaie.';
-        else if (error.message === 'closed') status.textContent = 'L’onglet de paiement a été fermé. Tu peux réessayer.';
+        if (error.message === 'blocked') status.textContent = 'Autorise les fenêtres pop-up sur ce site, puis réessaie.';
+        else if (error.message === 'closed') status.textContent = closedMessage;
         else if (error.message === 'pending') status.textContent = pendingMessage;
         else if (error.message === 'session') status.textContent = 'Ta session a changé. Reconnecte-toi avec Twitch pour continuer.';
         else if (error.message === 'review') status.textContent = 'L’état de ta demande a changé. Réessaie pour le vérifier.';
@@ -282,6 +365,7 @@
     } finally {
       view.controller.signal.removeEventListener('abort', closePending);
       closePending();
+      if (activeView === view) delete status.dataset.verifying;
       if (view.isOpen()) {
         activeView = null;
         confirm.disabled = false;
@@ -289,17 +373,66 @@
     }
   }
 
+  function signedInOwner() {
+    return endpoint === portalEndpoint ? window.DEADELUSTV_AUTH?.userId : window.TCGAuth?.user?.id;
+  }
+
+  // Reuse only the request keys already written by a confirmed checkout in this tab.
+  function hasCheckoutAttempt(owner) {
+    try {
+      const storage = window.sessionStorage;
+      const prefix = 'tcg:paypal:monthly:' + owner + ':';
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        const [action, previous] = key.slice(prefix.length).split(':');
+        if ((action === 'start' || action === 'restart') && (previous === 'initial' || uuid.test(previous))
+            && uuid.test(storage.getItem(key))) return true;
+      }
+    } catch { /* Storage is optional. The dialog still checks the account at opening. */ }
+    return false;
+  }
+
+  function prepareOnReturn() {
+    const owner = signedInOwner();
+    if (returningView && returningView.owner !== owner) {
+      returningView.controller.abort();
+      returningView = null;
+    }
+    if (!uuid.test(owner ?? '') || dialog.open || returningView || window.document.hidden
+        || window.top !== window.self || !hasCheckoutAttempt(owner)) return;
+    if (lastRead?.owner === owner && Date.now() - lastRead.at < 120000) return;
+
+    // One account read on return, no polling. Never carry a response across accounts.
+    const view = createView(owner);
+    returningView = view;
+    view.preparation = readAccountState(view).catch(() => null).finally(() => {
+      if (returningView === view) returningView = null;
+    });
+  }
+
+  window.addEventListener(endpoint === portalEndpoint ? 'deadelustv:auth-change' : 'tcg:auth-change', prepareOnReturn);
+  window.document.addEventListener('visibilitychange', prepareOnReturn);
+  prepareOnReturn();
+
   window.document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-paypal-support-open]');
     if (!trigger || trigger.disabled || dialog.open) return;
     reset();
+    features = popupFeatures();
     newTab = endpoint === portalEndpoint && trigger.hasAttribute('data-paypal-new-tab');
-    if (newTab) confirm.setAttribute('aria-label', 'Soutenir (nouvel onglet)');
+    if (features) confirm.setAttribute('aria-label', 'Soutenir (nouvelle fenêtre)');
+    else if (newTab) confirm.setAttribute('aria-label', 'Soutenir (nouvel onglet)');
     else confirm.removeAttribute('aria-label');
     dialog.showModal();
     back.focus();
-    const view = createView();
-    view.preparation = readAccountState(view).catch(() => null);
+    if (returningView && returningView.owner === signedInOwner()) {
+      activeView = returningView;
+      returningView = null;
+    } else {
+      const view = createView();
+      view.preparation = readAccountState(view).catch(() => null);
+    }
   });
   back.addEventListener('click', () => { reset(); dialog.close(); });
   confirm.addEventListener('click', () => { if (!confirm.disabled) void pay(); });

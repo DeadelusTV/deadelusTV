@@ -257,10 +257,13 @@ function supportPage({blocked = false} = {}) {
  const s = page({hash: '#phasmophobia', search: '?scope=fictitious'});
  const opens = [], actions = [], posts = [];
  const open = s.w.open;
- s.w.open = (url, target) => {
-  opens.push([url, target]);
+ s.w.open = (url, target, ...options) => {
+  opens.push([url, target, ...options]);
   if (blocked) return null;
   const tab = open(url, target);
+  const events = new s.w.EventTarget();
+  tab.addEventListener = events.addEventListener.bind(events);
+  tab.leave = () => { tab.close(); events.dispatchEvent(new s.w.Event('pagehide')); };
   tab.opener = s.w;
   tab.document = s.d.implementation.createHTMLDocument();
   tab.sessionStorage.getItem = key => tab.sessionStorage.get(key) ?? null;
@@ -327,6 +330,133 @@ for (const selector of ['.footer-support', '.floating-support']) {
  });
 }
 
+for (const coarse of [false, true]) {
+ test('PayPal uses a centered desktop popup or a normal tab on touch screens (coarse=' + coarse + ')', async () => {
+  const s = supportPage();
+  try {
+   Object.defineProperty(s.w, 'screen', {value: {availWidth: 1600, availHeight: 900, availLeft: 0, availTop: 0}});
+   Object.assign(s.w, {outerWidth: 1200, outerHeight: 800, screenX: 100, screenY: 40});
+   s.w.matchMedia = query => ({matches: coarse && query.includes('pointer: coarse')});
+   const status = s.dialog.querySelector('[data-paypal-support-status]');
+   s.d.querySelector('.floating-support').click();
+   assert.equal(s.opens.length, 0);
+   assert.ok(!status.hasAttribute('data-verifying'));
+   assert.equal(s.confirm.getAttribute('aria-label'), coarse ? 'Soutenir (nouvel onglet)' : 'Soutenir (nouvelle fenêtre)');
+   s.confirm.click();
+   s.confirm.click();
+   const features = 'popup=yes,resizable=yes,scrollbars=yes,width=500,height=700,left=450,top=90';
+   assert.deepEqual(s.opens, [coarse ? ['about:blank', '_blank'] : ['about:blank', '_blank', features]]);
+   assert.ok(status.hasAttribute('data-verifying'));
+   assert.match(status.textContent, /Vérification.*environ 20 secondes/);
+   const child = s.windows[0];
+   assert.equal(child.opener, null);
+   assert.equal(child.document.querySelector('[role="status"]').textContent, status.textContent);
+   await until(() => s.posts.length);
+   assert.deepEqual(s.actions, ['state', 'start']);
+   assert.equal(s.posts.length, 1);
+   assert.equal(s.posts[0].document, child.document);
+   assert.equal(s.dialog.open, false);
+   assert.ok(!status.hasAttribute('data-verifying'));
+  } finally { s.close(); }
+ });
+}
+
+test('only a returning owner with a prior checkout in this tab prepares PayPal before opening the dialog', async () => {
+ const s = supportPage();
+ try {
+  const change = () => s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  const storage = s.w.sessionStorage;
+  const prefix = 'tcg:paypal:monthly:';
+  storage.setItem(prefix + ids.onlyA + ':start:initial', ids.a);
+  storage.setItem(prefix + s.actor + ':cancel:' + ids.b, ids.a);
+  change();
+  await tick();
+  assert.equal(s.actions.length, 0);
+  storage.setItem(prefix + s.actor + ':start:initial', ids.b);
+  change();
+  change();
+  await until(() => s.actions.length > 0);
+  await tick();
+  change();
+  await tick();
+  assert.deepEqual(s.actions, ['state']);
+  assert.equal(s.dialog.open, false);
+  assert.equal(s.opens.length, 0);
+  assert.equal(s.posts.length, 0);
+ } finally { s.close(); }
+});
+
+test('the dialog shares a returning account read in flight and still requires confirmation', async () => {
+ const s = supportPage();
+ try {
+  s.w.sessionStorage.setItem('tcg:paypal:monthly:' + s.actor + ':restart:' + ids.a, ids.b);
+  s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  s.d.querySelector('.footer-support').click();
+  await tick();
+  assert.deepEqual(s.actions, ['state']);
+  assert.equal(s.opens.length, 0);
+  s.confirm.click();
+  await until(() => s.posts.length);
+  assert.deepEqual(s.actions, ['state', 'start']);
+  assert.equal(s.opens.length, 1);
+ } finally { s.close(); }
+});
+
+test('the payment tab shows the server retry delay and stops waiting when cancelled', async () => {
+ const s = supportPage();
+ const respond = s.w.fetch;
+ let timer;
+ const originalInterval = s.w.setInterval;
+ s.w.setInterval = (fn, delay) => (timer = originalInterval(fn, delay));
+ const clear = s.w.clearInterval;
+ s.w.clearInterval = id => { clear(id); if (id === timer) timer = null; };
+ s.w.fetch = (url, options) => JSON.parse(options.body).action === 'state' ? respond(url, options)
+  : Promise.resolve({status: 202, json: async () => ({checkout: 'verifying', retryAfterMs: 13500})});
+ try {
+  s.d.querySelector('.footer-support').click();
+  s.confirm.click();
+  const tab = s.windows[0];
+  await until(() => tab.document.body.textContent.includes('14 s.'));
+  const status = s.dialog.querySelector('[data-paypal-support-status]');
+  assert.match(tab.document.querySelector('[role="status"]').textContent, /Vérification de ta demande.*environ 20 secondes/);
+  assert.ok(status.hasAttribute('data-verifying'));
+  assert.ok(timer);
+  s.dialog.querySelector('[data-paypal-support-close]').click();
+  assert.equal(tab.closed, true);
+  assert.ok(!status.hasAttribute('data-verifying'));
+  assert.equal(timer, null);
+  assert.equal(s.posts.length, 0);
+ } finally { s.close(); }
+});
+
+test('closing the child window during verification enables another attempt immediately', async () => {
+ const s = supportPage();
+ const respond = s.w.fetch;
+ let signal;
+ s.w.fetch = (url, opts) => {
+  if (JSON.parse(opts.body).action === 'state') return respond(url, opts);
+  signal = opts.signal;
+  return Promise.resolve({status: 202, json: async () => ({checkout: 'verifying', retryAfterMs: 20000})});
+ };
+ try {
+  s.d.querySelector('.footer-support').click();
+  s.confirm.click();
+  await until(() => s.windows[0].document.body.textContent.includes('20 s.'));
+  s.windows[0].leave();
+  assert.ok(signal.aborted);
+  assert.ok(!s.confirm.disabled);
+  const status = s.dialog.querySelector('[data-paypal-support-status]');
+  assert.ok(!status.hasAttribute('data-verifying'));
+  assert.match(status.textContent, /fermée/);
+  s.w.fetch = respond;
+  s.confirm.click();
+  await until(() => s.posts.length);
+  assert.equal(s.windows.length, 2);
+  assert.equal(s.posts.length, 1);
+  assert.equal(s.posts[0].document, s.windows[1].document);
+ } finally { s.close(); }
+});
+
 test('a blocked PayPal tab leaves the portal available for retry without starting checkout', async () => {
  const s = supportPage({blocked: true});
  try {
@@ -337,7 +467,9 @@ test('a blocked PayPal tab leaves the portal available for retry without startin
   assert.deepEqual(s.opens, [['about:blank', '_blank']]);
   assert.ok(s.dialog.open);
   assert.equal(s.confirm.disabled, false);
-  assert.ok(s.dialog.querySelector('[data-paypal-support-status]').textContent.trim());
+  const status = s.dialog.querySelector('[data-paypal-support-status]');
+  assert.match(status.textContent, /Autorise/);
+  assert.ok(!status.hasAttribute('data-verifying'));
   assert.ok(!s.actions.includes('start'));
   assert.equal(s.posts.length, 0);
   assert.equal(s.w.location.href, initial);

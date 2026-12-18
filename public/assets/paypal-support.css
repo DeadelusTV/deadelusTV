@@ -144,6 +144,39 @@
   margin-top: 5px;
 }
 
+.paypal-support-dialog [data-paypal-support-status][data-verifying] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #4986b5;
+  border-radius: 10px;
+  background: #102e48;
+  color: #f3fbff;
+  font-weight: 600;
+}
+
+.paypal-support-dialog [data-paypal-support-status][data-verifying]::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #91ddff40;
+  border-top-color: #91ddff;
+  border-radius: 50%;
+  animation: paypal-verification .85s linear infinite;
+}
+
+@keyframes paypal-verification {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paypal-support-dialog [data-paypal-support-status][data-verifying]::before {
+    animation: none;
+  }
+}
+
 .paypal-support-dialog [data-paypal-support-status]:empty {
   margin: 0;
 }
