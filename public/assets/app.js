@@ -36,6 +36,57 @@ $$('.community-discord-link').forEach(link => {
   });
 });
 
+// Mesurer la zone fixe plutôt que la carte qui pivote sous le pointeur.
+(() => {
+  const slots = $$('.universe-slot');
+  if (!slots.length) return;
+  const motion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  let active = null, frame = 0, x, y;
+
+  function reset() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    active?.classList.remove('is-tilting');
+    active = null;
+  }
+
+  function paint() {
+    frame = 0;
+    const {left, top, width, height} = active.getBoundingClientRect();
+    if (!width || !height) return reset();
+    active.style.setProperty('--universe-x', Math.max(0, Math.min(1, (x - left) / width)));
+    active.style.setProperty('--universe-y', Math.max(0, Math.min(1, (y - top) / height)));
+    active.classList.add('is-tilting');
+  }
+
+  function schedule() {
+    if (active && !frame) frame = requestAnimationFrame(paint);
+  }
+
+  function follow(event) {
+    if (event.pointerType !== 'mouse' || !motion.matches) return;
+    if (active !== event.currentTarget) {
+      reset();
+      active = event.currentTarget;
+    }
+    x = event.clientX;
+    y = event.clientY;
+    schedule();
+  }
+
+  for (const slot of slots) {
+    slot.addEventListener('pointerenter', follow);
+    slot.addEventListener('pointermove', follow);
+    slot.addEventListener('pointerleave', reset);
+    slot.addEventListener('pointercancel', reset);
+  }
+  window.addEventListener('scroll', schedule, {passive: true});
+  window.addEventListener('resize', schedule);
+  window.addEventListener('blur', reset);
+  window.addEventListener('hashchange', reset);
+  motion.addEventListener('change', reset);
+})();
+
 const nav=$('#main-nav'), menu=$('.menu-toggle');
 function closeMenu(){nav.classList.remove('is-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Ouvrir le menu');}
 menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';nav.classList.toggle('is-open',open);menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Fermer le menu':'Ouvrir le menu');});

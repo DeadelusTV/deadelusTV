@@ -233,6 +233,34 @@ test('stock, XP and live use each explicit DCG and preserve unknown live states'
 test('profile home preserves detailed Pass and four personal statistics with evidence period',async()=>{const s=page({hash:'#tcg/mon-compte'});try{await until(()=>s.d.querySelectorAll('.portal-stat-card').length===4);assert.equal(s.d.querySelectorAll('[data-general-xp]').length,1);assert.equal(s.passes.at(-1).opts.view,'details');assert.match(s.d.querySelector('[data-portal-stats]').textContent,/12|120/);assert.match(s.d.querySelector('[data-portal-stats]').textContent,/depuis le/);assert.ok(s.calls.some(c=>c.name==='tcg_portal_stats'));}finally{s.close();}});
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
+test('home universe cards follow only the mouse and reset even when a frame is pending', async () => {
+  const s = page({hash: '#accueil'});
+  try {
+    const slots = [...s.d.querySelectorAll('.universe-slot')];
+    assert.equal(slots.length, 4);
+    const frame = () => new Promise(resolve => s.w.requestAnimationFrame(resolve));
+    const move = (slot, pointerType) => slot.dispatchEvent(new s.w.PointerEvent('pointermove', {
+      pointerType, clientX: 250, clientY: 150
+    }));
+    for (const slot of slots) {
+      slot.getBoundingClientRect = () => ({left: 100, top: 50, width: 200, height: 400});
+      move(slot, 'touch');
+      await frame();
+      assert.equal(s.d.querySelector('.is-tilting'), null);
+      move(slot, 'mouse');
+      await frame();
+      assert.deepEqual([...s.d.querySelectorAll('.is-tilting')], [slot]);
+      assert.equal(slot.style.getPropertyValue('--universe-x'), '0.75');
+      assert.equal(slot.style.getPropertyValue('--universe-y'), '0.25');
+      move(slot, 'mouse');
+      slot.dispatchEvent(new s.w.PointerEvent('pointerleave', {pointerType: 'mouse'}));
+      await frame();
+      assert.equal(s.d.querySelector('.is-tilting'), null);
+    }
+    assert.deepEqual(s.errors, []);
+  } finally { s.close(); }
+});
+
 test('footer and floating social links announce and isolate the new tab', () => {
  const s = page({hash: '#phasmophobia'});
  try {
