@@ -1,3 +1,17 @@
+## Menu Mon compte — 19 décembre 2026
+
+**Développé et testé localement** sur `codex/menu-profil-gestion`, depuis `developpement/tcg-attente` (`8bace2c`). Publication sur TEST autorisée le 19 décembre. Vérification avec un compte habilité en attente.
+
+« Mes demandes » reste dans le profil avec le nombre de réponses personnelles non lues. Plusieurs accès ouvrent « Espace de gestion ». Le volet présente uniquement les rubriques autorisées. Un seul accès reste direct et les visiteurs sans droit de gestion ne voient aucun raccourci de gestion.
+
+- **Phasmophobia** regroupe « Actualités » et « Carnet & Tips ».
+- **Crew’mong Us** propose « Gestion » ou « Saisie » selon le rôle.
+- **Site** propose « Demandes reçues », anciennement « Administration du site ». Le compteur reprend les nouvelles demandes et les réponses des joueurs.
+
+Les deux anciens raccourcis « Connexion Admin dédiée » et « Administration DCG » sont retirés du HTML et du script du compte, ainsi que l’appel à `tcg_is_admin` réservé à leur affichage. La connexion Admin directe reste indépendante. Les droits ne changent pas.
+
+Les tests locaux avec données fictives couvrent notamment les changements de compte et de permissions. Le parcours a été vérifié dans Chrome à la souris, au clavier et en simulation tactile. Après publication sur TEST, vérifier l’absence des deux liens dans le DOM hors connexion et avec un compte habilité, l’accès direct à l’administration dédiée et les deux parcours de demandes.
+
 **28 novembre 2026 — correction P1/P2 Admin qualifiée localement.** La connexion et les outils Admin sont désormais préparés sur une origine dédiée, proposée pour un Worker TEST distinct. Les menus Pages ne transmettent aucune session. Les tests concernés du site et la qualification Chrome multi-origines passent ; détails dans TCG docs/ADMIN_TEST_ORIGIN_ISOLATION.md et manifeste coordonné. Aucun site publié ou réglage distant modifié ; retenues Cloudflare/OVH, session Viewer et autres modules préservés. Les deux droits historiques restent conservés et les deux nouveaux accès ne sont pas déclarés opérationnels.
 
 **27 novembre 2026 — connexion Admin dédiée développée localement, publication retenue.** Page Pages TEST admin/dcg-auth.html, e-mail/mot de passe, confirmation par code, TOTP et statut serveur. Client/stockage/broker Admin distincts du Viewer ; déconnexions indépendantes, F5, réponses tardives et pannes qualifiés. Le mode vue Streamer conserve l’identité Admin sans propriété Twitch. Additif MFA serveur et modèle e-mail TEST préparés dans TCG, aucun réglage distant, attribution ou publication. Deux Admin historiques et anciens raccordements conservés. CI étendue aux tests Admin, assertion de cache du seul broker mise à jour ; autres modules et retenues npm/compilation Pages/OVH intacts. Branche codex/admin-dedicated-auth, destination future developpement/tcg-attente, aucun upstream vers main. Bilan/manifeste coordonnés : docs/ADMIN_TEST_DEDICATED_AUTH.md et docs/manifests/ADMIN_TEST_DEDICATED_AUTH.json dans TCG. Le compte Auth réel de Yekelle n’est pas encore un accès Admin validé ; Deadelus peut suivre ultérieurement. Les états suivants restent l’historique.

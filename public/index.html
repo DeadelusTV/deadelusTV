@@ -13,7 +13,7 @@
 <title>DeadelusTV — Le repaire de la communauté</title>
 <link rel="icon" href="assets/logo-chaine.webp" type="image/webp">
 <link rel="stylesheet" href="assets/styles.css?rev=relief-mes-dcg-1">
-<link rel="stylesheet" href="assets/site-auth.css?rev=fondu-compte-1">
+<link rel="stylesheet" href="assets/site-auth.css?rev=volet-compte-1">
 <link rel="stylesheet" href="assets/contact-centre.css?rev=admin-panel-1">
 <link rel="stylesheet" href="assets/legal.css?rev=pied-de-page-centre-1">
 <link rel="stylesheet" href="modules/phasmophobia/style.css">
@@ -23,7 +23,7 @@
 <script src="modules/phasmophobia/module.js?rev=liens-meme-onglet-1" defer></script>
 <script src="modules/phasmophobia/journal-bridge.js?v=20261115.2" defer></script>
 <script src="modules/phasmophobia/news.js?v=relief-news-1" defer></script>
-<script src="assets/site-auth.js?rev=fondu-compte-1" defer></script>
+<script src="assets/site-auth.js?rev=volet-compte-1" defer></script>
 <link rel="stylesheet" href="assets/daily-pass.css?v=pass-lisere-2">
 
 <script src="modules/phasmophobia/news-access.js?rev=supabase-vps-1" defer></script>
@@ -95,20 +95,57 @@
       <span class="site-account-toggle-label">Compte</span>
     </button>
     <div id="site-account-menu" class="site-account-menu" hidden>
-      <p class="site-account-title">Mon compte</p>
-      <p class="site-account-status" id="site-account-status" aria-live="polite">Non connecté</p>
-      <a id="site-account-news-link" class="site-account-link"
-         href="modules/phasmophobia/editor-private.html" hidden>Gérer les actualités Phasmo</a>
-      <a id="site-account-journal-link" class="site-account-link"
-         href="modules/phasmophobia/journal-editor.html" hidden>Gérer le carnet</a>
-      <a id="site-account-crew-link" class="site-account-link"
-         href="#crewmongus/admin" hidden>Gestion Crew’mong Us</a>
-      <a id="site-account-admin-login" class="site-account-link" href="https://dcg-admin-test.yekelle-boulet.workers.dev/admin-auth.html" target="_blank" rel="noopener" hidden>Connexion Admin dédiée</a>
-      <a id="site-account-dcg-admin-link" class="site-account-link" href="https://dcg-admin-test.yekelle-boulet.workers.dev/admin-auth.html" target="_blank" rel="noopener noreferrer" hidden>Administration DCG</a>
-      <a class="site-account-link" href="#mes-demandes" data-contact-mine-open hidden>Mes demandes <span data-contact-unread hidden></span></a>
-      <a class="site-account-link" href="admin/access-center.html" data-contact-admin-open hidden>Administration du site</a>
-      <button id="site-account-signin" class="site-account-action" type="button">Connexion Twitch</button>
-      <button id="site-account-signout" class="site-account-action" type="button" hidden>Se déconnecter</button>
+      <div id="site-account-home">
+        <p class="site-account-title">Mon compte</p>
+        <p class="site-account-status" id="site-account-status" aria-live="polite">Non connecté</p>
+        <a class="site-account-link" href="#mes-demandes" data-contact-mine-open hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg>
+          Mes demandes <span data-contact-unread hidden></span>
+        </a>
+        <button id="site-account-manage" class="site-account-action" type="button" aria-controls="site-account-tools" aria-expanded="false" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>
+          Espace de gestion <span data-account-pending hidden></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div id="site-account-tools" hidden>
+        <button id="site-account-back" class="site-account-action" type="button" aria-label="Retour à Mon compte depuis l’espace de gestion">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg> Espace de gestion
+        </button>
+        <section hidden>
+          <h3>Phasmophobia</h3>
+          <a id="site-account-news-link" class="site-account-link" href="modules/phasmophobia/editor-private.html" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6H2v13a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V3H6v16a2 2 0 0 1-2 2M10 7h7m-7 5h7m-7 5h4"/></svg>
+            <span>Actualités<span class="site-account-context"> Phasmo</span></span>
+          </a>
+          <a id="site-account-journal-link" class="site-account-link" href="modules/phasmophobia/journal-editor.html" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12M9 3v14m4-9h3"/></svg>
+            <span>Carnet &amp; Tips<span class="site-account-context"> Phasmo</span></span>
+          </a>
+        </section>
+        <section hidden>
+          <h3>Crew’mong Us</h3>
+          <a id="site-account-crew-link" class="site-account-link" href="#crewmongus/admin" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-1a6 6 0 0 1 12 0v1M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M16 4a4 4 0 0 1 0 7m1 3a5 5 0 0 1 4 5v1"/></svg>
+            <span><span data-account-crew-label>Gestion</span><span class="site-account-context"> Crew’mong Us</span></span>
+          </a>
+        </section>
+        <section hidden>
+          <h3>Site</h3>
+          <a class="site-account-link" href="admin/access-center.html" data-contact-admin-open hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5"/></svg>
+            Demandes reçues <span data-account-pending hidden></span>
+          </a>
+        </section>
+      </div>
+      <div id="site-account-session">
+        <button id="site-account-signin" class="site-account-action" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 4h7v16h-7M3 12h13m-5-5 5 5-5 5"/></svg> Connexion Twitch
+        </button>
+        <button id="site-account-signout" class="site-account-action" type="button" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4H4v16h7M9 12h12m-5-5 5 5-5 5"/></svg> Se déconnecter
+        </button>
+      </div>
       <p id="site-account-note" class="site-account-note" role="status" hidden></p>
     </div>
   </div>

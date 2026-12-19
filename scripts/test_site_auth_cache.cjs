@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'), assert=require('node:assert/strict');
 const {fixture,tick,deferred}=require('./helpers/site-auth-fixture.cjs');
-const all={phasmo_news_editors:true,phasmo_journal_editors:true,crew:'admin',admin:true,staff:true};
+const all={phasmo_news_editors:true,phasmo_journal_editors:true,crew:'admin',staff:true};
 function scenario(name,options,run){test(name,async()=>{const p=fixture(options);try{await run(p);}finally{p.close();}});}
 const visible=(p,kind)=>!p.$('site-account-'+kind+'-link').hidden;
 const count=(p,name)=>p.calls.filter(c=>c.name===name).length;
@@ -20,23 +20,23 @@ for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; bloc
   assert.equal(p.api.userId,null);assert.equal(p.$('site-account-signin').hidden,false);
 });
 for(const [name,rights,expected] of [
-  ['viewer',{},[false,false,false,false]],
-  ['News editor',{phasmo_news_editors:true},[true,false,false,false]],
-  ['News admin',{phasmo_news_admins:true},[true,false,false,false]],
-  ['Carnet editor',{phasmo_journal_editors:true},[false,true,false,false]],
-  ['Carnet admin',{phasmo_journal_admins:true},[false,true,false,false]],
-  ['Crew helper',{crew:'helper'},[false,false,true,false]],
-  ['Crew admin',{crew:'admin'},[false,false,true,false]],
-  ['cumulative permissions',all,[true,true,true,true]]
+  ['viewer',{},[false,false,false]],
+  ['News editor',{phasmo_news_editors:true},[true,false,false]],
+  ['News admin',{phasmo_news_admins:true},[true,false,false]],
+  ['Carnet editor',{phasmo_journal_editors:true},[false,true,false]],
+  ['Carnet admin',{phasmo_journal_admins:true},[false,true,false]],
+  ['Crew helper',{crew:'helper'},[false,false,true]],
+  ['Crew admin',{crew:'admin'},[false,false,true]],
+  ['cumulative permissions',all,[true,true,true]]
 ]) scenario(name+' retains independent permissions',{rights},async p=>{
   await p.api.refresh();
-  assert.deepEqual(['news','journal','crew','dcg-admin'].map(k=>visible(p,k)),expected);
+  assert.deepEqual(['news','journal','crew'].map(k=>visible(p,k)),expected);
   assert.equal(p.api.userId,'alice');
   if(rights.crew){assert.equal(p.$('site-account-crew-link').hash,rights.crew==='admin'?'#crewmongus/admin':'#crewmongus/entry');}
 });
 
 scenario('saved session preloads; ten reopenings do no work and preserve avatar, support and notifications',{stored:true,rights:all,contact:true},async p=>{
-  await tick();assert.equal(p.api.userId,'alice');assert.equal(p.permissionsCount(),6);
+  await tick();assert.equal(p.api.userId,'alice');assert.equal(p.permissionsCount(),5);
   const avatar=p.$('site-account-toggle').querySelector('img'), calls=p.calls.length;
   const supportCalls=count(p,'site_support_access');
   const mine=p.w.document.querySelector('[data-contact-mine-open]');
@@ -54,8 +54,8 @@ scenario('rapid clicks and explicit concurrent refreshes share one verification;
   const first=p.api.refresh();await tick();
   for(let i=0;i<20;i++)p.click();
   const second=p.api.refresh();assert.equal(first,second);
-  await tick();assert.equal(p.permissionsCount(),6);assert.equal(count(p,'user'),1);
-  assert.equal(visible(p,'journal'),true);assert.equal(visible(p,'crew'),true);assert.equal(visible(p,'dcg-admin'),true);
+  await tick();assert.equal(p.permissionsCount(),5);assert.equal(count(p,'user'),1);
+  assert.equal(visible(p,'journal'),true);assert.equal(visible(p,'crew'),true);assert.equal(count(p,'tcg_is_admin'),0);
   wait.resolve({data:{enabled:true}});await first;
   assert.equal(visible(p,'news'),true);
 });
@@ -73,10 +73,10 @@ scenario('News tab shares an in-flight check and cached result with the menu',{r
 
 scenario('60-second expiry revalidates without clearing links; simulated revocation reaches both News surfaces',{rights:all},async p=>{
   await p.api.refresh();p.openNews();await tick();
-  await p.advance(59999);assert.equal(p.permissionsCount(),6);
+  await p.advance(59999);assert.equal(p.permissionsCount(),5);
   const wait=deferred();p.handlers.phasmo_news_editors=()=>wait.promise;
   p.rights({...all,phasmo_news_editors:false});
-  await p.advance(1);assert.equal(p.permissionsCount(),12);
+  await p.advance(1);assert.equal(p.permissionsCount(),10);
   assert.equal(visible(p,'news'),true);assert.equal(visible(p,'journal'),true);
   assert.equal(p.$('phasma-news-editor-link').hidden,false);
   wait.resolve({data:{enabled:false}});await tick();
@@ -86,15 +86,15 @@ scenario('60-second expiry revalidates without clearing links; simulated revocat
 
 scenario('explicit refresh bypasses a fresh cache, preserves avatar and applies revocation',{rights:all},async p=>{
   await p.api.refresh();const avatar=p.$('site-account-toggle').querySelector('img');
-  p.rights({});await p.api.refresh();assert.equal(p.permissionsCount(),12);
+  p.rights({});await p.api.refresh();assert.equal(p.permissionsCount(),10);
   assert.equal(visible(p,'news'),false);assert.equal(p.$('site-account-toggle').querySelector('img'),avatar);
 });
 
-for(const [service,kind] of [['phasmo_news_editors','news'],['phasmo_journal_editors','journal'],['crew:status','crew'],['tcg_is_admin','dcg-admin']]) {
+for(const [service,kind] of [['phasmo_news_editors','news'],['phasmo_journal_editors','journal'],['crew:status','crew']]) {
   scenario('isolated '+service+' failure closes only that display permission',{rights:all},async p=>{
     await p.api.refresh();p.handlers[service]=async()=>{throw Error('simulated outage');};
     await p.api.refresh();
-    for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),k!==kind,k);
+    for(const k of ['news','journal','crew'])assert.equal(visible(p,k),k!==kind,k);
   });
 }
 
@@ -102,7 +102,7 @@ scenario('network outage after expiry invalidates identity and all display permi
   await p.api.refresh();await tick();p.openNews();await tick();
   p.handlers.user=async()=>{throw Error('offline');};await p.advance(60000);
   assert.equal(p.api.userId,null);assert.equal(p.$('phasma-news-editor-link').hidden,true);
-  for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),false);
+  for(const k of ['news','journal','crew'])assert.equal(visible(p,k),false);
   assert.equal(p.w.document.querySelector('[data-contact-mine-open]').hidden,true);
 });
 
@@ -115,7 +115,7 @@ scenario('a stalled permission fails closed after 15 seconds and a late success 
 
 scenario('signout during all pending services hides immediately and rejects old results',{rights:all},async p=>{
   await p.api.refresh();p.openNews();await tick();const waits=[];
-  for(const name of ['phasmo_news_editors','phasmo_journal_editors','crew:status','tcg_is_admin']){
+  for(const name of ['phasmo_news_editors','phasmo_journal_editors','crew:status']){
     const wait=deferred();waits.push([name,wait]);p.handlers[name]=()=>wait.promise;
   }
   const pending=p.api.refresh();await tick();
@@ -126,11 +126,11 @@ scenario('signout during all pending services hides immediately and rejects old 
   const logout=p.api.signOut();
   assert.equal(p.api.userId,null);assert.equal(p.$('phasma-news-editor-link').hidden,true);
   assert.equal(explicitLogout,true);
-  for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),false);
+  for(const k of ['news','journal','crew'])assert.equal(visible(p,k),false);
   await logout;assert.equal(p.api.signingOut,false);
-  for(const [name,wait] of waits)wait.resolve(name==='tcg_is_admin'?{data:true}:name==='crew:status'?{role:'admin',expires_at:new Date(p.now+300000).toISOString()}:{data:{enabled:true}});
+  for(const [name,wait] of waits)wait.resolve(name==='crew:status'?{role:'admin',expires_at:new Date(p.now+300000).toISOString()}:{data:{enabled:true}});
   await pending;await tick();assert.equal(p.api.userId,null);
-  for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),false);
+  for(const k of ['news','journal','crew'])assert.equal(visible(p,k),false);
 });
 
 for(const sameUser of [false,true]) scenario('old response cannot restore access after '+(sameUser?'a new session of the same account':'an account change'),{rights:all},async p=>{
@@ -139,7 +139,7 @@ for(const sameUser of [false,true]) scenario('old response cannot restore access
   assert.equal(visible(p,'news'),false);assert.equal(p.api.userId,null);
   await p.advance(0);assert.equal(p.api.userId,sameUser?'alice':'bob');
   wait.resolve({data:{enabled:true}});await old;await tick();
-  assert.equal(visible(p,'news'),false);assert.equal(visible(p,'dcg-admin'),false);
+  assert.equal(visible(p,'news'),false);assert.equal(p.$('site-account-dcg-admin-link'),null);
 });
 
 scenario('token refresh forces a check and discards a pending old response',{rights:all},async p=>{
@@ -152,7 +152,7 @@ scenario('token refresh forces a check and discards a pending old response',{rig
 
 scenario('local session invalidation and expiry clear pending display immediately',{rights:all},async p=>{
   await p.api.refresh();p.expireIn(1000);await p.advance(0);await p.advance(1000);
-  assert.equal(p.api.userId,null);for(const k of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,k),false);
+  assert.equal(p.api.userId,null);for(const k of ['news','journal','crew'])assert.equal(visible(p,k),false);
 });
 
 scenario('Crew status expires independently; its display cache cannot issue or reuse a lease',{rights:{...all,crewTTL:1000}},async p=>{
@@ -173,17 +173,16 @@ scenario('concurrent Crew lease requests share only their action; force and leas
   delete p.handlers['crew:session'];await p.api.getCrewAccess({action:'session',force:true});assert.equal(count(p,'crew:session'),2);
 });
 
-for(const origin of ['https://www.deadelustv.com','https://deadelustv.pages.dev.evil.test']) scenario('DCG Admin origin restriction retained: '+origin,{rights:all,origin},async p=>{
-  await p.api.refresh();assert.equal(count(p,'tcg_is_admin'),0);assert.equal(visible(p,'dcg-admin'),false);
-  assert.equal(p.$('site-account-admin-login').hidden,true);
+for(const origin of ['https://www.deadelustv.com','https://deadelustv.pages.dev.evil.test']) scenario('no dedicated Admin shortcut on '+origin,{rights:all,origin},async p=>{
+  await p.api.refresh();assert.equal(count(p,'tcg_is_admin'),0);assert.equal(p.$('site-account-dcg-admin-link'),null);
+  assert.equal(p.$('site-account-admin-login'),null);
 });
 
 scenario('Twitch OAuth remains separate from dedicated Admin login',{rights:all},async p=>{
   await p.api.refresh();await p.api.signIn();const oauth=p.calls.find(c=>c.name==='oauth').args;
   assert.equal(oauth.provider,'twitch');assert.match(oauth.options.scopes,/user:read:moderated_channels/);
   assert.equal(oauth.options.skipBrowserRedirect,undefined);
-  const link=p.$('site-account-dcg-admin-link');assert.equal(new URL(link.href).pathname,'/admin-auth.html');
-  assert.equal(new URL(link.href).search,'');assert.equal(new URL(link.href).hash,'');assert.ok(link.rel.includes('noopener'));
+  assert.equal(p.$('site-account-menu').querySelector('a[href*="admin-auth"]'),null);
 });
 
 scenario('Twitch OAuth can use a reserved tab and keeps the return route there',{user:null},async p=>{
@@ -253,7 +252,7 @@ scenario('Crew discovers an unannounced identity change and clears every old sho
   const pending=p.api.getCrewAccess({action:'session'}),rejected=assert.rejects(pending,/session_changed/);await tick();
   p.silentChange('bob');wait.resolve({role:'admin',expires_at:new Date(p.now+300000).toISOString(),session:{access_token:'FICTION_ALICE'}});
   await rejected;assert.equal(p.api.userId,null);
-  for(const kind of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,kind),false);
+  for(const kind of ['news','journal','crew'])assert.equal(visible(p,kind),false);
 });
 
 scenario('successive failed retries cannot renew the 15-second stale allowance',{rights:all},async p=>{
@@ -295,7 +294,7 @@ scenario('01A: reopening an expired cache starts exactly one shared revalidation
   p.handlers.phasmo_news_editors=()=>wait.promise;p.click();
   const pending=p.api.ensureDisplayPermissions();
   for(let i=0;i<10;i++)assert.equal(p.api.ensureDisplayPermissions(),pending);
-  await tick();assert.equal(p.permissionsCount()-permissions,6);assert.equal(count(p,'user')-users,1);
+  await tick();assert.equal(p.permissionsCount()-permissions,5);assert.equal(count(p,'user')-users,1);
   wait.resolve({data:{enabled:true}});await pending;
 });
 
@@ -313,7 +312,7 @@ for(const event of ['pointerenter','focus']){
     assert.equal(menu.hidden,event==='focus');
     assert.equal(toggle.getAttribute('aria-expanded'),String(event==='pointerenter'));
     assert.equal(count(p,'user')-users,1);
-    assert.equal(p.permissionsCount()-permissions,6);
+    assert.equal(p.permissionsCount()-permissions,5);
 
     if(event==='focus')p.click();
     assert.equal(menu.hidden,false);
@@ -322,7 +321,7 @@ for(const event of ['pointerenter','focus']){
     await tick();
     assert.equal(visible(p,'news'),true);
     assert.equal(count(p,'user')-users,1);
-    assert.equal(p.permissionsCount()-permissions,6);
+    assert.equal(p.permissionsCount()-permissions,5);
   });
 }
 
@@ -362,7 +361,7 @@ scenario('the closing transition can reverse on either surface without a stale h
     await p.advance(500);
     assert.equal(menu.hidden,false);
     assert.equal(toggle.getAttribute('aria-expanded'),'false');
-    assert.equal(p.$('site-account-signin').inert,true);
+    assert.equal(p.$('site-account-session').inert,true);
 
     pointer(p,area,'pointerenter');
     transitions=[];
@@ -371,7 +370,7 @@ scenario('the closing transition can reverse on either surface without a stale h
     assert.equal(menu.hidden,false);
     assert.equal(menu.classList.contains('is-closing'),false);
     assert.equal(toggle.getAttribute('aria-expanded'),'true');
-    assert.equal(p.$('site-account-signin').inert,false);
+    assert.equal(p.$('site-account-session').inert,false);
   }
 
   const fade=deferred();
@@ -410,7 +409,9 @@ scenario('keyboard focus inside the panel survives mouse exit until focus leaves
   await p.api.refresh();
   const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
   pointer(p,toggle,'pointerenter');
-  pointer(p,toggle,'pointerleave');
+  p.$('site-account-manage').click();
+  pointer(p,menu,'pointerleave');
+  p.w.document.activeElement.dispatchEvent(new p.w.KeyboardEvent('keydown',{key:'Tab',bubbles:true}));
   p.$('site-account-news-link').focus();
   await p.advance(600);
   assert.equal(menu.hidden,false);
@@ -420,46 +421,46 @@ scenario('keyboard focus inside the panel survives mouse exit until focus leaves
 
 scenario('01A: an open menu revalidates at expiry; closing it stops display renewal',{rights:all},async p=>{
   await p.api.refresh();p.click();const avatar=p.$('site-account-toggle').querySelector('img');
-  await p.advance(60000);assert.equal(p.permissionsCount(),12);assert.equal(count(p,'user'),2);
+  await p.advance(60000);assert.equal(p.permissionsCount(),10);assert.equal(count(p,'user'),2);
   assert.equal(p.$('site-account-toggle').querySelector('img'),avatar);assert.equal(visible(p,'news'),true);
-  p.click();await p.advance(120000);assert.equal(p.permissionsCount(),12);assert.equal(count(p,'user'),2);
+  p.click();await p.advance(120000);assert.equal(p.permissionsCount(),10);assert.equal(count(p,'user'),2);
 });
 
 scenario('01A: News alone revalidates; closed News and hidden News pages do not',{rights:all},async p=>{
   await p.api.refresh();p.openNews();await tick();assert.equal(p.$('site-account-menu').hidden,true);
-  await p.advance(60000);assert.equal(p.permissionsCount(),12);
-  p.newsPage(false);await tick();await p.advance(120000);assert.equal(p.permissionsCount(),12);
-  p.newsPage(true);await tick();assert.equal(p.permissionsCount(),18);
-  p.openNews(false);await tick();await p.advance(120000);assert.equal(p.permissionsCount(),18);
+  await p.advance(60000);assert.equal(p.permissionsCount(),10);
+  p.newsPage(false);await tick();await p.advance(120000);assert.equal(p.permissionsCount(),10);
+  p.newsPage(true);await tick();assert.equal(p.permissionsCount(),15);
+  p.openNews(false);await tick();await p.advance(120000);assert.equal(p.permissionsCount(),15);
 });
 
 scenario('01A: session expiry remains active throughout closed inactivity',{rights:all},async p=>{
   await p.api.refresh();p.expireIn(120000);await p.advance(0);
   const permissions=p.permissionsCount(),users=count(p,'user');await p.advance(600000);
   assert.equal(p.api.userId,null);assert.equal(p.permissionsCount(),permissions);assert.equal(count(p,'user'),users);
-  for(const name of ['news','journal','crew','dcg-admin'])assert.equal(visible(p,name),false);
+  for(const name of ['news','journal','crew'])assert.equal(visible(p,name),false);
 });
 
 scenario('01A: visibility resume enforces expired safety deadlines without closed-interface requests',{rights:all},async p=>{
   await p.api.refresh();p.visibility('hidden');p.jump(80000);p.visibility('visible');await tick();
-  assert.equal(visible(p,'news'),false);assert.equal(p.permissionsCount(),6);assert.equal(count(p,'user'),1);
-  p.click();await tick();assert.equal(p.permissionsCount(),12);assert.equal(visible(p,'news'),true);
+  assert.equal(visible(p,'news'),false);assert.equal(p.permissionsCount(),5);assert.equal(count(p,'user'),1);
+  p.click();await tick();assert.equal(p.permissionsCount(),10);assert.equal(visible(p,'news'),true);
 });
 
 scenario('01A: repeated SIGNED_IN for unchanged credentials does not refresh closed interfaces',{rights:all},async p=>{
   await p.api.refresh();
   for(let i=0;i<10;i++)p.signedIn();await p.advance(0);
-  assert.equal(p.permissionsCount(),6);assert.equal(count(p,'user'),1);
+  assert.equal(p.permissionsCount(),5);assert.equal(count(p,'user'),1);
   await p.advance(600000);for(let i=0;i<10;i++)p.signedIn();await p.advance(0);
-  assert.equal(p.permissionsCount(),6);assert.equal(count(p,'user'),1);
+  assert.equal(p.permissionsCount(),5);assert.equal(count(p,'user'),1);
   p.click();await tick();for(let i=0;i<10;i++)p.signedIn();await p.advance(0);
-  assert.equal(p.permissionsCount(),12);assert.equal(count(p,'user'),2);
+  assert.equal(p.permissionsCount(),10);assert.equal(count(p,'user'),2);
 });
 
 scenario('01A: SIGNED_IN with changed credentials and explicit refresh still revalidate',{rights:all},async p=>{
   await p.api.refresh();p.signedIn({rotateToken:true});await p.advance(0);
-  assert.equal(p.permissionsCount(),12);assert.equal(count(p,'user'),2);
-  await p.api.refresh();assert.equal(p.permissionsCount(),18);assert.equal(count(p,'user'),3);
+  assert.equal(p.permissionsCount(),10);assert.equal(count(p,'user'),2);
+  await p.api.refresh();assert.equal(p.permissionsCount(),15);assert.equal(count(p,'user'),3);
 });
 
 scenario('01B: suspended Crew expiry hides first, requests once and restores only after a positive response',{rights:{...all,crewTTL:1000}},async p=>{

@@ -31,7 +31,7 @@ fs.writeFileSync(path.join(out,'results','mesures-comparatives-data.json'),JSON.
 const inactivity=run('mesures-inactivite-01ab',process.execPath,['--require','./scripts/helpers/no-network.cjs','scripts/measure_site_auth.cjs','--inactivity']);
 const idle=JSON.parse(inactivity.stdout);
 const fixed=idle.rows.find(r=>r.version==='local 01AB corrected');
-if(fixed.idlePermissions!==0||fixed.idleIdentity!==0||fixed.reopenPermissions!==6||fixed.permissionsForTenRepeatedSignedIn!==0||
+if(fixed.idlePermissions!==0||fixed.idleIdentity!==0||fixed.reopenPermissions!==5||fixed.permissionsForTenRepeatedSignedIn!==0||
    fixed.crewStatusChecksAfterSuspension!==1||fixed.crewRestored!==true)throw Error('01AB request budget failed');
 fs.writeFileSync(path.join(out,'results','mesures-inactivite-01ab-data.json'),JSON.stringify(idle,null,2)+'\n');
 run('git-diff-check','git',['diff','--check']);
