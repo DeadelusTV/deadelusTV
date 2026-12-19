@@ -261,6 +261,42 @@ test('home universe cards follow only the mouse and reset even when a frame is p
   } finally { s.close(); }
 });
 
+test('Mes DCG tilts only the hovered community and keeps the selected booster route', async () => {
+  for (const [id, code, target] of [[ids.a, codes.a, '.portal-space-avatar img'], [ids.b, codes.b, '[data-portal-stock="booster"]']]) {
+    const s = page();
+    try {
+      const {d, w} = s;
+      await until(() => d.querySelectorAll('.portal-space .dcg-xp').length === 2);
+      const frame = () => new Promise(resolve => w.requestAnimationFrame(resolve));
+      const links = [...d.querySelectorAll('a.portal-space[data-dcg]')];
+      const selected = links.find(link => link.dataset.dcg === id);
+      const other = links.find(link => link !== selected);
+      const hover = async child => {
+        child.dispatchEvent(new w.PointerEvent('pointermove', {
+          pointerType: 'mouse', bubbles: true, clientX: 200, clientY: 165
+        }));
+        await frame();
+      };
+      for (const link of links) {
+        link.getBoundingClientRect = () => ({left: 100, top: 15, width: 400, height: 200});
+      }
+      await hover(other.querySelector('.portal-space-copy h3'));
+      assert.ok(other.classList.contains('is-tilting'));
+      const child = selected.querySelector('.portal-space-face ' + target);
+      await hover(child);
+      assert.deepEqual([...d.querySelectorAll('.is-tilting')], [selected]);
+      assert.equal(selected.style.getPropertyValue('--tilt-x'), '0.25');
+      assert.equal(selected.style.getPropertyValue('--tilt-y'), '0.75');
+      child.click();
+      await until(() => s.frames[0]?.location.href.includes('#/boosters?'));
+      const query = new URL(s.frames[0].location.href).hash.split('?')[1];
+      assert.equal(new URLSearchParams(query).get('chaine'), code);
+      assert.equal(s.windows.length, 0);
+      assert.deepEqual(s.errors, []);
+    } finally { s.close(); }
+  }
+});
+
 test('late Phasmophobia news cards follow the mouse while their carousel scrolls', async () => {
   const s = page({hash: '#phasmophobia'});
   try {
@@ -787,12 +823,12 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'dcg-route-code-1','portal-live':'live-focus-1',portal:'live-focus-1'};
+ const expected={config:'supabase-vps-1','portal-session':'dcg-meme-onglet-1','portal-client':'invitation-proprietaire-1','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'dcg-route-code-1','portal-live':'live-focus-1',portal:'relief-mes-dcg-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=faq-regles-1/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=relief-mes-dcg-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });
