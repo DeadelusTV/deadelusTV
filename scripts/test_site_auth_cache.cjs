@@ -7,6 +7,30 @@ const visible=(p,kind)=>!p.$('site-account-'+kind+'-link').hidden;
 const count=(p,name)=>p.calls.filter(c=>c.name===name).length;
 const pointer=(p,element,type,pointerType='mouse')=>element.dispatchEvent(new p.w.PointerEvent(type,{pointerType}));
 
+scenario('private portal calls cannot fall back to the public key after sign-out', {user:null}, async p=>{
+  let send, project, publicKey;
+  const seen=[];
+  p.w.Headers=Headers;
+  p.w.fetch=async (input,init)=>{seen.push([input,init]);return {ok:true};};
+  p.w.supabase.createClient=(url,key,options)=>{
+    project=url;
+    publicKey=key;
+    send=options.global.fetch;
+    return p.client;
+  };
+  await p.api.getClient();
+  const rpc=project+'/rest/v1/rpc/tcg_portal';
+  const anonymous={method:'POST',headers:{apikey:publicKey,authorization:'Bearer '+publicKey}};
+  await assert.rejects(send(rpc+'?select=*',anonymous),/Connexion Twitch requise/);
+  await assert.rejects(send(rpc,{method:'POST'}),/Connexion Twitch requise/);
+  assert.equal(seen.length,0);
+  const viewer={method:'POST',headers:{apikey:publicKey,authorization:'Bearer fictitious-session'}};
+  await send(rpc,viewer);
+  await send(rpc+'_directory',anonymous);
+  await send(rpc+'_community',anonymous);
+  assert.deepEqual(seen,[[rpc,viewer],[rpc+'_directory',anonymous],[rpc+'_community',anonymous]]);
+});
+
 for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; blocked storage='+blockedStorage,{user:null,blockedStorage},async p=>{
   const toggle=p.$('site-account-toggle');
   pointer(p,toggle,'pointerenter');

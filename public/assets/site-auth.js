@@ -291,12 +291,24 @@
     });
     return sdkPromise;
   }
+  // Supabase peut reprendre la clé publique si la session disparaît après
+  // le contrôle du compte. Vérifier l'envoi final sans relire la session.
+  async function siteFetch(input, init = {}) {
+    const url = new URL(input.url ?? input, location.href);
+    if (url.origin === PROJECT_URL && url.pathname === '/rest/v1/rpc/tcg_portal') {
+      const headers = new Headers(init.headers ?? input.headers);
+      const token = /^Bearer\s+(\S+)$/i.exec(headers.get('Authorization'))?.[1];
+      if (!token || token === PUBLISHABLE_KEY) throw Error('Connexion Twitch requise.');
+    }
+    return fetch(input, init);
+  }
   async function getClient() {
     if (client) return client;
     if (clientPromise) return clientPromise;
     clientPromise = (async () => {
       await loadSdk();
       const auth = window.supabase.createClient(PROJECT_URL, PUBLISHABLE_KEY, {
+        global: { fetch: siteFetch },
         auth: {
           flowType: 'pkce',
           // Crew traite ses propres liens de récupération.
