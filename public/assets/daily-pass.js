@@ -1,8 +1,9 @@
 /* Contrôleur partagé : présence sur DeadelusTV, consultation seule dans un DCG. */
 (() => {
   'use strict';
+  const passBoosterCards = 5;
   const standard = [...Array.from({length:8}, (_, i) => ({kind:'dust', amount:(i+1)*5})),
-    {kind:'booster', card_count:3, booster_count:1}, {kind:'booster', card_count:3, booster_count:2}];
+    {kind:'booster', card_count:passBoosterCards, booster_count:1}, {kind:'booster', card_count:passBoosterCards, booster_count:2}];
   const scriptUrl = document.currentScript?.src;
   const iconBase = scriptUrl ? new URL(scriptUrl.includes('/assets/daily-pass.js') ? '../modules/dcg/assets/xp/' : 'assets/xp/', scriptUrl).href : 'assets/xp/';
   let root = null, view = 'details', feedback = '', owner = null, generation = 0;
@@ -38,8 +39,9 @@
     const list=document.createElement('ul');
     const grouped=new Map();
     for (const item of notices) {
-      const key=JSON.stringify([item.login,item.kind,item.card_count]);
-      const n=grouped.get(key)||{login:String(item.login||'DCG'),kind:item.kind,cardCount:item.card_count||3,total:0};
+      const cardCount=item.card_count ?? passBoosterCards;
+      const key=JSON.stringify([item.login,item.kind,cardCount]);
+      const n=grouped.get(key)||{login:String(item.login||'DCG'),kind:item.kind,cardCount,total:0};
       n.total += item.kind==='dust' ? Number(item.amount||0) : Number(item.booster_count||0);
       grouped.set(key,n);
     }
@@ -180,7 +182,8 @@
     const markup = '<span class="flares" aria-hidden="true"></span><span class="ready-aura" aria-hidden="true"></span><span class="sparkles" aria-hidden="true">'+stars+'</span><span class="claim-flash" aria-hidden="true"></span>';
     sparkleCache.set(day, markup); return markup;
   }
-  const rewardText = reward => reward.kind === 'dust' ? '+'+reward.amount+' Alkahests' : reward.booster_count+' booster'+(reward.booster_count > 1 ? 's' : '')+' de '+reward.card_count+' cartes';
+  const boosterText = (count, size) => count+' booster'+(count > 1 ? 's' : '')+' de '+(size ?? passBoosterCards)+' cartes';
+  const rewardText = reward => reward.kind === 'dust' ? '+'+reward.amount+' Alkahests' : boosterText(reward.booster_count, reward.card_count);
   function confirmedAnimation(data, traceClaim = false) {
     const target = data?.claimed_visit || data;
     if (bulk || !root || !isSite() || !owner || !Number.isInteger(target?.step) || target.step < 1 || target.step > 10 || target.cycle !== data.cycle || !data.gains?.length || data.status !== 'recorded') return;
@@ -352,11 +355,11 @@
       retryAt = Date.now()+(['disabled','configuration_pending','unavailable'].includes(snapshot.status) ? 300000 : 60000);
       const gains = isSite() ? snapshot.gains || [] : [], grouped = new Map();
       for (const gain of gains) {
-        const key = JSON.stringify([gain.broadcaster_id || gain.login,gain.kind,gain.card_count]);
+        const key = JSON.stringify([gain.broadcaster_id || gain.login,gain.kind,gain.card_count ?? passBoosterCards]);
         const entry = grouped.get(key) || {...gain, quantity:0}; entry.quantity++; grouped.set(key,entry);
       }
       const message = [...grouped.values()].map(g => g.kind === 'dust' ? '+'+g.amount+' Alkahests chez '+g.login :
-        g.quantity+' booster'+(g.quantity > 1 ? 's' : '')+' de '+g.card_count+' cartes chez '+g.login).join(' · ');
+        boosterText(g.quantity, g.card_count)+' chez '+g.login).join(' · ');
       const alreadyClaimed = claim && !gains.length && (snapshot.claimed_visit ? snapshot.claimed_visit.claimed : snapshot.channels?.some(c => c.status === 'claimed'));
       render(snapshot, message || (snapshot.status === 'supporter_verification_required' ? 'Impossible de vérifier ton sub DeadelusTV pour le moment. Ta récompense reste à récupérer ; réessaie dans quelques instants.' : '') || (alreadyClaimed ? 'Récompense déjà récupérée.' : ''));
       if (!batchToken && !claim) showAutoNotices(snapshot);
