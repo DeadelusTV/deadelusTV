@@ -250,13 +250,58 @@ test('home universe cards follow only the mouse and reset even when a frame is p
       move(slot, 'mouse');
       await frame();
       assert.deepEqual([...s.d.querySelectorAll('.is-tilting')], [slot]);
-      assert.equal(slot.style.getPropertyValue('--universe-x'), '0.75');
-      assert.equal(slot.style.getPropertyValue('--universe-y'), '0.25');
+      assert.equal(slot.style.getPropertyValue('--tilt-x'), '0.75');
+      assert.equal(slot.style.getPropertyValue('--tilt-y'), '0.25');
       move(slot, 'mouse');
       slot.dispatchEvent(new s.w.PointerEvent('pointerleave', {pointerType: 'mouse'}));
       await frame();
       assert.equal(s.d.querySelector('.is-tilting'), null);
     }
+    assert.deepEqual(s.errors, []);
+  } finally { s.close(); }
+});
+
+test('late Phasmophobia news cards follow the mouse while their carousel scrolls', async () => {
+  const s = page({hash: '#phasmophobia'});
+  try {
+    const {w, d} = s;
+    const items = Array.from({length: 10}, (_, i) => ({
+      slug: 'news-' + i, title: 'News ' + i, excerpt: '', blocks: [], publishedAt: '2026-01-01'
+    }));
+    w.fetch = async () => ({ok: true, json: async () => items});
+    w.eval(read('public/modules/phasmophobia/news.js'));
+    await until(() => d.querySelector('.phasma-news-track'));
+    const track = d.querySelector('.phasma-news-track');
+    track.closest('details').open = true;
+    const cards = track.querySelectorAll('a.phasma-news-card');
+    assert.equal(cards.length, 10);
+    assert.equal(cards[0].hash, '#phasmophobia/news/news-0');
+    assert.equal(cards[9].hostname, 'www.kineticgames.co.uk');
+    const frame = () => new Promise(resolve => w.requestAnimationFrame(resolve));
+    const point = child => child.dispatchEvent(new w.PointerEvent('pointerover', {
+      pointerType: 'mouse', bubbles: true, clientX: 150, clientY: 200
+    }));
+    let left = 100;
+    cards[0].getBoundingClientRect = () => ({left, top: 50, width: 200, height: 300});
+    point(cards[0].querySelector('.phasma-news-card-title'));
+    await frame();
+    assert.equal(cards[0].style.getPropertyValue('--tilt-x'), '0.25');
+    left = 50;
+    track.dispatchEvent(new w.Event('scroll'));
+    await frame();
+    assert.equal(cards[0].style.getPropertyValue('--tilt-x'), '0.5');
+    cards[9].getBoundingClientRect = cards[0].getBoundingClientRect;
+    point(cards[9].querySelector('img'));
+    await frame();
+    assert.deepEqual([...track.querySelectorAll('.is-tilting')], [cards[9]]);
+    await s.go('#phasmophobia/news');
+    assert.equal(d.querySelector('.is-tilting'), null);
+    const archive = d.querySelector('.phasma-news-archive-grid .phasma-news-card');
+    assert.equal(archive.hash, '#phasmophobia/news/news-9');
+    archive.getBoundingClientRect = cards[0].getBoundingClientRect;
+    point(archive);
+    await frame();
+    assert.equal(d.querySelector('.is-tilting'), null);
     assert.deepEqual(s.errors, []);
   } finally { s.close(); }
 });
