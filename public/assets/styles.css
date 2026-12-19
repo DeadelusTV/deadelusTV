@@ -696,14 +696,6 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   opacity: 0;
 }
 
-.community-discord-halo {
-  position: absolute;
-  inset: -1px;
-  border: 2px solid #e8bf70;
-  border-radius: inherit;
-  box-shadow: 0 0 15px #e8bf7080, inset 0 0 7px #e8bf7042;
-}
-
 @media (hover: hover) {
   .community-discord-link:hover .community-discord-button::before {
     opacity: 1;

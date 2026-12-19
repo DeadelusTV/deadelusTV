@@ -3,39 +3,6 @@ const CONFIG = window.DEADELUSTV_CONFIG;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.link];});
 
-$$('.community-discord-link').forEach(link => {
-  const button = link.querySelector('.community-discord-button');
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let animating = false;
-
-  link.addEventListener('click', event => {
-    if (animating || !event.isTrusted || event.defaultPrevented || event.button !== 0 ||
-        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || typeof button.animate !== 'function') return;
-
-    animating = true;
-
-    const halo = document.createElement('span');
-    halo.className = 'community-discord-halo';
-    halo.setAttribute('aria-hidden', 'true');
-    button.append(halo);
-    const reduced = motion.matches;
-    const keyframes = reduced ? [{opacity: 1}, {opacity: 1}] : [
-      {transform: 'scale(1)', opacity: 1},
-      {transform: 'scale(1.11, 1.36)', opacity: .63, offset: .43},
-      {transform: 'scale(1.22, 1.72)', opacity: 0}
-    ];
-    const animation = halo.animate(keyframes, {duration: reduced ? 150 : 530, easing: 'ease-out'});
-    const stopMotion = event => { if (event.matches) animation.cancel(); };
-    motion.addEventListener('change', stopMotion);
-    const cleanup = () => {
-      halo.remove();
-      motion.removeEventListener('change', stopMotion);
-      animating = false;
-    };
-    void animation.finished.then(cleanup, cleanup);
-  });
-});
-
 // Mesurer la zone fixe plutôt que la carte qui pivote sous le pointeur.
 (() => {
   const slots = $$('.universe-slot');
