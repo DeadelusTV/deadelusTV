@@ -26,6 +26,43 @@ function page({stored=false,search='',blocked=false,uid='alice',handler,getUser,
 test('anonymous visits and blocked storage keep Auth lazy and make no Pass call',async()=>{
  for(const blocked of [false,true]){const p=page({blocked});await tick();assert.equal(p.created,0);assert.equal(p.calls.length,0);assert.equal(p.context.DEADELUSTV_AUTH.userId,null);}
 });
+test('the standard Pass shows one and two five-card boosters after the eight Alkahest days',async()=>{
+ const p=page();await tick();
+ const host=p.element('view');
+ for(const view of ['progress','details']){
+  p.context.DCGDailyPass.mount(host,{view});
+  const days=[...host.innerHTML.matchAll(/data-day="\d+"[^>]*aria-label="Jour \d+ : ([^"]+?) —/g)].map(match=>match[1]);
+  assert.deepEqual(days,[...Array.from({length:8},(_,i)=>'+'+(i+1)*5+' Alkahests'),'1 booster de 5 cartes','2 boosters de 5 cartes']);
+ }
+});
+test('the Pass preserves old three-card visits alongside new doubled five-card rewards',async()=>{
+ const legacy={kind:'booster',booster_count:1,card_count:3};
+ const state={status:'recorded',step:10,cycle:2,claim_mode:'per_visit',
+  rewards:[...Array.from({length:8},(_,i)=>({kind:'dust',amount:(i+1)*10})),
+   {kind:'booster',booster_count:2,card_count:5},{kind:'booster',booster_count:4,card_count:5}],
+  history:[{id:'old',step:9,claimed:true,reward:legacy}],
+  pending_rewards:[{id:'previous',cycle:1,step:10,claimable:true,reward:{...legacy,booster_count:2}}]};
+ const p=page({stored:true,handler:()=>({data:state})});await tick();
+ const host=p.element('view');p.context.DCGDailyPass.mount(host);
+ assert.match(host.innerHTML,/Jour 9 : 1 booster de 3 cartes — récompense reçue/);
+ assert.match(host.innerHTML,/Jour 10 : 4 boosters de 5 cartes/);
+ assert.match(host.innerHTML,/data-pass-visit="previous".*?<strong>2 boosters de 3 cartes<\/strong>/);
+});
+test('automatic credits group old and new boosters separately for the same DCG',async()=>{
+ const item={kind:'booster',login:'Alice',booster_count:1};
+ const notices=[{...item,id:1,card_count:3},{...item,id:2,card_count:5},{...item,id:3}];
+ const p=page({stored:true,handler:()=>({data:{status:'recorded',auto_notices:notices}})});
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM();
+ try{
+  const doc=dom.window.document;
+  p.context.document.body=doc.body;
+  p.context.document.createElement=tag=>doc.createElement(tag);
+  await tick();
+  assert.deepEqual([...doc.querySelectorAll('.daily-pass-auto-dialog li')].map(li=>li.textContent),
+   ['Alice : 1 booster de 3 cartes','Alice : 2 boosters de 5 cartes']);
+ }finally{dom.window.close();}
+});
 test('stored session on the site home is validated and records presence without any Pass markup',async()=>{
  const p=page({stored:true});await tick();assert.equal(p.created,1);assert.equal(p.context.DEADELUSTV_AUTH.userId,'alice');assert.deepEqual(JSON.parse(JSON.stringify(p.calls)),[['tcg-daily-pass',{body:{}}]]);
  const view=p.element('view');p.context.DCGDailyPass.mount(view);assert.match(view.innerHTML,/Jour 1/);assert.equal(p.calls.length,1);

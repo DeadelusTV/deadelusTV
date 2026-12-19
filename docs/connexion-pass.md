@@ -1,3 +1,9 @@
+## J9 et J10 du Connexion Pass — 19 décembre 2026
+
+Le calendrier de repli du portail indique un booster de cinq cases à J9 et deux à J10. Avec le bonus de soutien, le serveur accorde deux boosters à J9 et quatre à J10, toujours de cinq cases. J1 à J8 conservent leurs Alkahests.
+
+La nouvelle taille s'applique aux visites enregistrées après l'activation côté serveur. Les visites antérieures, y compris les récompenses encore à récupérer, conservent leur taille enregistrée. Le portail reprend les valeurs du serveur et distingue les boosters de trois et de cinq cases dans le bilan automatique. La mise à jour du portail seule ne modifie aucun gain.
+
 ## Bloc 3 — transport portail contextualisé, 27 novembre 2026
 
 Le Connexion Pass existant est conservé : interface, dix jours, gains et animations. Le client du portail utilise désormais tcg_portal puis le transport préparé tcg-dcg-portal, avec vérification Auth et session SQL avant le moteur B2. Les destinataires par DCG sont figés au reçu, chaque gain rejoué est reconnu sans crédit supplémentaire ; aucun portefeuille global fusionné et aucun fallback historique. Les anciennes opérations publiques du site ne servent pas de secours au portail neuf.
