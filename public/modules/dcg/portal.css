@@ -29,6 +29,7 @@
   transition:border-color .18s ease,box-shadow .18s ease;
 }
 #page-tcg .portal-invitation-action{--role-tint:var(--gold-light);}
+#page-tcg a.portal-role-card{text-decoration:none}
 #page-tcg .portal-role-card{
   position:relative;
   display:flex;
@@ -410,6 +411,13 @@
 /* BLOC 3: reuse existing panels, buttons and owned-card components. */
 #page-tcg [data-common-root] form{display:grid;gap:12px;margin:20px 0;max-width:680px}#page-tcg [data-common-root] label{display:grid;gap:6px}#page-tcg [data-common-root] input,#page-tcg [data-common-root] select{min-height:44px;background:#141519;color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:10px;max-width:100%;min-width:0}#page-tcg [data-common-root] fieldset{min-width:0;border:1px solid var(--border)}#page-tcg [data-common-root] .portal-owned-card{min-width:0;overflow-wrap:anywhere}#page-tcg [data-common-root] .portal-owned-card tcg-card{display:block;width:100%;aspect-ratio:962/1635}#page-tcg [data-common-root] [role=alert]{color:#ffb3ad}#page-tcg [data-common-root] .portal-common{min-width:0}#page-tcg [data-common-root] summary{cursor:pointer;padding:16px}
 
+/* La page du jeu reste opaque pendant la reprise du cadre authentifié. */
+html[data-dcg-opening]{background:#08090d}
+html[data-dcg-opening] body{visibility:hidden}
+html[data-dcg-opening]::before{
+  content:"Chargement du DCG…";position:fixed;inset:0;display:grid;place-items:center;
+  color:#e4e6ed;font:500 1rem system-ui,sans-serif;
+}
 body:has(> .dcg-game-frame){overflow:hidden}
 body > .dcg-game-frame{
   position:fixed;

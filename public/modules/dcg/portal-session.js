@@ -178,6 +178,7 @@
   if(replace)history.replaceState(stateWithGame,'',frameHash);
   else history.pushState(stateWithGame,'',frameHash);
   element.src=url.href;
+  document.documentElement.removeAttribute('data-dcg-opening');
   element.focus({preventScroll:true});
  }
  async function verifiedViewer(client){
@@ -217,7 +218,7 @@
   query.set('portal_bridge',nonce);query.set('portal_frame','1');
   url.hash='#/'+path+'?'+query;
   if(restore?.oauth)url.searchParams.set('streamer_oauth','return');
-  mountFrame(url,{nonce,dcg:id,actor:viewer.actor,session_id:viewer.sid,epoch,framed:true},state,Boolean(restore));
+  mountFrame(url,{nonce,dcg:id,actor:viewer.actor,session_id:viewer.sid,epoch,framed:true},state,Boolean(restore)||options.replaceEntry===true);
   return true;
  }
  function isFrameState(state){
@@ -229,7 +230,10 @@
   try{
    if(isFrameState(state)&&await openGame(state.id,state.path,{...state.options,expectedViewerId:state.actor},undefined,{sid:state.sid,oauth}))return;
   }catch{}finally{restoring=false;}
-  if(!frame&&location.hash===frameHash)location.replace('#tcg');
+  if(!frame&&location.hash===frameHash){
+   document.documentElement.removeAttribute('data-dcg-opening');
+   location.replace('#tcg');
+  }
  }
  function syncFrame(){
   if(location.hash===frameHash){void restoreFrame(history.state?.dcgFrame);return;}

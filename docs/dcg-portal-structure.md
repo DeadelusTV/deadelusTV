@@ -1,3 +1,12 @@
+## Navigation directe du DCG et reprise de page — 19 décembre 2026
+
+**Développé et testé en local** sur `codex/dcg-navigation-03` depuis `42a95f7`. Cette branche du portail accompagne `codex/boosters-finition-03` dans le dépôt TCG. Elle reprend le périmètre commun du chantier d’ouverture en nouvel onglet. L’archive préparatoire de ce chantier ne doit pas être superposée à ces modifications.
+
+- Le script `portal-entry.js` s’exécute avant le premier affichage. Pour les adresses de jeu, de reprise et d’invitation, il réserve l’écran au chargement du DCG. Le contenu normal réapparaît si une connexion, une confirmation ou un message d’erreur est nécessaire.
+- La route `#tcg/jeu` réutilise le contexte de l’entrée d’historique de l’onglet, après vérification de l’identité et de la session. Elle ne lance pas en parallèle le chargement de l’accueil. Une session expirée ou différente empêche la restauration.
+- Le portail contrôle la communauté et les appartenances du compte avant d’ouvrir automatiquement une destination autorisée. Un ancien lien UUID doit correspondre à une appartenance du joueur. Les liens de droit d’entrée et les boosters communs susceptibles d’être consommés gardent leurs confirmations. Le lien « Mon DCG » prend en charge les nouveaux onglets.
+- 120 tests ciblés du portail réussis. Dans Chrome, la reprise et la navigation entre six pages ont été vérifiées avec le jeu local, sur deux origines et deux DCG fictifs à 1 440 et 390 px. Aucun live ni changement de données sur TEST. L’utilisatrice a validé l’aperçu local et autorisé la publication coordonnée sur TEST le 19 décembre 2026.
+
 ## Publication TEST — 30 novembre 2026
 
 La PR site #64 a été fusionnée à `ee3b9d7`. Pages a compilé les Functions et publié `021f11a1` sur l’adresse habituelle du portail. Les sept ressources du portail vérifiées correspondent au commit GitHub. Le site officiel OVH sert toujours `a289b94e`, avec l’accueil et le script Auth identiques aux références. [Build Pages](https://dash.cloudflare.com/77dd950592901663e98524c83744b26f/pages/view/deadelustv/021f11a1-f2c1-4210-bc4e-df515861e538)
