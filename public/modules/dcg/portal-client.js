@@ -44,11 +44,11 @@
    return r.items;
   }
   async function memberships(){return own(async actor=>directorySpaces(await memberRows(actor)));}
-  async function ownedMembership(dcgId,expectedActor){
+  async function membership(dcgId,expectedActor){
    return own(async actor=>{
     if(actor!==expectedActor)return null;
     const items=await memberRows(actor);
-    return items.find(row=>row.dcg_id===dcgId&&row.owner===true)??null;
+    return items.find(row=>row.dcg_id===dcgId)??null;
    });
   }
   async function joinInvitation(dcgId,entry,expectedViewerId,isCurrent){
@@ -98,7 +98,7 @@
   }catch(e){return fail(e);}}
   async function common(action,payload={}){return own(async actor=>{const r=await raw.rpc('tcg_common',{p_action:action,p_payload:payload});if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Réponse étrangère');return r.data;});}
   async function inventory(query){return own(async actor=>{const r=await raw.rpc('tcg_portal_inventory',query);if(r.error||r.data?.actor_id!==actor||!Array.isArray(r.data.items))throw r.error||Error('Inventaire étranger');return r.data;});}
-  return Object.freeze({inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,ownedMembership,portal,joinInvitation,scoped,routeCodes,raw});
+  return Object.freeze({inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,membership,portal,joinInvitation,scoped,routeCodes,raw});
  }
  window.DCGPortal=Object.freeze({client,space,isCode});
 })();

@@ -11,6 +11,7 @@ function page(options={}){
  const errors=[],v=new VirtualConsole();v.on('jsdomError',e=>{if(!/navigation|canvas|scrollTo|scrollIntoView/i.test(e.message))errors.push(e);});
  const dom=new JSDOM(read('public/index.html'),{url:'https://deadelustv.pages.dev/'+(options.search||'')+(options.hash||'#tcg'),runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:v});
  const w=dom.window,d=w.document,calls=[],passes=[],windows=[],frames=[],signedRequests=[];let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
+ if(options.frameState)w.history.replaceState({dcgFrame:options.frameState},'',w.location.href);
  w.DEADELUSTV_CONFIG={};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.crypto.randomUUID=crypto.randomUUID;
  w.DEADELUSTV_TWITCH={sync(){}};
  w.DEADELUSTV_CREW={render(){},cancel(){}};w.DEADELUSTV_PAVILLON={render(){},cancel(){}};
@@ -45,7 +46,7 @@ function page(options={}){
    return{data:{actor_id:actor,dcg_id:dcg,membership:'active'},error:null};
   }
   if(name==='tcg_portal'){
-   let data;if(args.p_action==='memberships')data={items:owned()};
+   let data;if(args.p_action==='memberships')data={items:options.memberships??owned()};
    else if(args.p_action==='live')data={dcg_id:args.p_payload.dcg_id,broadcaster_id:rows.find(s=>s.dcg_id===args.p_payload.dcg_id).broadcaster_id,online:args.p_payload.dcg_id===ids.b};
    else if(args.p_action==='general_xp')data={scope:'general',total:30,level:2};else if(args.p_action==='listing')data={listed:args.p_payload.listed};else data={};
    return{data:{actor_id:actor,data},error:null};
@@ -80,7 +81,7 @@ function page(options={}){
  w.DEADELUSTV_AUTH={get userId(){return actor;},getClient:async()=>raw,signIn(params){signed++;options.onSignIn?.(params);}};
  if(actor)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
- for(const file of ['config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
+ for(const file of ['portal-entry','config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
  w.eval(read('public/assets/app.js'));
  return{w,d,dom,calls,passes,windows,frames,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
   async go(hash){w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));await tick();},
