@@ -291,10 +291,48 @@
     });
     return sdkPromise;
   }
-  // Supabase peut reprendre la clé publique si la session disparaît après
-  // le contrôle du compte. Vérifier l'envoi final sans relire la session.
+  // Le cache HTTP peut sérialiser les GET identiques. Chaque vérification
+  // garde sa requête et sa réponse, avec deux envois simultanés au maximum.
+  const userChecks = [];
+  let activeChecks = 0;
+  async function fetchUser(input, init) {
+    const generation = authGeneration;
+    const signal = init.signal ?? input.signal ?? AbortSignal.timeout(CHECK_TIMEOUT);
+    if (signal.aborted) throw signal.reason;
+    if (activeChecks < 2) {
+      activeChecks++;
+    } else {
+      await new Promise((resolve, reject) => {
+        const resume = () => {
+          signal.removeEventListener('abort', cancel);
+          resolve();
+        };
+        const cancel = () => {
+          userChecks.splice(userChecks.indexOf(resume), 1);
+          reject(signal.reason);
+        };
+        userChecks.push(resume);
+        signal.addEventListener('abort', cancel, {once:true});
+      });
+    }
+    try {
+      if (signingOut || generation !== authGeneration) throw Error('session_changed');
+      const response = await fetch(input, {...init, signal, cache:'no-store'});
+      if (signingOut || generation !== authGeneration) throw Error('session_changed');
+      return response;
+    } finally {
+      if (userChecks.length) userChecks.shift()();
+      else activeChecks--;
+    }
+  }
   async function siteFetch(input, init = {}) {
     const url = new URL(input.url ?? input, location.href);
+    if (url.origin === PROJECT_URL && url.pathname === '/auth/v1/user' &&
+        (init.method ?? input.method ?? 'GET').toUpperCase() === 'GET') {
+      return fetchUser(input, init);
+    }
+    // Supabase peut reprendre la clé publique si la session disparaît après
+    // le contrôle du compte. Vérifier l'envoi final sans relire la session.
     if (url.origin === PROJECT_URL && url.pathname === '/rest/v1/rpc/tcg_portal') {
       const headers = new Headers(init.headers ?? input.headers);
       const token = /^Bearer\s+(\S+)$/i.exec(headers.get('Authorization'))?.[1];

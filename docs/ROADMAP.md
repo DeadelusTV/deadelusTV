@@ -1,3 +1,11 @@
+## Portail et jeu DCG, Boosters 04d — 19 décembre 2026
+
+**Développé et testé en local**, branche `codex/dcg-communication-04d` depuis `6776580`, avec le jeu `codex/boosters-finition-04d` depuis `1cff29a`. Le lot 04d a été validé en local et sa publication sur TEST a été autorisée.
+
+Le client du portail utilise [le mode HTTP `no-store`](https://developer.mozilla.org/en-US/docs/Web/API/Request/cache#value) uniquement pour les vérifications `GET /auth/v1/user` de son projet. Il envoie au plus deux contrôles à la fois et garde une réponse par demande. Les réponses et les attentes d’une session remplacée sont refusées. Le contrôle de connexion de `tcg_portal` et les vérifications du pont DCG restent en place. Aucun réglage serveur modifié.
+
+192 tests ciblés du portail réussissent, notamment sur les erreurs réseau, HTTP 401, l’annulation, le renouvellement du jeton, la déconnexion et les versions des scripts. Les essais locaux couvrent aussi les deux combinaisons avec une seule des deux applications mise à jour. Les mesures comparatives se trouvent dans `docs/DCG_OPENING_INTEGRATION_V076.md` du dépôt TCG. Reste à vérifier les temps réels et la charge du service d’identité sur TEST après déploiement.
+
 ## Menu Mon compte — 19 décembre 2026
 
 **Développé et testé localement** sur `codex/menu-profil-gestion`, depuis `developpement/tcg-attente` (`8bace2c`). Publication sur TEST autorisée le 19 décembre. Vérification avec un compte habilité en attente.
