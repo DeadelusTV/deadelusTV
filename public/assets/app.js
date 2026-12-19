@@ -5,7 +5,7 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
 
 // Mesurer la zone fixe plutôt que la carte qui pivote sous le pointeur.
 (() => {
-  const groups = $$('.universe-grid, #phasma-news-feed');
+  const groups = $$('.universe-grid, #phasma-news-feed, #dcg-portal-root');
   if (!groups.length) return;
   const motion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
   let active = null, frame = 0, x, y;
@@ -32,7 +32,7 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
 
   function follow(event) {
     if (event.pointerType !== 'mouse' || !motion.matches) return;
-    const slot = event.target.closest('.universe-slot, .phasma-news-track .phasma-news-card');
+    const slot = event.target.closest('.universe-slot, .phasma-news-track .phasma-news-card, .portal-space[data-dcg]');
     if (!slot) return;
     if (active !== slot) {
       reset();
@@ -43,7 +43,7 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
     schedule();
   }
 
-  // Les cartes du carrousel sont créées après la récupération des actualités.
+  // Les actualités et les DCG sont chargés après coup et peuvent être réaffichés.
   for (const group of groups) {
     group.addEventListener('pointerover', follow);
     group.addEventListener('pointermove', follow, true);

@@ -497,22 +497,26 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .universe-card,
-  .phasma-news-track .phasma-news-card-face {
+  .phasma-news-track .phasma-news-card-face,
+  .portal-space-face {
     transition: transform .25s ease, border-color .25s ease;
   }
 
   .universe-art-link > .art,
-  .phasma-news-track .phasma-news-card-picture > * {
+  .phasma-news-track .phasma-news-card-picture > *,
+  .portal-space-avatar > img {
     transition: transform .25s ease;
   }
 
   .universe-slot:hover .universe-card,
-  .phasma-news-track .phasma-news-card:hover .phasma-news-card-face {
+  .phasma-news-track .phasma-news-card:hover .phasma-news-card-face,
+  .portal-space:hover > .portal-space-face {
     transform: translateY(-4px);
   }
 
   .universe-slot.is-tilting .universe-card,
-  .phasma-news-track .phasma-news-card.is-tilting .phasma-news-card-face {
+  .phasma-news-track .phasma-news-card.is-tilting .phasma-news-card-face,
+  .portal-space.is-tilting > .portal-space-face {
     transform: perspective(950px) translateY(-4px)
       rotateX(calc((.5 - var(--tilt-y)) * 10deg))
       rotateY(calc((var(--tilt-x) - .5) * 13deg));
@@ -521,7 +525,8 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   }
 
   .universe-card::after,
-  .phasma-news-track .phasma-news-card-face::after {
+  .phasma-news-track .phasma-news-card-face::after,
+  .portal-space-face::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -535,12 +540,14 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   }
 
   .universe-slot.is-tilting .universe-card::after,
-  .phasma-news-track .phasma-news-card.is-tilting .phasma-news-card-face::after {
+  .phasma-news-track .phasma-news-card.is-tilting .phasma-news-card-face::after,
+  .portal-space.is-tilting > .portal-space-face::after {
     opacity: 1;
   }
 
   .universe-slot:hover .universe-art-link > .art,
-  .phasma-news-track .phasma-news-card:hover .phasma-news-card-picture > * {
+  .phasma-news-track .phasma-news-card:hover .phasma-news-card-picture > *,
+  .portal-space:hover .portal-space-avatar > img {
     transform: scale(1.02);
   }
 }
