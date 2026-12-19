@@ -31,6 +31,90 @@ scenario('private portal calls cannot fall back to the public key after sign-out
   assert.deepEqual(seen,[[rpc,viewer],[rpc+'_directory',anonymous],[rpc+'_community',anonymous]]);
 });
 
+async function userTransport(p) {
+  let send, endpoint;
+  const calls=[];
+  p.w.supabase.createClient=(url,key,options)=>{
+    endpoint=url+'/auth/v1/user';
+    send=options.global.fetch;
+    return p.client;
+  };
+  await p.api.getClient();
+  p.w.fetch=(input,init)=>{
+    const result=deferred();
+    calls.push({input,init,...result});
+    return result.promise;
+  };
+  return {send,endpoint,calls};
+}
+
+scenario('identity GETs run two at a time without sharing responses, including 401 and network failure',{},async p=>{
+  const {send,endpoint,calls}=await userTransport(p);
+  const jobs=Array.from({length:7},(_,i)=>send(endpoint,{headers:{authorization:'Bearer fixture-'+i}}));
+  const results=Promise.allSettled(jobs);
+  assert.equal(calls.length,2);
+  for(let i=0;i<jobs.length;i++){
+    assert.equal(calls.length,Math.min(i+2,jobs.length));
+    assert.equal(calls[i].init.headers.authorization,'Bearer fixture-'+i);
+    assert.equal(calls[i].init.cache,'no-store');
+    if(i===1)calls[i].reject(Error('offline'));
+    else calls[i].resolve({status:i===0?401:200,index:i});
+    await tick();
+  }
+  const replies=await results;
+  assert.equal(replies[0].value.status,401);
+  assert.equal(replies[1].reason.message,'offline');
+  assert.deepEqual(replies.slice(2).map(r=>r.value.index),[2,3,4,5,6]);
+});
+
+scenario('only GET on the configured identity endpoint uses the queue and no-store',{},async p=>{
+  const {send,endpoint,calls}=await userTransport(p);
+  const options={cache:'reload',credentials:'omit'};
+  const jobs=[send(new Request(endpoint)),send(new URL(endpoint),{method:'get'}),
+    send(endpoint,{method:'PUT'}),send(new Request(endpoint,{method:'POST'})),
+    send(endpoint+'/identities',options),send('https://example.test/auth/v1/user',options),
+    send(endpoint.replace('https:','http:'),options)];
+  assert.equal(calls.length,7);
+  assert.deepEqual(calls.map(c=>c.init.cache),['no-store','no-store',undefined,undefined,'reload','reload','reload']);
+  assert.equal(calls[4].init,options);
+  calls.forEach(c=>c.resolve({ok:true}));
+  await Promise.all(jobs);
+});
+
+scenario('an aborted queued request does not consume the next identity slot',{},async p=>{
+  const {send,endpoint,calls}=await userTransport(p);
+  const controller=new AbortController();
+  const jobs=[send(endpoint),send(endpoint)];
+  const aborted=send(endpoint,{signal:controller.signal});
+  jobs.push(send(endpoint,{headers:{test:'next'}}));
+  controller.abort();
+  await assert.rejects(aborted,{name:'AbortError'});
+  calls[1].resolve({ok:true});
+  await tick();
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].init.headers.test,'next');
+  calls[0].resolve({ok:true});
+  calls[2].resolve({ok:true});
+  await Promise.all(jobs);
+});
+
+for(const change of ['signout','account','token']){
+  scenario('reject active and queued identity checks on '+change,{},async p=>{
+    const {send,endpoint,calls}=await userTransport(p);
+    p.signedIn();
+    const jobs=Promise.allSettled([send(endpoint),send(endpoint),send(endpoint)]);
+    if(change==='token')p.renew();
+    else p.change(change==='account'?'bob':null);
+    calls.slice().forEach(c=>c.resolve({ok:true}));
+    await tick();
+    assert.equal(calls.length,2);
+    assert.ok((await jobs).every(result=>result.reason?.message==='session_changed'));
+    const fresh=send(endpoint);
+    calls[2].resolve({ok:false,status:401});
+    assert.equal((await fresh).status,401);
+  });
+}
+
 for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; blocked storage='+blockedStorage,{user:null,blockedStorage},async p=>{
   const toggle=p.$('site-account-toggle');
   pointer(p,toggle,'pointerenter');
