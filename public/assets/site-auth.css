@@ -18,6 +18,10 @@
   background: #1a1a1b; color: #f5e9d8; border: 1px solid #65523a;
   box-shadow: 0 16px 45px #000b; border-radius: 10px; padding: 16px;
   font: 13px/1.5 Arial, sans-serif;
+  max-height: calc(100vh - 100px);
+  max-height: calc(100dvh - 100px);
+  overflow: hidden auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #796547 transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
   .site-account-menu {
@@ -28,24 +32,58 @@
   }
   .site-account-menu.is-closing { opacity: 0; transform: translateY(-6px); }
   .site-account-avatar, .site-account-avatar-fallback { transition: filter 160ms ease-out; }
+  .site-account-menu[data-direction="forward"] #site-account-tools {
+    animation: account-slide 190ms ease-out;
+  }
+  .site-account-menu[data-direction="back"] :is(#site-account-home, #site-account-session) {
+    --account-offset: -24px;
+    animation: account-slide 190ms ease-out;
+  }
+  @keyframes account-slide {
+    from { opacity: 0; transform: translateX(var(--account-offset, 24px)); }
+    to { opacity: 1; transform: translateX(0); }
+  }
 }
 @media (hover: hover) {
   .site-account-toggle:hover > :is(.site-account-avatar, .site-account-avatar-fallback) {
     filter: brightness(1.12);
   }
 }
-.site-account-title { margin: 0 0 6px; color: #ebd2a1; font: 700 17px Georgia, serif; }
-.site-account-status { margin: 0 0 12px; color: #c9bdad; overflow-wrap: anywhere; }
+.site-account-title { margin: 0 8px 3px; color: #ebd2a1; font: 700 18px Georgia, serif; }
+.site-account-status {
+  margin: 0 0 7px; padding: 0 8px 12px; color: #c9bdad; overflow-wrap: anywhere;
+  border-bottom: 1px solid #443b30;
+}
 .site-account-action, .site-account-link {
-  display: flex; width: 100%; align-items: center; justify-content: center;
-  text-align: center; min-height: 38px; padding: 9px 11px;
-  border-radius: 6px; border: 1px solid #92734c;
-  color: #eddec7; background: #342d23; font: 600 12px/1.3 Arial, sans-serif;
+  display: flex; width: 100%; align-items: center; gap: 11px;
+  min-height: 42px; padding: 9px 8px; text-align: left;
+  border-radius: 6px; border: 0;
+  color: #f2e7d5; background: transparent; font: 600 13px/1.35 Arial, sans-serif;
   text-decoration: none; cursor: pointer;
 }
-.site-account-action:hover, .site-account-link:hover { background: #4c3d2c; color: #fff4e4; }
+.site-account-menu svg {
+  flex: none; width: 18px; height: 18px; fill: none; stroke: #e3bd7a;
+  stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65;
+}
+.site-account-menu :is(button, a):is(:hover, :focus-visible) { background: #3b3124; color: #fff3da; }
 .site-account-action:disabled { opacity: .55; cursor: wait; }
-.site-account-link { margin-bottom: 9px; }
+.site-account-menu :is([data-contact-unread], [data-account-pending]) {
+  margin-left: auto; padding: 2px 6px; border-radius: 14px; min-width: 20px;
+  background: #eac685; color: #251b0d; text-align: center; font: 700 11px/1.45 Arial, sans-serif;
+}
+#site-account-manage svg:last-child { margin-left: auto; width: 15px; }
+#site-account-manage [data-account-pending]:not([hidden]) + svg { margin-left: 0; }
+#site-account-back { color: #ebd2a1; font: 700 17px Georgia, serif; }
+#site-account-tools:not(.is-direct) section, #site-account-session:has(#site-account-signout:not([hidden])) {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid #443b30;
+}
+#site-account-tools h3 {
+  margin: 6px 8px 3px; color: #d3b88a; text-transform: uppercase;
+  letter-spacing: .12em; font: 700 11px/1.5 Arial, sans-serif;
+}
+#site-account-tools.is-direct h3,
+#site-account-tools:not(.is-direct) .site-account-context { display: none; }
+#site-account-signout { color: #d4c8b7; }
 .site-account-note { color: #e4b6a2; margin: 10px 0 0; font-size: 11px; }
 @media (max-width: 900px) {
   .site-account { margin-left: auto; }
@@ -53,6 +91,8 @@
 @media (max-width: 600px) {
   .site-account-toggle { width: 39px; height: 39px; padding: 7px; }
   .site-account-toggle-label { display: none; }
+  /* Le bouton de navigation mobile occupe la place à droite de l’avatar. */
+  .site-header .site-account-menu { right: -46px; }
 }
 
 

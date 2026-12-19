@@ -14,12 +14,6 @@
   const newsLink = document.getElementById('site-account-news-link');
   const journalLink = document.getElementById('site-account-journal-link');
   const crewLink = document.getElementById('site-account-crew-link');
-  const dcgAdminLink = document.getElementById('site-account-dcg-admin-link');
-  const dcgTestSite = window.location.origin === 'https://deadelustv.pages.dev' ||
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(window.location.origin);
-  const adminLogin = document.getElementById('site-account-admin-login');
-  if (adminLogin) adminLogin.hidden = !dcgTestSite;
-  function hideDcgAdmin() { if (dcgAdminLink) dcgAdminLink.hidden = true; }
   if (!root || !toggle || !menu || !signin || !signout || !status || !note || !newsLink || !journalLink || !crewLink) return;
 
   // Clé publiable uniquement. Le même projet Auth est déjà utilisé par les News.
@@ -142,6 +136,57 @@
     note.textContent = message || '';
     note.hidden = !message;
   }
+  // Les droits restent gérés par chaque module. On ne regroupe que les liens autorisés.
+  const tools = menu.querySelector('#site-account-tools');
+  const home = menu.querySelector('#site-account-home');
+  const sessionActions = menu.querySelector('#site-account-session');
+  const manage = menu.querySelector('#site-account-manage');
+  const back = menu.querySelector('#site-account-back');
+  const crewLabel = crewLink.querySelector('[data-account-crew-label]');
+
+  function renderTools(expanded = home?.hidden) {
+    if (!tools) return;
+    const active = document.activeElement;
+    const links = tools.querySelectorAll('a:not([hidden])');
+    for (const section of tools.querySelectorAll('section')) {
+      section.hidden = !section.querySelector('a:not([hidden])');
+    }
+    // Un seul droit : conserver le raccourci direct et préciser son univers.
+    const multiple = links.length > 1;
+    const showTools = multiple && expanded;
+    manage.hidden = !multiple;
+    manage.setAttribute('aria-expanded', String(showTools));
+    home.hidden = sessionActions.hidden = showTools;
+    tools.hidden = !showTools && links.length !== 1;
+    back.hidden = !showTools;
+    tools.classList.toggle('is-direct', links.length === 1);
+    if (menu.contains(active) && active.closest('[hidden]') && menuIsOpen()) {
+      (showTools ? back : multiple ? manage : links[0] || toggle).focus();
+    }
+  }
+
+  function switchPane(expanded) {
+    clearTimeout(menuCloseTimer);
+    menu.dataset.direction = expanded ? 'forward' : 'back';
+    renderTools(expanded);
+    menu.scrollTop = 0;
+    (expanded ? back : manage).focus({preventScroll:true});
+  }
+
+  if (tools) {
+    manage.addEventListener('click', () => switchPane(true));
+    back.addEventListener('click', () => switchPane(false));
+    window.addEventListener('site:support-access-change', ({detail}) => {
+      // Même compteur que l’onglet Demandes, séparé des réponses personnelles.
+      const count = detail.staff ? (detail.new_count || 0) + (detail.updates_count || 0) : 0;
+      for (const badge of menu.querySelectorAll('[data-account-pending]')) {
+        badge.textContent = count ? String(count) : '';
+        badge.hidden = !count;
+      }
+      renderTools();
+    });
+  }
+
   let menuCloseTimer;
   function menuIsOpen() {
     return toggle.getAttribute('aria-expanded') === 'true';
@@ -153,6 +198,9 @@
     // Le panneau reste survolable pendant le fondu, mais ses liens ne sont plus activables.
     for (const child of menu.children) child.inert = !open;
     if (open) {
+      delete menu.dataset.direction;
+      renderTools(false);
+      menu.scrollTop = 0;
       menu.classList.remove('is-closing');
       menu.hidden = false;
     } else {
@@ -210,7 +258,6 @@
     toggle.setAttribute('aria-label', 'Mon compte');
   }
   function setAnonymous() {
-    hideDcgAdmin();
     resetAccountAvatar();
     status.textContent = 'Non connecté';
     signin.hidden = false;
@@ -218,6 +265,7 @@
     newsLink.hidden = true;
     journalLink.hidden = true;
     crewLink.hidden = true;
+    renderTools(false);
     toggle.title = 'Compte · non connecté';
   }
   function notifyAuth(userId, force = false) {
@@ -308,7 +356,7 @@
   function expireStalePermissions() {
     if (!display) return;
     expireCrewStatus();
-    for (const name of ['news', 'journal', 'crew', 'dcgAdmin']) {
+    for (const name of ['news', 'journal', 'crew']) {
       if (granted(name, display[name]) && (display.validUntil[name] || 0) + CHECK_TIMEOUT <= Date.now()) {
         display[name] = name === 'crew' ? null : false;
         display.validUntil[name] = 0;
@@ -345,11 +393,11 @@
     expireStalePermissions();
     newsLink.hidden = !display.news;
     journalLink.hidden = !display.journal;
-    if (dcgAdminLink) dcgAdminLink.hidden = !display.dcgAdmin;
     const crew = display.crew;
     crewLink.hidden = !['admin', 'helper'].includes(crew?.role);
     crewLink.href = crew?.role === 'admin' ? '#crewmongus/admin' : '#crewmongus/entry';
-    crewLink.textContent = crew?.role === 'admin' ? 'Gestion Crew’mong Us' : 'Saisie Crew’mong Us';
+    if (crewLabel) crewLabel.textContent = crew?.role === 'admin' ? 'Gestion' : 'Saisie';
+    renderTools();
     notifyPermissions();
   }
   function scheduleCrewExpiry() {
@@ -451,7 +499,7 @@
       paintAccountAvatar(toggle, user, username || 'Mon compte', 'site-account-avatar');
       toggle.classList.add('has-account-avatar');
       if (!display || display.scope !== sessionKey)
-        display = {scope:sessionKey, userId:user.id, news:false, journal:false, crew:null, dcgAdmin:false, validUntil:{}, crewNeedsRefresh:false};
+        display = {scope:sessionKey, userId:user.id, news:false, journal:false, crew:null, validUntil:{}, crewNeedsRefresh:false};
       display.expiresAt = Date.now() + DISPLAY_TTL;
       scheduleDisplayExpiry();
       notifyAuth(user.id);
@@ -470,12 +518,7 @@
       await Promise.all([
         check('news', () => canManageNews(auth, user.id), false, 'Vérification des droits News indisponible.'),
         check('journal', () => canManageJournal(auth, user.id), false),
-        check('crew', () => getCrewAccess(), null, 'Vérification des droits Crew indisponible.'),
-        check('dcgAdmin', async () => {
-          if (!dcgAdminLink || !dcgTestSite) return false;
-          const result = await auth.rpc('tcg_is_admin');
-          return !result.error && result.data === true;
-        }, false)
+        check('crew', () => getCrewAccess(), null, 'Vérification des droits Crew indisponible.')
       ]);
       if (!current()) return displayPermissions();
       if (display.crew?.notice === 'twitch_reconnect_required' && !display.crew.role)
@@ -595,8 +638,12 @@
     setOpen(next);
     if (next) void ensureDisplayPermissions();
   });
-  crewLink.addEventListener('click', () => setOpen(false));
-  dcgAdminLink?.addEventListener('click', () => setOpen(false));
+  menu.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    if (link.hasAttribute('data-contact-mine-open')) toggle.focus();
+    setOpen(false);
+  });
   signin.addEventListener('click', () => void signIn());
   signout.addEventListener('click', signOut);
   document.addEventListener('click', event => {
@@ -604,6 +651,10 @@
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menuIsOpen()) {
+      if (home?.hidden) {
+        switchPane(false);
+        return;
+      }
       setOpen(false);
       toggle.focus();
     }
