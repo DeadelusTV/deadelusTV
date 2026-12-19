@@ -87,6 +87,13 @@
       : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
   }
 
+  // Le lien reste fixe pour la navigation au clavier et le défilement par deux cartes.
+  function cardFace(picture, content) {
+    const face = el('span', 'phasma-news-card-face');
+    face.append(picture, content);
+    return face;
+  }
+
   function officialCard() {
     const link = el('a', 'phasma-news-card phasma-news-card--official');
     link.href = ORIGINAL_URL;
@@ -106,7 +113,7 @@
       el('span', 'phasma-news-card-excerpt', 'Toutes les actualités originales sur le site des développeurs'),
       el('span', 'phasma-news-card-more', 'Consulter le blog ↗')
     );
-    link.append(picture, content);
+    link.append(cardFace(picture, content));
     return link;
   }
 
@@ -131,7 +138,7 @@
       el('span', 'phasma-news-card-excerpt', item.excerpt),
       el('span', 'phasma-news-card-more', 'Lire la news →')
     );
-    link.append(picture, content);
+    link.append(cardFace(picture, content));
     return link;
   }
 

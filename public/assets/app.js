@@ -5,8 +5,8 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
 
 // Mesurer la zone fixe plutôt que la carte qui pivote sous le pointeur.
 (() => {
-  const slots = $$('.universe-slot');
-  if (!slots.length) return;
+  const groups = $$('.universe-grid, #phasma-news-feed');
+  if (!groups.length) return;
   const motion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
   let active = null, frame = 0, x, y;
 
@@ -21,8 +21,8 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
     frame = 0;
     const {left, top, width, height} = active.getBoundingClientRect();
     if (!width || !height) return reset();
-    active.style.setProperty('--universe-x', Math.max(0, Math.min(1, (x - left) / width)));
-    active.style.setProperty('--universe-y', Math.max(0, Math.min(1, (y - top) / height)));
+    active.style.setProperty('--tilt-x', Math.max(0, Math.min(1, (x - left) / width)));
+    active.style.setProperty('--tilt-y', Math.max(0, Math.min(1, (y - top) / height)));
     active.classList.add('is-tilting');
   }
 
@@ -32,22 +32,27 @@ $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.
 
   function follow(event) {
     if (event.pointerType !== 'mouse' || !motion.matches) return;
-    if (active !== event.currentTarget) {
+    const slot = event.target.closest('.universe-slot, .phasma-news-track .phasma-news-card');
+    if (!slot) return;
+    if (active !== slot) {
       reset();
-      active = event.currentTarget;
+      active = slot;
     }
     x = event.clientX;
     y = event.clientY;
     schedule();
   }
 
-  for (const slot of slots) {
-    slot.addEventListener('pointerenter', follow);
-    slot.addEventListener('pointermove', follow);
-    slot.addEventListener('pointerleave', reset);
-    slot.addEventListener('pointercancel', reset);
+  // Les cartes du carrousel sont créées après la récupération des actualités.
+  for (const group of groups) {
+    group.addEventListener('pointerover', follow);
+    group.addEventListener('pointermove', follow, true);
+    group.addEventListener('pointerleave', event => {
+      if (event.target === active) reset();
+    }, true);
+    group.addEventListener('pointercancel', reset);
   }
-  window.addEventListener('scroll', schedule, {passive: true});
+  window.addEventListener('scroll', schedule, {capture: true, passive: true});
   window.addEventListener('resize', schedule);
   window.addEventListener('blur', reset);
   window.addEventListener('hashchange', reset);

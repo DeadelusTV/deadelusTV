@@ -496,44 +496,51 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .universe-card {
+  .universe-card,
+  .phasma-news-track .phasma-news-card-face {
     transition: transform .25s ease, border-color .25s ease;
   }
 
-  .universe-art-link > .art {
+  .universe-art-link > .art,
+  .phasma-news-track .phasma-news-card-picture > * {
     transition: transform .25s ease;
   }
 
-  .universe-slot:hover .universe-card {
+  .universe-slot:hover .universe-card,
+  .phasma-news-track .phasma-news-card:hover .phasma-news-card-face {
     transform: translateY(-4px);
   }
 
-  .universe-slot.is-tilting .universe-card {
+  .universe-slot.is-tilting .universe-card,
+  .phasma-news-track .phasma-news-card.is-tilting .phasma-news-card-face {
     transform: perspective(950px) translateY(-4px)
-      rotateX(calc((.5 - var(--universe-y)) * 10deg))
-      rotateY(calc((var(--universe-x) - .5) * 13deg));
+      rotateX(calc((.5 - var(--tilt-y)) * 10deg))
+      rotateY(calc((var(--tilt-x) - .5) * 13deg));
     transition-duration: .12s, .25s;
     transition-timing-function: ease-out, ease;
   }
 
-  .universe-card::after {
+  .universe-card::after,
+  .phasma-news-track .phasma-news-card-face::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
     background: radial-gradient(circle 96px at
-      calc(var(--universe-x, .5) * 100%) calc(var(--universe-y, .5) * 100% + 4px),
+      calc(var(--tilt-x, .5) * 100%) calc(var(--tilt-y, .5) * 100% + 4px),
       #fff1bd4d, #f8c56d29 32%, #e8ad460d 65%, transparent);
     opacity: 0;
     transition: opacity .25s ease;
   }
 
-  .universe-slot.is-tilting .universe-card::after {
+  .universe-slot.is-tilting .universe-card::after,
+  .phasma-news-track .phasma-news-card.is-tilting .phasma-news-card-face::after {
     opacity: 1;
   }
 
-  .universe-slot:hover .universe-art-link > .art {
+  .universe-slot:hover .universe-art-link > .art,
+  .phasma-news-track .phasma-news-card:hover .phasma-news-card-picture > * {
     transform: scale(1.02);
   }
 }
