@@ -1,7 +1,14 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');const{JSDOM}=require('jsdom');
-test('Viewer compatibility entry has no password/MFA form, SDK or token bridge',()=>{const html=fs.readFileSync('public/admin/dcg-auth.html','utf8'),d=new JSDOM(html,{url:'https://deadelustv.pages.dev/admin/dcg-auth.html'});try{assert.equal(d.window.document.forms.length,0);assert.doesNotMatch(html,/supabase-js|portal-session/);const a=d.window.document.querySelector('a');assert.equal(new URL(a.href).origin,'https://dcg-admin-test.yekelle-boulet.workers.dev');assert.equal(a.target,'_blank');assert.ok(a.rel.split(' ').includes('noopener'));assert.ok(a.rel.split(' ').includes('noreferrer'));}finally{d.window.close();}});
-test('obsolete Admin storage is cleared locally without reading, adopting or transmitting its token; Viewer remains',()=>{const d=new JSDOM(fs.readFileSync('public/admin/dcg-auth.html','utf8'),{url:'https://deadelustv.pages.dev/admin/dcg-auth.html',runScripts:'outside-only'});try{const key='dcg:dedicated-admin:eodtxlhnfzyapkyvvxdi',viewer='sb-supabase-auth-token';d.window.localStorage.setItem(key,'FICTITIOUS_OLD_ADMIN');d.window.localStorage.setItem(viewer,'FICTITIOUS_VIEWER');d.window.fetch=()=>{throw Error('No network on compatibility entry');};d.window.supabase={createClient(){throw Error('No Admin client on Viewer origin');}};d.window.eval(fs.readFileSync('public/assets/dcg-admin-auth.js','utf8'));assert.equal(d.window.localStorage.getItem(key),null);assert.equal(d.window.localStorage.getItem(viewer),'FICTITIOUS_VIEWER');assert.equal(d.window.DCGAdminAuth,undefined);}finally{d.window.close();}});
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+test('le site ne publie plus la page de transition ni le lien du panneau dédié',()=>{
+  for(const file of ['public/admin/dcg-auth.html','public/admin/dcg-auth.css','public/assets/dcg-admin-auth.js']){
+    assert.equal(fs.existsSync(file),false,file);
+  }
+  for(const name of fs.readdirSync('public',{recursive:true})){
+    if(!/\.(?:html?|js|mjs|css|json)$/i.test(name))continue;
+    assert.doesNotMatch(fs.readFileSync('public/'+name,'utf8'),/dcg-admin-test|dcg-admin-auth\.js|dcg-auth\.html|DCGAdminBoundary|admin-auth\.html/i,name);
+  }
+});
 test('neither account menu embeds a dedicated Admin shortcut, even hidden',()=>{
   for(const file of ['public/index.html','public/admin/access-center.html','public/assets/site-auth.js']){
     assert.doesNotMatch(fs.readFileSync(file,'utf8'),/site-account-(?:admin-login|dcg-admin-link)|admin-auth\.html|tcg_is_admin|Connexion Admin dédiée|Administration DCG/);
