@@ -12,8 +12,91 @@
  const availableTopics=()=>[...topics[state.area],...(state.area==='tcg'&&state.requesterType==='streamer'?[['launch_unlock','Demande pour débloquer mon DCG']]:[])];
  const key=()=>crypto.randomUUID();
  const dialog=document.createElement('dialog');dialog.className='contact-dialog';dialog.setAttribute('aria-labelledby','contact-title');document.body.append(dialog);
- const alert=document.createElement('aside');alert.className='contact-alert';alert.hidden=true;alert.setAttribute('aria-label','Suivi des demandes');
- const header=document.querySelector('header');if(header)header.insertAdjacentElement('afterend',alert);else document.body.prepend(alert);
+ const account=document.getElementById('site-account');
+ const bell=host==='site'&&account?createBell():null;
+ function createBell(){
+  const root=document.createElement('div');
+  root.id='site-notifications';
+  root.hidden=true;
+  root.innerHTML=`
+   <button id="site-notifications-toggle" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="site-notifications-panel">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+    <span data-site-count aria-hidden="true" hidden></span>
+   </button>
+   <section id="site-notifications-panel" aria-label="Notifications" hidden>
+    <div class="notice-head"><h2>Notifications</h2><button type="button" aria-label="Fermer les notifications" data-site-close>×</button></div>
+    <div data-site-items aria-live="polite"></div>
+    <button type="button" data-site-refresh>Actualiser</button>
+   </section>`;
+  account.before(root);
+  const toggle=root.querySelector('#site-notifications-toggle'),panel=root.querySelector('section');
+  const badge=root.querySelector('[data-site-count]'),items=root.querySelector('[data-site-items]');
+  function close(restore=false){
+   panel.hidden=true;
+   toggle.setAttribute('aria-expanded','false');
+   if(restore)toggle.focus();
+  }
+  toggle.addEventListener('click',()=>{
+   if(!panel.hidden)return close();
+   document.querySelector('.menu-toggle[aria-controls="main-nav"][aria-expanded="true"]')?.click();
+   panel.hidden=false;
+   toggle.setAttribute('aria-expanded','true');
+  });
+  root.querySelector('[data-site-close]').onclick=()=>close(true);
+  root.querySelector('[data-site-refresh]').onclick=()=>void sync();
+  items.addEventListener('click',event=>{
+   const action=event.target.closest('button')?.dataset.notice;
+   if(!action)return;
+   close(true);
+   open(action==='mine'?'mine':'admin',{unread:action==='mine',updates:action==='updates'});
+  });
+  document.addEventListener('click',event=>{if(!root.contains(event.target))close();});
+  document.addEventListener('focusin',event=>{if(!root.contains(event.target))close();});
+  account.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')close();});
+  document.addEventListener('keydown',event=>{if(!panel.hidden&&event.key==='Escape')close(true);});
+  window.addEventListener('hashchange',()=>close());
+  const count=value=>Number.isSafeInteger(value)&&value>0?value:0;
+  let previous='';
+  return function renderBell(){
+   root.hidden=!actor;
+   if(!actor)close();
+   const personal=count(caps?.my_unread);
+   const incoming=caps?.staff?count(caps.new_count):0;
+   const replies=caps?.staff?count(caps.updates_count):0;
+   const total=personal+incoming+replies+Number(intervention===true);
+   badge.hidden=!total;
+   badge.textContent=total>99?'99+':total?String(total):'';
+   toggle.setAttribute('aria-label',total?'Notifications · '+total:'Notifications');
+   const rows=[];
+   if(intervention===true)rows.push('<p class="notice-required">Une intervention est requise.</p>');
+   if(personal)rows.push('<button type="button" data-notice="mine">'+personal+(personal===1?' réponse à tes demandes':' réponses à tes demandes')+'</button>');
+   if(incoming)rows.push('<button type="button" data-notice="incoming">'+incoming+(incoming===1?' nouvelle demande reçue':' nouvelles demandes reçues')+'</button>');
+   if(replies)rows.push('<button type="button" data-notice="updates">'+replies+(replies===1?' réponse de joueur':' réponses de joueurs')+'</button>');
+   if(unavailable)rows.push('<p>Vérification incomplète. Réessaie dans un instant.</p>');
+   const html=!actor?'':rows.join('')||(intervention===null?'<p>Vérification en cours…</p>':'<p>Aucune nouvelle notification.</p>');
+   if(previous!==html){previous=html;items.innerHTML=html;}
+  };
+ }
+ // Only a server-confirmed boolean may produce the generic notice.
+ let intervention=false,unavailable=false;
+ async function checkIntervention(c,n,u){
+  try{
+   const result=await timed(c.rpc('tcg_card_removal_admin_alert'));
+   if(n!==accessRun||actor!==u||!caps?.staff)return;
+   if(result.error||typeof result.data!=='boolean')throw Error();
+   if(result.data){
+    const session=await timed(c.auth.getSession());
+    if(n!==accessRun||actor!==u||!caps?.staff)return;
+    if(session.error||session.data?.session?.user?.id!==u){clearIdentity();return;}
+   }
+   intervention=result.data;
+  }catch{
+   if(n!==accessRun||actor!==u||!caps?.staff)return;
+   intervention=false;
+   unavailable=true;
+  }
+  bell();
+ }
  let actor=null,client=null,caps=null,epoch=0,accessRun=0,panelRun=0,trigger=null,identityReady=false;
  const fresh=()=>({mode:'new',requesterType:'viewer',area:host==='site'?'site':'tcg',topic:'',body:'',requestKey:null,busy:false,error:'',notice:'',list:null,detail:null,reply:'',replyKey:null,note:'',nextStatus:'new',awaiting:false,resolve:false,search:'',members:null,choices:{},unreadOnly:false,updatesOnly:false});
  let state=fresh();
@@ -25,8 +108,9 @@
  function paintAccess(){
   document.querySelectorAll('[data-contact-admin-open]').forEach(el=>el.hidden=!caps?.staff);
   document.querySelectorAll('[data-contact-mine-open]').forEach(el=>{el.hidden=!actor;const badge=el.querySelector('[data-contact-unread]');if(badge){badge.textContent=String(caps?.my_unread||0);badge.hidden=!caps?.my_unread;}});
-  const html=(caps?.staff&&caps.new_count?'<button type="button" data-contact-admin-open>'+caps.new_count+' nouvelle(s) demande(s) à traiter</button>':'')+(caps?.staff&&caps.updates_count?'<button type="button" data-contact-admin-open data-contact-updates>'+caps.updates_count+' réponse(s) de joueurs</button>':'')+(caps?.my_unread?'<button type="button" data-contact-mine-open data-contact-unread-only>'+caps.my_unread+' réponse(s) à vos demandes</button>':'');
-  if(alert.innerHTML!==html)alert.innerHTML=html;alert.hidden=!html;
+  if(!actor||!caps?.staff)intervention=false;
+  if(!actor)unavailable=false;
+  bell?.();
   if(!caps?.staff){savedAdminState=null;if(embeddedRoot)embeddedRoot.replaceChildren();}
   const signal=JSON.stringify({actorId:actor,...caps});if(signal!==lastAccessSignal){lastAccessSignal=signal;window.dispatchEvent(new CustomEvent('site:support-access-change',{detail:{actorId:actor,...caps}}));}
  }
@@ -35,20 +119,36 @@
   const n=++accessRun,e=epoch,priorActor=actor;
   try{
    const c=host==='site'?await window.DEADELUSTV_AUTH?.getClient():window.TCGAuth?.client;
-   if(!c){identityReady=true;if(visible())paint();return;}
+   if(n!==accessRun||e!==epoch)return;
+   if(!c){clearIdentity();identityReady=true;if(visible())paint();return;}
    const r=await timed(c.auth.getUser());if(n!==accessRun||e!==epoch)return;
    const user=r.error?null:r.data?.user;
-   if(actor&&actor!==user?.id){epoch++;panelRun++;savedAdminState=null;if(embeddedRoot)embeddedRoot.replaceChildren();state=fresh();if(embeddedRoot&&!dialog.open)state.mode='admin';}
+   if(actor&&actor!==user?.id){
+    epoch++;panelRun++;savedAdminState=null;
+    if(embeddedRoot)embeddedRoot.replaceChildren();
+    state=fresh();
+    if(embeddedRoot&&!dialog.open)state.mode='admin';
+    actor=null;caps=null;paintAccess();
+   }
    actor=user?.id||null;client=c;identityReady=true;
    if(!actor){caps=null;paintAccess();if(visible())paint();return;}
    const u=actor,result=await timed(c.rpc('site_support_access'));if(n!==accessRun||u!==actor)return;
-   if(result.error)throw result.error;
-   const before=caps?.staff;caps=result.data;paintAccess();const live=surface().querySelector('[data-contact-live]');if(live)live.hidden=!(state.mode==='admin'?caps.updates_count:caps.my_unread);
+   if(result.error||!result.data)throw result.error||Error();
+   const before=caps?.staff;
+   caps=result.data;
+   unavailable=false;
+   if(bell&&caps?.staff===true){
+    if(!before)intervention=null;
+    void checkIntervention(c,n,u);
+   }
+   paintAccess();const live=surface().querySelector('[data-contact-live]');if(live)live.hidden=!(state.mode==='admin'?caps.updates_count:caps.my_unread);
    if(visible()&&before&&!caps?.staff&&isAdmin()){panelRun++;state.detail=null;state.list=null;state.members=null;state.error='Votre accès à l’administration a été retiré.';paint();}
    else if(visible()&&priorActor!==actor){paint();if(state.mode!=='new'&&!state.busy)void loadList();}
    else if(visible()&&isAdmin()&&!before&&caps?.staff){paint();if(!state.busy&&!state.list&&!state.detail)void loadList();}
    else if(visible()&&state.mode!=='new'&&!state.busy&&!(state.mode==='permissions'?state.members:state.list||state.detail)){paint();void loadList();}
-  }catch(error){if(n!==accessRun)return;identityReady=true;if(visible()&&!actor){state.error='Connexion momentanément indisponible. Réessayez.';paint();}}
+  }catch(error){if(n!==accessRun)return;
+   intervention=false;unavailable=true;bell?.();
+   identityReady=true;if(visible()&&!actor){state.error='Connexion momentanément indisponible. Réessayez.';paint();}}
  }
  function top(){if(embeddedRoot&&isAdmin())return '<h2 id="contact-inline-title">Demandes</h2>';const admin=isAdmin();return '<div class="contact-heading"><div><span class="contact-overline">'+(admin?'ADMINISTRATION DU SITE':'CONTACT & SUIVI')+'</span><h2 id="contact-title">'+(admin?'Demandes et permissions':state.mode==='mine'?'Mes demandes':'Contacter l’équipe')+'</h2></div><button class="contact-close" type="button" data-contact-close aria-label="Fermer" '+(state.busy?'disabled':'')+'>×</button></div>'+
   '<nav class="contact-tabs" aria-label="'+(admin?'Administration du site':'Contact')+'">'+(admin?'<button data-contact-mode="admin" '+(state.mode==='admin'?'aria-current="page"':'')+'>Demandes</button>'+(caps?.permissions?'<button data-contact-mode="permissions" '+(state.mode==='permissions'?'aria-current="page"':'')+'>Permissions</button>':''):'<button data-contact-mode="new" '+(state.mode==='new'?'aria-current="page"':'')+'>Nouvelle demande</button><button data-contact-mode="mine" '+(state.mode==='mine'?'aria-current="page"':'')+'>Mes demandes</button>')+'</nav>';
