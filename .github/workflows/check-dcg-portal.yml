@@ -6,8 +6,8 @@ on:
       - developpement/tcg-attente
   pull_request:
     paths:
-      - public/admin/dcg-auth.*
-      - public/assets/dcg-admin-auth.js
+      - public/admin/**
+      - public/assets/dcg-admin*.js
       - public/_headers
       - scripts/test_dcg_admin*.cjs
       - public/index.html
@@ -60,7 +60,6 @@ jobs:
           node --check public/modules/dcg/profile-rewards.js
           node --check public/modules/dcg/dcg-xp-pass.js
           node --check public/assets/app.js
-          node --check public/assets/dcg-admin-auth.js
           node --check public/modules/dcg/portal-session.js
           node --check public/assets/site-auth.js
           node --check public/assets/daily-pass.js

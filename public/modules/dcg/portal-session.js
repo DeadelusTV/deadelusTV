@@ -1,13 +1,20 @@
 /* Shared, access-token-only window broker. The portal alone owns/renews its refresh token. */
 (() => {
  'use strict';
- if(window.DCGAdminBoundary?.isAdminOrigin){const boundary=window.DCGAdminBoundary;window.DCGSession=Object.freeze({kind:'admin',href:(id,route)=>boundary.href(id,route),openGame:async(id,route)=>{location.assign(boundary.href(id,route));},connectGame:async()=>null,returnToPortal:()=>location.assign(boundary.login)});return;}
- if(new URLSearchParams(location.search).get('admin_session')==='1'){window.DCGSession=Object.freeze({kind:'refused-admin',connectGame:async()=>{throw Error('Utilise l’origine Admin dédiée.');},returnToPortal:()=>location.assign('https://dcg-admin-test.yekelle-boulet.workers.dev/admin-auth.html')});return;}
  const test=location.hostname==='127.0.0.1'||location.hostname==='localhost';
  const site=test?new URL(window.DCG_LOCAL_ORIGINS?.site||location.origin).origin:'https://deadelustv.pages.dev';
  const game=test?new URL(window.DCG_LOCAL_ORIGINS?.game||location.origin).origin:'https://tcg.yekelle-boulet.workers.dev';
  if(test&&[site,game].some(value=>{const u=new URL(value);return u.protocol!=='http:'||!['127.0.0.1','localhost'].includes(u.hostname);}))throw Error('Origines locales explicites requises.');
  const project='https://supabase.deadelustv.com',key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
+ // Un ancien lien de session ne doit jamais initialiser le relais Viewer.
+ if(new URLSearchParams(location.search).has('admin_session')){
+  window.DCGSession=Object.freeze({
+   kind:'refused',
+   connectGame:async()=>{throw Error('Lien de connexion obsolète.');},
+   returnToPortal:()=>location.replace(site+'/#tcg')
+  });
+  return;
+ }
  const uid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
  const inviteCode=x=>typeof x==='string'&&/^[a-z0-9]{6}$/i.test(x)&&/[a-z]/i.test(x);
  function invitePath(code,dcg,invitation){
@@ -31,7 +38,7 @@
  const routeCodes=new Map();
  let verifiedRoute=null,verifiedScope,saveRoute=()=>{};
  const codeValue=value=>inviteCode(value)?value.toLowerCase():null;
- const routes=new Set(['aide','actualites','admin','admin-cartes','admin-citations','admin-clips','admin-collections','admin-comptes','admin-drops','admin-echanges','admin-encheres','admin-finitions','admin-parametres','admin-rarete','admin-actualites','boosters','catalogue','communes','echanges','laboratoire','marche','mes-cartes','preparer-tcg','profil','rejoindre','streamer','streamer-creation','streamer-cartes','streamer-viewers','validation-viewer']);
+ const routes=new Set(['aide','actualites','gestion','admin-clips','admin-drops','boosters','catalogue','communes','echanges','laboratoire','marche','mes-cartes','preparer-tcg','profil','rejoindre','streamer','streamer-creation','streamer-cartes','streamer-viewers','validation-viewer']);
  const canOpenRoute=route=>routes.has(route);
  const uuidFilters=new Map([['catalogue','collection'],['communes','booster'],['marche','enchere'],['echanges','offre'],['actualites','id']]);
  const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']],['profil',['carte','viewer']],['streamer',['commencer','1']]]);
@@ -83,7 +90,7 @@
  }
  let viewerBridgeReady=false;
  const peers=new Map();let epoch=0;
- const globalRoutes=new Set(['streamer','streamer-creation','admin','admin-cartes','admin-collections']);
+ const globalRoutes=new Set(['streamer','streamer-creation']);
  const bridgeKey='dcg:portal-window-binding';
  const approvalsKey='dcg:portal-approved-windows';let approvals=[];
  const streamerLoginKey='dcg:streamer-login-until';
@@ -113,7 +120,7 @@
  function href(id,path='boosters',options={}){
   const code=optionCode(id,path,options);
   if(!canOpenRoute(path)||!(uid(id)||id===null&&(code||globalRoutes.has(path))))throw Error('Destination DCG invalide.');
-  const params=new URLSearchParams(code?{chaine:code}:id?{dcg:id}:path.startsWith('admin')?{central:'1'}:{});
+  const params=new URLSearchParams(code?{chaine:code}:id?{dcg:id}:{});
   for(const [name,value] of routeFilters(path,options))params.set(name,value);
   if(path==='rejoindre'&&uid(options.invitation)&&!code)params.set('invitation',options.invitation);
   return game+'/#/'+path+'?'+params;
