@@ -1,0 +1,44 @@
+name: Verifier l'editeur News Phasmo
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/modules/phasmophobia/editor-*'
+      - 'public/modules/phasmophobia/news.css'
+      - 'public/assets/styles.css'
+      - 'tests/phasmo-editor-browser/**'
+      - '.github/workflows/check-phasmo-editor.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'public/modules/phasmophobia/editor-*'
+      - 'public/modules/phasmophobia/news.css'
+      - 'public/assets/styles.css'
+      - 'tests/phasmo-editor-browser/**'
+      - '.github/workflows/check-phasmo-editor.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phasmo-editor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/phasmo-editor-browser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Installer les dependances de recette
+        run: npm ci
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Tester le focus, le defilement, les styles et les sauvegardes locales
+        run: npm test

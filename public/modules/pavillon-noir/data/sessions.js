@@ -372,8 +372,8 @@ window.PAVILLON_SESSIONS = [
     "titre": "Bienvenue dans les Caraïbes",
     "date": "",
     "vod": {
-      "url": "https://www.twitch.tv/videos/2898167544",
-      "plateforme": "Twitch"
+      "url": "https://www.youtube.com/watch?v=jVLPN2lHp-E",
+      "plateforme": "YouTube"
     },
     "image": "assets/session-05-foret.jpg",
     "imageAlt": "Forêt sombre utilisée comme décor au début de la Session 05",
