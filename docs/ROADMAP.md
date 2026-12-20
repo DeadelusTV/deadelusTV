@@ -1,3 +1,11 @@
+## Ouverture directe du DCG dans le même onglet — 20 décembre 2026
+
+**Lot 05 développé et testé en local**, branche `codex/dcg-navigation-05` depuis `4dfe236`, avec le jeu sur `codex/boosters-finition-05` depuis `80b23ec`. Validation locale acquise et publication sur TEST autorisée. La publication intègre également la PR nº 160 du portail pour le menu « Mon compte » au clic.
+
+« Mes DCG » et « Mon DCG » conduisent à la page Boosters du jeu dans le même onglet. Le même parcours sert aux membres déjà inscrits qui suivent un lien d’entrée vers leurs boosters. Le portail vérifie le compte, la session et le code du DCG avant le POST vers le jeu TEST. Le jeton de renouvellement reste sur le portail. Le règlement des nouveaux joueurs, les confirmations et la préparation Streamer sont conservés.
+
+158 tests ciblés du portail et 97 du jeu réussis. Chrome local couvre le retour navigateur, F5, Ctrl+F5, les filtres, deux communautés et quatre rôles fictifs. Détails et mesures dans `docs/DCG_HEADER_NAVIGATION.md` du dépôt TCG. Vérifier le déploiement du jeu et sa route Worker avant de publier le portail.
+
 ## Portail et jeu DCG, Boosters 04d — 19 décembre 2026
 
 **Développé et testé en local**, branche `codex/dcg-communication-04d` depuis `6776580`, avec le jeu `codex/boosters-finition-04d` depuis `1cff29a`. Le lot 04d a été validé en local et sa publication sur TEST a été autorisée.

@@ -364,7 +364,7 @@
       await openInvitation(true);
     }
     if(run!==generation||invitation!==view)return;
-    if(location.hash==='#tcg/jeu'){cancel();return;}
+    if(location.hash==='#tcg/jeu'||location.hash==='#tcg'){cancel();return;}
     document.documentElement.removeAttribute('data-dcg-opening');
     paint();
   }
@@ -385,7 +385,8 @@
         await window.DCGSession.openGame(null,'streamer',{commencer:'1',expectedViewerId:viewerId});
       }else if(entry.route||view.member){
         await window.DCGSession.openGame(view.data.dcg_id,entry.route||'boosters',{
-          ...entry.options,dcgCode,expectedViewerId:viewerId,replaceEntry:automatic
+          ...entry.options,dcgCode,expectedViewerId:viewerId,replaceEntry:automatic,
+          direct:view.member?.launched===true&&(!entry.route||entry.route==='boosters')
         });
       }else{
         const beforeOpen=view.joined?undefined:async()=>{
@@ -561,7 +562,7 @@
     try{
       if(isSignedIn()){
         const dcg=launchedStreamerSpace();
-        if(dcg)await window.DCGSession.openGame(dcg.id,'boosters',{dcgCode:dcg.dcgCode,expectedViewerId:accountUser.id});
+        if(dcg)await window.DCGSession.openGame(dcg.id,'boosters',{dcgCode:dcg.dcgCode,expectedViewerId:accountUser.id,direct:true});
         else await window.DCGSession.openGame(null,'streamer',{commencer:'1'});
         rememberStreamer(0);
       }else if(!await window.DCGSession.openStreamerLogin()){
