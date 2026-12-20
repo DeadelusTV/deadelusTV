@@ -118,13 +118,14 @@ for(const change of ['signout','account','token']){
 for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; blocked storage='+blockedStorage,{user:null,blockedStorage},async p=>{
   const toggle=p.$('site-account-toggle');
   pointer(p,toggle,'pointerenter');
-  assert.equal(p.$('site-account-menu').hidden,false);
+  assert.equal(p.$('site-account-menu').hidden,true);
   pointer(p,toggle,'pointerleave');
   await p.advance(500);
   assert.equal(p.$('site-account-menu').hidden,true);
   toggle.focus();
   await tick();assert.equal(p.created,0);assert.equal(p.calls.length,0);
   p.click();await tick();assert.equal(p.created,1);assert.equal(p.permissionsCount(),0);
+  assert.equal(p.$('site-account-menu').hidden,false);
   assert.equal(p.api.userId,null);assert.equal(p.$('site-account-signin').hidden,false);
 });
 for(const [name,rights,expected] of [
@@ -407,7 +408,7 @@ scenario('01A: reopening an expired cache starts exactly one shared revalidation
 });
 
 for(const event of ['pointerenter','focus']){
-  scenario(event+' revalidates expired permissions once, only mouse hover opens the menu',{rights:all},async p=>{
+  scenario(event+' revalidates expired permissions once without opening the menu',{rights:all},async p=>{
     await p.api.refresh();
     await p.advance(60000);
     const toggle=p.$('site-account-toggle'), menu=p.$('site-account-menu');
@@ -417,12 +418,12 @@ for(const event of ['pointerenter','focus']){
     if(event==='focus')toggle.focus();
     else pointer(p,toggle,event);
     await tick();
-    assert.equal(menu.hidden,event==='focus');
-    assert.equal(toggle.getAttribute('aria-expanded'),String(event==='pointerenter'));
+    assert.equal(menu.hidden,true);
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
     assert.equal(count(p,'user')-users,1);
     assert.equal(p.permissionsCount()-permissions,5);
 
-    if(event==='focus')p.click();
+    p.click();
     assert.equal(menu.hidden,false);
     assert.equal(toggle.getAttribute('aria-expanded'),'true');
     wait.resolve({data:{enabled:true}});
@@ -433,10 +434,14 @@ for(const event of ['pointerenter','focus']){
   });
 }
 
-scenario('mouse hover opens immediately and each return to the menu or toggle resets the 500 ms delay',{rights:all},async p=>{
+scenario('only clicking opens the menu and returning to either surface resets the 500 ms delay',{rights:all},async p=>{
   await p.api.refresh();
   const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu'),calls=p.calls.length;
   pointer(p,toggle,'pointerenter');
+  await p.advance(600);
+  assert.equal(menu.hidden,true);
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  p.click();
   assert.equal(menu.hidden,false);
   assert.equal(toggle.getAttribute('aria-expanded'),'true');
   assert.equal(p.w.document.activeElement,p.w.document.body);
@@ -457,11 +462,12 @@ scenario('mouse hover opens immediately and each return to the menu or toggle re
   assert.equal(p.calls.length,calls);
 });
 
-scenario('the closing transition can reverse on either surface without a stale hide',{user:null},async p=>{
+scenario('only a new click can reverse the closing transition without a stale hide',{rights:all},async p=>{
+  await p.api.refresh();
   const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
   let transitions=[];
   menu.getAnimations=()=>transitions;
-  pointer(p,toggle,'pointerenter');
+  p.click();
   for(const area of [menu,toggle]){
     const fade=deferred();
     transitions=[{finished:fade.promise}];
@@ -472,6 +478,10 @@ scenario('the closing transition can reverse on either surface without a stale h
     assert.equal(p.$('site-account-session').inert,true);
 
     pointer(p,area,'pointerenter');
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(menu.classList.contains('is-closing'),true);
+    assert.equal(p.$('site-account-session').inert,true);
+    p.click();
     transitions=[];
     fade.reject(new Error('Transition reversed'));
     await tick();
@@ -490,7 +500,7 @@ scenario('the closing transition can reverse on either surface without a stale h
   fade.resolve();
   await tick();
   assert.equal(menu.hidden,true);
-  assert.equal(p.created,0);
+  assert.equal(p.created,1);
 });
 
 scenario('touch stays click-driven and Escape clears the mouse timer before a keyboard reopen',{rights:all},async p=>{
@@ -515,8 +525,8 @@ scenario('touch stays click-driven and Escape clears the mouse timer before a ke
 
 scenario('keyboard focus inside the panel survives mouse exit until focus leaves the account',{rights:all},async p=>{
   await p.api.refresh();
-  const toggle=p.$('site-account-toggle'),menu=p.$('site-account-menu');
-  pointer(p,toggle,'pointerenter');
+  const menu=p.$('site-account-menu');
+  p.click();
   p.$('site-account-manage').click();
   pointer(p,menu,'pointerleave');
   p.w.document.activeElement.dispatchEvent(new p.w.KeyboardEvent('keydown',{key:'Tab',bubbles:true}));
