@@ -666,10 +666,7 @@
     area.addEventListener('pointerenter', event => {
       if (event.pointerType !== 'mouse') return;
       clearTimeout(menuCloseTimer);
-      if (!menuIsOpen() && (area === toggle || !menu.hidden)) {
-        warmAccountMenu();
-        setOpen(true);
-      }
+      if (area === toggle) warmAccountMenu();
     });
     area.addEventListener('pointerleave', event => {
       if (event.pointerType !== 'mouse' || !menuIsOpen()) return;
