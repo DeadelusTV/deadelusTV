@@ -288,9 +288,21 @@ test('Mes DCG tilts only the hovered community and keeps the selected booster ro
       assert.equal(selected.style.getPropertyValue('--tilt-x'), '0.25');
       assert.equal(selected.style.getPropertyValue('--tilt-y'), '0.75');
       child.click();
-      await until(() => s.frames[0]?.location.href.includes('#/boosters?'));
-      const query = new URL(s.frames[0].location.href).hash.split('?')[1];
-      assert.equal(new URLSearchParams(query).get('chaine'), code);
+      await until(() => s.navigations.length===1);
+      const {url,method,target:where,body}=s.navigations[0];
+      assert.equal(method,'post');
+      assert.equal(where,'_self');
+      assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');
+      assert.equal(url.pathname,'/api/dcg/session');
+      assert.equal(url.search,'');
+      assert.equal(url.hash,'');
+      assert.equal(body.code,code);
+      assert.equal(body.tab,JSON.parse(w.sessionStorage.getItem('dcg:game-tab')).tab);
+      assert.deepEqual(Object.keys(body).sort(),['access','code','dcg','tab']);
+      assert.equal(body.dcg,id);
+      assert.equal(body.access,(await s.raw.auth.getSession()).data.session.access_token);
+      assert.doesNotMatch(JSON.stringify([url,w.history.state,w.sessionStorage,d.body.innerHTML]),/FICTION|NEVER_TRANSFER_THIS/);
+      assert.equal(s.frames.length,0);
       assert.equal(s.windows.length, 0);
       assert.deepEqual(s.errors, []);
     } finally { s.close(); }
@@ -823,7 +835,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'navigation-03','portal-client':'navigation-03','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'portail-viewer-2','portal-live':'live-focus-1',portal:'navigation-03'};
+ const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'dcg-direct-05','portal-client':'navigation-03','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'portail-viewer-2','portal-live':'live-focus-1',portal:'dcg-direct-05'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -1000,13 +1012,12 @@ test('an owner opens their boosters from the invitation even when Viewer registr
 
    assert.equal(s.d.querySelector('.portal-viewer-rule-text'), null);
 
-   await until(() => s.frames[0]?.location.href.startsWith('https://'));
-   const url = new URL(s.frames[0].location.href);
-   const [route, query] = url.hash.split('?');
-   const params = new URLSearchParams(query);
-   assert.equal(route, '#/boosters');
-   assert.equal(params.get('chaine'), codes.a);
-   assert.equal(params.has('carte'), false);
+   await until(() => s.navigations.length===1);
+   assert.equal(s.navigations[0].body.code,codes.a);
+   assert.equal(s.navigations[0].body.dcg,ids.a);
+   assert.equal(s.navigations[0].body.carte,undefined);
+   assert.equal(s.frames.length,0);
+   assert.equal(s.w.location.hash,'#tcg');
    assert.equal(s.signedRequests.length, 0);
    assert.ok(!s.calls.some(({name, args}) =>
     ['tcg_dcg_join', 'tcg_dcg_join_by_code'].includes(name) || args.p_action === 'join'
@@ -1081,10 +1092,9 @@ test('a stale portal session asks to reconnect and preserves the invitation',asy
   verified=true;
   await s.auth(ids.shared);
   assert.equal(s.signedRequests.length,0);
-  await until(()=>s.frames[0]?.location.href.startsWith('https://'));
-  const params=new URLSearchParams(new URL(s.frames[0].location.href).hash.split('?')[1]);
-  assert.equal(params.get('chaine'),codes.a);
-  assert.match(params.get('portal_bridge'),/^[0-9a-f-]{36}$/);
+  await until(()=>s.navigations.length===1);
+  assert.equal(s.navigations[0].body.code,codes.a);
+  assert.equal(s.frames.length,0);
  }finally{s.close();}
 });
 
@@ -1329,8 +1339,10 @@ test('a legacy direct URL requires a matching membership and keeps only validate
 test('a member can resume an invitation but a consumable common booster still waits for a click',async()=>{
  const a=page({hash:'#tcg/rejoindre/'+codes.a});
  try{
-  await until(()=>a.frames.length);
-  assert.equal(a.w.history.state.dcgFrame.path,'boosters');
+  await until(()=>a.navigations.length===1);
+  assert.equal(a.navigations[0].body.code,codes.a);
+  assert.equal(a.w.location.hash,'#tcg');
+  assert.equal(a.frames.length,0);
   assert.equal(a.signedRequests.length,0);
   assert.equal(a.w.history.length,1);
  }finally{a.close();}

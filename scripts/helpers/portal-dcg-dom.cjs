@@ -11,6 +11,13 @@ function page(options={}){
  const errors=[],v=new VirtualConsole();v.on('jsdomError',e=>{if(!/navigation|canvas|scrollTo|scrollIntoView/i.test(e.message))errors.push(e);});
  const dom=new JSDOM(read('public/index.html'),{url:'https://deadelustv.pages.dev/'+(options.search||'')+(options.hash||'#tcg'),runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:v});
  const w=dom.window,d=w.document,calls=[],passes=[],windows=[],frames=[],signedRequests=[];let actor=options.user===undefined?ids.shared:options.user,token='eyJhbGciOiJOT05FX0ZJQ1RJT05fT05MWSJ9.'+Buffer.from(JSON.stringify({session_id:ids.admin})).toString('base64url')+'.FICTION',signed=0;
+ const navigations=[];
+ w.HTMLFormElement.prototype.submit=function(){
+  const event=new w.Event('formdata');
+  event.formData=new w.FormData(this);
+  this.dispatchEvent(event);
+  navigations.push({url:new URL(this.action),target:this.target,method:this.method,body:Object.fromEntries(event.formData)});
+ };
  if(options.frameState)w.history.replaceState({dcgFrame:options.frameState},'',w.location.href);
  w.DEADELUSTV_CONFIG={};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.crypto.randomUUID=crypto.randomUUID;
  w.DEADELUSTV_TWITCH={sync(){}};
@@ -83,7 +90,7 @@ function page(options={}){
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
  for(const file of ['portal-entry','config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
  w.eval(read('public/assets/app.js'));
- return{w,d,dom,calls,passes,windows,frames,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
+ return{w,d,dom,calls,passes,windows,frames,navigations,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
   async go(hash){w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));await tick();},
   async auth(id){actor=id;if(id)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');else w.localStorage.clear();w.dispatchEvent(new w.CustomEvent('deadelustv:auth-change',{detail:{authenticated:!!id,userId:id}}));await tick();},
   close(){w.DCGPortalView?.cancel?.();w.DCGCommon?.unmount();w.DCGProfile?.unmount();dom.window.close();}};

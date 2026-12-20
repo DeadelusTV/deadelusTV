@@ -33,6 +33,41 @@ test('the site Pass uses only its dedicated VPS function and the verified sessio
 test('broker preserves DCG, collection and filter without putting credentials in URLs',async()=>{const s=page({hash:'#phasmophobia'});try{await s.w.DCGSession.openGame(ids.b,'catalogue',{collection:ids.ownerB,possession:'owned'});const url=new URL(s.frames[0].location.href),p=new URLSearchParams(url.hash.split('?')[1]);assert.equal(url.origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(p.get('dcg'),ids.b);assert.equal(p.get('collection'),ids.ownerB);assert.equal(p.get('possession'),'owned');assert.match(p.get('portal_bridge'),/^[0-9a-f-]{36}$/);assert.equal(p.get('portal_frame'),'1');assert.equal(s.w.location.hash,'#tcg/jeu');assert.equal(s.windows.length,0);assert.doesNotMatch(url.href,/FICTITIOUS_ACCESS|NEVER_TRANSFER_THIS|access_token|refresh_token/);}finally{s.close();}});
 test('broker requires exact origin, window, nonce and DCG; only an access token is transferred',async()=>{const s=page({hash:'#phasmophobia'});try{await s.w.DCGSession.openGame(ids.a);const child=s.frames[0],nonce=new URLSearchParams(new URL(child.location.href).hash.split('?')[1]).get('portal_bridge');const send=(overrides={},source=child,origin='https://tcg.yekelle-boulet.workers.dev')=>{const e=new s.w.MessageEvent('message',{origin,data:{kind:'dcg-session-request',nonce,dcg:ids.a,request:crypto.randomUUID(),action:'read',...overrides}});Object.defineProperty(e,'source',{value:source});s.w.dispatchEvent(e);};send({},child,'https://foreign.invalid');send({},{});send({nonce:ids.ownerB});send({dcg:ids.b});await tick();assert.equal(child.messages.length,0);send();await tick();assert.equal(child.messages.length,1);assert.equal(child.messages[0].origin,'https://tcg.yekelle-boulet.workers.dev');assert.equal(child.messages[0].value.session.access_token,(await s.raw.auth.getSession()).data.session.access_token);assert.doesNotMatch(JSON.stringify(child.messages),/NEVER_TRANSFER_THIS|refresh_token/);await s.auth(ids.onlyA);const count=child.messages.length;send();await tick();assert.equal(child.messages.length,count);}finally{s.close();}});
 test('direct scoped game URL and foreign local origins fail closed before regular Auth',async()=>{const {JSDOM}=require('jsdom');for(const href of ['https://tcg.yekelle-boulet.workers.dev/#/boosters?dcg='+ids.a,'https://tcg.yekelle-boulet.workers.dev/#/streamer']){const d=new JSDOM('',{url:href,runScripts:'outside-only'});try{d.window.eval(read('public/modules/dcg/portal-session.js'));await assert.rejects(d.window.DCGSession.connectGame(),/portail/);}finally{d.window.close();}}const d=new JSDOM('',{url:'http://127.0.0.1:3000',runScripts:'outside-only'});try{d.window.DCG_LOCAL_ORIGINS={site:'https://foreign.invalid',game:'http://127.0.0.1:3001'};assert.throws(()=>d.window.eval(read('public/modules/dcg/portal-session.js')),/locales/);}finally{d.window.close();}});
+test('05 — session absente ou remplacée pendant le choix du DCG, aucune navigation',async()=>{
+ for(const mode of ['absent','replaced','pending-logout','foreign']){
+  const s=page({hash:'#phasmophobia',user:mode==='absent'?null:ids.shared});
+  try{
+   const first=s.raw.auth.getSession;
+   let reads=0;
+   s.raw.auth.getSession=async()=>{
+    if(++reads===2&&mode==='replaced'){
+     s.setToken('e30.'+Buffer.from(JSON.stringify({session_id:ids.ownerB})).toString('base64url')+'.fixture');
+    }
+    return first();
+   };
+   if(mode==='pending-logout')s.w.DEADELUSTV_AUTH.signingOut=true;
+   await assert.rejects(s.w.DCGSession.openGame(ids.a,'boosters',{
+    direct:true,expectedViewerId:mode==='foreign'?ids.onlyA:ids.shared
+   }));
+   assert.equal(s.navigations.length,0);
+   assert.equal(s.frames.length,0);
+   assert.equal(s.windows.length,0);
+  }finally{s.close();}
+ }
+});
+
+test('05 — une seconde sélection annule un premier clic encore en attente',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  const open=id=>s.w.DCGSession.openGame(id,'boosters',{direct:true,expectedViewerId:ids.shared});
+  await Promise.all([open(ids.a),open(ids.b)]);
+  assert.equal(s.navigations.length,1);
+  assert.equal(s.navigations[0].body.dcg,ids.b);
+  assert.equal(s.navigations[0].target,'_self');
+  assert.equal(s.frames.length,0);
+ }finally{s.close();}
+});
+
 test('Streamer button uses the portal session without preselecting a community', async () => {
   const s = page();
   try {
@@ -62,12 +97,19 @@ test('only the owner of a launched DCG gets Mon DCG and opens its boosters',asyn
    const label=s.d.querySelector('[data-portal-streamer-label]');
    assert.equal(label.textContent,launched?'Mon DCG':'Je suis Streamer');
    label.click();
-   await until(()=>s.frames[0]?.location.href.includes('#/'));
-   const [route,query]=new URL(s.frames[0].location.href).hash.split('?');
-   const params=new URLSearchParams(query);
-   assert.equal(route,launched?'#/boosters':'#/streamer');
-   assert.equal(params.get('chaine'),launched?'k7m2p4':null);
-   assert.equal(params.get('commencer'),launched?null:'1');
+   await until(()=>launched?s.navigations.length===1:s.frames[0]?.location.href.includes('#/'));
+   assert.equal(s.frames.length,launched?0:1);
+   if(launched){
+    assert.equal(s.navigations[0].body.code,'k7m2p4');
+    assert.equal(s.navigations[0].body.dcg,ids.a);
+    assert.equal(s.navigations[0].url.pathname,'/api/dcg/session');
+   }else{
+    const [route,query]=new URL(s.frames[0].location.href).hash.split('?');
+    const params=new URLSearchParams(query);
+    assert.equal(route,'#/streamer');
+    assert.equal(params.get('chaine'),null);
+    assert.equal(params.get('commencer'),'1');
+   }
    assert.equal(s.signed,0);
    await s.auth(null);
    assert.equal(label.textContent,'Je suis Streamer');
