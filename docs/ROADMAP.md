@@ -1,3 +1,15 @@
+## Intégration de main dans le portail TEST — 20 décembre 2026
+
+**Périmètre de l’intégration.** La branche de travail `codex/integration-main-tcg-attente` part de [TCG attente à 3c0efe0](https://github.com/DeadelusTV/deadelusTV/commit/3c0efe0c3ffb2209927602efaa2a965bc51f2c0d) et reprend [main à f702d80](https://github.com/DeadelusTV/deadelusTV/commit/f702d80beca912c5387a223f77fd5df60aeefe9f). La fusion cible uniquement `developpement/tcg-attente`, avec priorité aux évolutions du portail TEST. La bascule vers le site officiel reste une décision distincte.
+
+- Les mentions légales et la notice de confidentialité reprennent les textes de main. Pavillon Noir conserve la navigation dans le même onglet et reprend le titre « À Saint-Pierre » et la VOD YouTube de la session 05.
+- Le menu, les avatars, les demandes, le Pass et les parcours DCG restent ceux de TCG attente. L’éditeur d’actualités Phasmophobia combine la sauvegarde avant navigation du portail avec les corrections de sélection, de mise en forme et de publication de main.
+- Les sources des rôles Crew, du relais Discord et des contrôles de publication sont reprises sans intervention sur les serveurs. Le filtre Carnet est présent dans le workflow OVH et le blocage de publication des sources TEST reste actif.
+
+**Vérifications locales.** 349 tests Node réussis sur les suites du portail et des modules, plus les deux contrôles réutilisables de connexion Twitch et du retour Crew. Les quatre autres contrôles de `test_site_profile_main_scope.cjs` décrivent le transfert historique de trois fichiers sur le site sans DCG et ne sont pas applicables à cette intégration. Les 19 scénarios de l’éditeur passent dans Chrome. L’accueil, le menu, Pavillon Noir, les deux pages légales, Phasmophobia et le portail DCG ont été ouverts hors ligne à 1 440 et 390 px.
+
+**Réserve sur les sauvegardes.** Windows refuse les liens symboliques du montage de test. Les 17 contrôles sur fichiers simulés et la restauration Git dans un dépôt jetable ont été vérifiés séparément. Lors d’essais répétés, le rejet d’une archive corrompue a parfois produit `KeyError: 'active_release'` au lieu du type d’erreur attendu. Le programme et les tests de sauvegarde sont identiques sur les deux branches. À confirmer sous Linux avant toute évolution de la publication.
+
 ## Ouverture directe du DCG dans le même onglet — 20 décembre 2026
 
 **Lot 05 développé et testé en local**, branche `codex/dcg-navigation-05` depuis `4dfe236`, avec le jeu sur `codex/boosters-finition-05` depuis `80b23ec`. Validation locale acquise et publication sur TEST autorisée. La publication intègre également la PR nº 160 du portail pour le menu « Mon compte » au clic.
