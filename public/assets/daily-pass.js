@@ -8,7 +8,7 @@
   const iconBase = scriptUrl ? new URL(scriptUrl.includes('/assets/daily-pass.js') ? '../modules/dcg/assets/xp/' : 'assets/xp/', scriptUrl).href : 'assets/xp/';
   let root = null, view = 'details', feedback = '', owner = null, generation = 0;
   let pending = null, snapshot = null, retryAt = 0, verifyAt = 0;
-  let bulk = null;
+  let bulk = null, onStreak = null;
 
   // Les crédits automatiques sont déjà effectués côté serveur : cette fenêtre ne fait que les annoncer.
   let autoDialog = null, autoDialogOwner = null, autoNoticeSignature = '';
@@ -205,10 +205,14 @@
   const identity = () => window.TCGAuth ? {id:window.TCGAuth.user?.id || null, client:window.TCGAuth.client}
     : {id:window.DEADELUSTV_AUTH?.userId || null, client:null};
 
-  function streakIndicators(data) {
+  function readStreak(data) {
     const current = data?.streak_days, best = data?.best_streak_days;
     // L'historique reçu est limité au cycle. Seul le serveur connaît la série complète.
-    if (!Number.isSafeInteger(current) || !Number.isSafeInteger(best) || current < 0 || best < current) return '';
+    if (!Number.isSafeInteger(current) || !Number.isSafeInteger(best) || current < 0 || best < current) return null;
+    return {current, best};
+  }
+
+  function streakIndicators({current, best}) {
     const metric = (label, count, art) => `<div>
       <dt><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false">${art}</svg>${label}</dt>
       <dd><strong>${count}</strong> ${count > 1 ? 'jours' : 'jour'}</dd>
@@ -295,7 +299,9 @@
     const restoreFocus = () => {
       if (focusTarget || trackFocused) ((bulkFocused ? root.querySelector('[data-daily-pass-claim-all]') : null) || (focusedVisit ? root.querySelector('[data-pass-visit="'+focusedVisit+'"] button') : null) || (focusedDay ? root.querySelector('[data-day="'+focusedDay+'"] button') : null) || root.querySelector('.day-track'))?.focus({preventScroll:true});
     };
-    const indicators = owner && !preparation && data?.status !== 'not_registered' ? streakIndicators(data) : '';
+    const streak = owner && !preparation && data?.status !== 'not_registered' ? readStreak(data) : null;
+    const indicators = streak ? streakIndicators(streak) : '';
+    onStreak?.(owner, streak);
     const progression = indicators+'<div class="daily-pass-scroll" tabindex="0" role="region" aria-label="Les dix jours du Pass"><ol class="day-track daily-pass-days" tabindex="-1" aria-label="Progression sur dix jours" style="--lit-width:'+Math.max(0,(step-1)*10)+'%;--lit-opacity:'+(step > 1 ? 1 : 0)+'">'+days+'</ol></div>';
     const older = owner && individual && Array.isArray(data.pending_rewards) ? data.pending_rewards : [];
     const backlog = older.length ? '<section class="daily-pass-pending" aria-label="Récompenses des cycles précédents"><h3>Récompenses à récupérer</h3><p>Les jours validés des cycles précédents restent disponibles. Chaque clic récupère une seule récompense.</p><ul>'+older.map(item=>
@@ -440,6 +446,7 @@
   function mount(element, options = {}) {
     stopMotion(); viewObserver?.disconnect(); inView = true;
     view = options.view === 'progress' ? 'progress' : 'details';
+    onStreak = element && typeof options.onStreak === 'function' ? options.onStreak : null;
     if (root && root !== element) {root.removeEventListener('click',onClick); root.replaceChildren(); root.hidden = true;}
     root = element || null;
     if (root) {root.removeEventListener('click',onClick); root.addEventListener('click',onClick); render(snapshot);
