@@ -229,21 +229,35 @@
     if(!accountUser)return intro+navigation+'<section class="panel portal-message"><span class="overline">TON COMPTE TWITCH</span><h2>Retrouve tes collections</h2><p>Connecte-toi pour accéder à tes cartes et à ton profil dans les DCG.</p><button class="button-primary" type="button" data-portal-login>Connexion Twitch ↗</button></section>';
     return intro+navigation+(accountSection==='accueil'?'<section class="portal-profile-xp" aria-label="Niveau général et progression"><div class="portal-profile-xp-medal" data-general-xp hidden></div><div class="portal-profile-xp-details" data-general-xp-details></div></section>':'<section id="dcg-profile-root" aria-label="Mes constellations"></section>');
   }
-  const statNumber = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
+  const statNumber = new Intl.NumberFormat('fr-FR');
+  const isCount = value => Number.isSafeInteger(value) && value >= 0;
+  const formatCount = value => isCount(value) ? statNumber.format(value) : '—';
+  // Le Pass et les statistiques peuvent arriver dans n'importe quel ordre.
+  const profileStreaks = new WeakMap();
+  function syncProfileStreak(host, owner, streak) {
+    if (!host.isConnected) return;
+    const value = owner && owner === accountUser?.id ? streak : null;
+    profileStreaks.set(host,value);
+    const card = host.querySelector('[data-portal-streak]');
+    if (!card) return;
+    const current = card.querySelector('strong'), record = card.querySelector('p');
+    const count = formatCount(value?.current), best = 'Record : '+formatCount(value?.best);
+    if (current.textContent !== count) current.textContent = count;
+    if (record.textContent !== best) record.textContent = best;
+  }
   function profileStatCards(stats) {
-    const fields = ['boosters_opened','alkahests_earned','activity_days','boosters_purchased','booster_hits','legendary_cards'];
-    if (!fields.every(key => Number.isSafeInteger(stats?.[key]) && stats[key] >= 0)) throw new Error('Invalid profile statistics');
-    const days = Math.max(1,stats.activity_days);
-    const dailyAverage = total => 'Moyenne par jour · '+statNumber.format(total/days);
-    const card = (title,value,icon,comment='',shines=false) => `<article class="portal-stat-card">
-      <span class="portal-stat-art${shines?' portal-stat-art-shine':''}" aria-hidden="true"><img src="modules/dcg/assets/${icon}" alt=""></span>
-      <h2>${title}</h2><strong class="portal-stat-value">${statNumber.format(value)}</strong>${comment?`<p>${comment}</p>`:''}
+    const fields = ['boosters_opened','alkahests_earned','boosters_purchased','booster_hits','legendary_cards'];
+    if (!fields.every(key => isCount(stats?.[key]))) throw new Error('Invalid profile statistics');
+    const card = (title,value,icon,label,detail,variant) => `<article class="portal-stat-card"${variant==='streak'?' data-portal-streak':''}>
+      <span class="portal-stat-art${variant==='shine'?' portal-stat-art-shine':''}" aria-hidden="true"><img src="modules/dcg/assets/${icon}" alt=""></span>
+      <h2>${title}</h2><strong class="portal-stat-value">${formatCount(value)}</strong><p>${label} : ${formatCount(detail)}</p>
     </article>`;
     return '<div class="portal-stat-grid">'+
-      card('Nombre de boosters ouverts',stats.boosters_opened,'rules-booster.svg',dailyAverage(stats.boosters_opened))+
-      card('Nombre d’Alkahests récoltés',stats.alkahests_earned,'xp/dcg-alkahest-256.webp',dailyAverage(stats.alkahests_earned))+
-      card('Nombre de boosters achetés',stats.boosters_purchased,'rules-booster.svg','Nombre de hits · '+statNumber.format(stats.booster_hits),true)+
-      card('Nombre de cartes légendaires',stats.legendary_cards,'rules-card.svg','',true)+'</div>';
+      card('Nombre de boosters ouverts',stats.boosters_opened,'rules-booster.svg','Nombre de Hits',stats.booster_hits)+
+      card('Nombre d’Alkahests récoltés',stats.alkahests_earned,'xp/dcg-alkahest-256.webp','Alkahests obtenus par dissolution',stats.dissolved_alkahests)+
+      card('Nombre de boosters achetés',stats.boosters_purchased,'rules-booster.svg','Nombre de cartes différentes',stats.distinct_cards,'shine')+
+      card('Nombre de cartes légendaires',stats.legendary_cards,'rules-card.svg','Nombre d’Exclusives',stats.exclusive_cards,'shine')+
+      card('Jours de connexion consécutifs',null,'stats-streak.svg','Record',null,'streak')+'</div>';
   }
   async function loadProfileStats() {
     if (currentPage !== 'mon-compte' || accountSection !== 'accueil' || !accountUser) return;
@@ -259,6 +273,7 @@
       if (!current()) return;
       if (error) throw error;
       host.innerHTML = profileStatCards(data)+'<p class="portal-empty">Suivi des crédits et ouvertures depuis le '+esc(new Date(data.stats_since).toLocaleDateString('fr-FR'))+'.</p>';
+      syncProfileStreak(host,userId,profileStreaks.get(host));
     } catch {
       if (current()) host.innerHTML = '<p role="status">Tes statistiques sont momentanément indisponibles.</p><button class="button-outline" type="button" data-portal-stats-retry>Réessayer</button>';
     } finally {
@@ -469,7 +484,12 @@
     mountGeneralXP();
     const title=root.querySelector('h1');if(title){title.id='tcg-title';title.tabIndex=-1;if(restoreHeadingFocus)title.focus({preventScroll:true});}
     if(currentPage==='mon-compte'&&accountSection!=='accueil'&&accountUser)window.DCGProfile?.mount(root.querySelector('#dcg-profile-root'),{user:accountUser,view:accountSection});
-    if(currentPage==='accueil'||currentPage==='mon-compte'&&accountSection==='accueil')window.DCGDailyPass?.mount(root.querySelector('#daily-pass-root'),{view:currentPage==='mon-compte'?'details':'progress'});
+    if(currentPage==='accueil'||profileHome){
+      const options={view:profileHome?'details':'progress'};
+      const host=root.querySelector('[data-portal-stats]');
+      if(host)options.onStreak=(owner,streak)=>syncProfileStreak(host,owner,streak);
+      window.DCGDailyPass?.mount(root.querySelector('#daily-pass-root'),options);
+    }
     if(stats)void loadProfileStats();
   }
   async function readAccount(run){

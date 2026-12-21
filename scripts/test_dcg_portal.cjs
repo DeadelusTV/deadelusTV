@@ -230,7 +230,55 @@ test('anonymous discovery opens the short invitation on the same portal tab',asy
  }finally{s.close();}
 });
 test('stock, XP and live use each explicit DCG and preserve unknown live states',async()=>{const s=page();try{await until(()=>s.d.querySelector('[data-dcg="'+ids.a+'"] [data-portal-stock="alkahest"]')?.textContent==='200');await until(()=>s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-stock="alkahest"]')?.textContent==='300');assert.equal(s.d.querySelector('[data-dcg="'+ids.a+'"] [data-portal-stock="booster"]').textContent,'7');assert.equal(s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-stock="booster"]').textContent,'9');await until(()=>!s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-live]').hidden);assert.equal(s.d.querySelector('[data-dcg="'+ids.a+'"] [data-portal-live]').hidden,true);assert.deepEqual(new Set(s.calls.filter(c=>c.args.p_rpc==='tcg_my_xp').map(c=>c.args.p_dcg_id)),new Set([ids.a,ids.b]));}finally{s.close();}});
-test('profile home preserves detailed Pass and four personal statistics with evidence period',async()=>{const s=page({hash:'#tcg/mon-compte'});try{await until(()=>s.d.querySelectorAll('.portal-stat-card').length===4);assert.equal(s.d.querySelectorAll('[data-general-xp]').length,1);assert.equal(s.passes.at(-1).opts.view,'details');assert.match(s.d.querySelector('[data-portal-stats]').textContent,/12|120/);assert.match(s.d.querySelector('[data-portal-stats]').textContent,/depuis le/);assert.ok(s.calls.some(c=>c.name==='tcg_portal_stats'));}finally{s.close();}});
+test('profile shows five statistics and reuses the latest Pass streak for this account',async()=>{
+ const s=page({hash:'#tcg/mon-compte'});
+ try{
+  await until(()=>s.d.querySelectorAll('.portal-stat-card').length===5);
+  assert.equal(s.d.querySelectorAll('[data-general-xp]').length,1);
+  const {view,onStreak}=s.passes.at(-1).opts;
+  assert.equal(view,'details');
+  const cards=[...s.d.querySelectorAll('.portal-stat-card')];
+  const values=selector=>cards.map(card=>card.querySelector(selector).textContent.replace(/\s/g,' '));
+  assert.deepEqual(values('strong'),['12','120','4','5','—']);
+  onStreak(s.actor,{current:27,best:42});
+  assert.deepEqual(values('strong'),['12','120','4','5','27']);
+  assert.deepEqual(values('p'),['Nombre de Hits : 2','Alkahests obtenus par dissolution : 65','Nombre de cartes différentes : 29','Nombre d’Exclusives : 0','Record : 42']);
+  const stats=s.d.querySelector('[data-portal-stats]');
+  assert.match(stats.textContent,/depuis le/);
+  assert.doesNotMatch(stats.textContent,/Moyenne par jour/);
+  assert.equal(s.calls.filter(c=>c.name==='tcg_portal_stats').length,1);
+  onStreak(ids.onlyA,{current:100,best:200});
+  assert.equal(values('strong')[4],'—');
+  await s.auth(ids.onlyA);
+  await until(()=>s.d.querySelector('[data-portal-streak]'));
+  onStreak(s.actor,{current:100,best:200});
+  assert.equal(s.d.querySelector('[data-portal-streak] strong').textContent,'—');
+  await s.auth(null);
+  assert.equal(s.d.querySelector('[data-portal-stats]'),null);
+ }finally{s.close();}
+});
+test('profile retains an early Pass response and never invents missing counts during a rollout',async()=>{
+ let resume;
+ const waiting=new Promise(resolve=>{resume=resolve;});
+ const s=page({hash:'#tcg/mon-compte',rpc:async(name,args,normal)=>{
+  const reply=await normal(name,args);
+  if(name==='tcg_portal_stats'){
+   await waiting;
+   delete reply.data.dissolved_alkahests;
+   reply.data.distinct_cards=-1;
+   reply.data.exclusive_cards='<b>42</b>';
+  }
+  return reply;
+ }});
+ try{
+  await until(()=>s.passes.at(-1)?.opts.onStreak);
+  s.passes.at(-1).opts.onStreak(s.actor,{current:0,best:8});
+  resume();
+  await until(()=>s.d.querySelector('[data-portal-streak]'));
+  assert.deepEqual([...s.d.querySelectorAll('.portal-stat-card p')].map(p=>p.textContent.split(' ').pop()),['2','—','—','—','8']);
+  assert.equal(s.d.querySelector('[data-portal-streak] strong').textContent,'0');
+ }finally{resume();s.close();}
+});
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
 test('home universe cards follow only the mouse and reset even when a frame is pending', async () => {
@@ -835,12 +883,12 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'dcg-direct-05','portal-client':'navigation-03','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'portail-viewer-2','portal-live':'live-focus-1',portal:'dcg-direct-05'};
+ const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'dcg-direct-05','portal-client':'navigation-03','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'portail-viewer-2','portal-live':'live-focus-1',portal:'stats-compte-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=navigation-03/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=stats-compte-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });

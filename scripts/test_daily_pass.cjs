@@ -30,9 +30,10 @@ test('portal and account show the same consecutive days and best streak above th
  const {JSDOM}=require('jsdom');
  const state={status:'recorded',step:1,cycle:4,streak_days:21,best_streak_days:42};
  const p=page({stored:true,handler:()=>({data:state})});await tick();
- const host=p.element('view');
+ const host=p.element('view'),reported=[];
  for(const view of ['progress','details']){
-  p.context.DCGDailyPass.mount(host,{view});
+  p.context.DCGDailyPass.mount(host,{view,onStreak:(owner,streak)=>reported.push([owner,streak?.current,streak?.best])});
+  assert.deepEqual(reported.at(-1),['alice',21,42]);
   const fragment=JSDOM.fragment(host.innerHTML);
   const stats=fragment.querySelector('.pass-streaks');
   assert.ok(stats.nextElementSibling.matches('.daily-pass-scroll'));
@@ -42,6 +43,7 @@ test('portal and account show the same consecutive days and best streak above th
  }
  assert.equal(p.calls.length,1);
  await p.switchTo(null);
+ assert.deepEqual(reported.at(-1),[null,undefined,undefined]);
  assert.doesNotMatch(host.innerHTML,/pass-streaks|21 jours|42 jours/);
 });
 test('the streak starts at one and is hidden when server counters are missing or inconsistent',async()=>{

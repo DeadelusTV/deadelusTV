@@ -65,7 +65,7 @@ function page(options={}){
    else if(args.p_rpc==='tcg_my_dust')data={scope:'streamer',broadcaster_id:s.broadcaster_id,balance:s.dcg_id===ids.a?200:300};else throw Error('Unexpected DCG operation');
    return{data:{actor_id:actor,dcg_id:s.dcg_id,data},error:null};
   }
-  if(name==='tcg_portal_stats')return{data:{actor_id:actor,stats_since:'2026-11-27T00:00:00Z',boosters_opened:12,booster_hits:2,alkahests_earned:120,activity_days:3,boosters_purchased:4,legendary_cards:5},error:null};
+  if(name==='tcg_portal_stats')return{data:{actor_id:actor,stats_since:'2026-11-27T00:00:00Z',boosters_opened:12,booster_hits:2,alkahests_earned:120,activity_days:3,boosters_purchased:4,legendary_cards:5,dissolved_alkahests:65,distinct_cards:29,exclusive_cards:0},error:null};
   if(name==='tcg_portal_inventory')return{data:{actor_id:actor,items:options.inventory||[],total:(options.inventory||[]).length,total_copies:(options.inventory||[]).length,next_offset:null},error:null};
   if(name==='tcg_common_catalogue')return{data:[offer],error:null};
   if(name==='tcg_common')return{data:args.p_action==='state'?commonState():{actor_id:actor,recorded:true},error:null};
