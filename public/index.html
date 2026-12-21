@@ -13,7 +13,7 @@
 <meta name="description" content="Les lives, les vidéos et les univers de la communauté DeadelusTV : Phasmophobia, cartes à collectionner, crew'mong us et Pavillon noir.">
 <title>DeadelusTV — Le repaire de la communauté</title>
 <link rel="icon" href="assets/logo-chaine.webp" type="image/webp">
-<link rel="stylesheet" href="assets/styles.css?rev=relief-mes-dcg-1">
+<link rel="stylesheet" href="assets/styles.css?rev=univers-cliquables-1">
 <link rel="stylesheet" href="assets/site-auth.css?rev=notifications-1">
 <link rel="stylesheet" href="assets/contact-centre.css?rev=notifications-1">
 <link rel="stylesheet" href="assets/legal.css?rev=pied-de-page-centre-1">
@@ -32,7 +32,7 @@
 <link rel="stylesheet" href="assets/twitch-neon.css">
 <link rel="stylesheet" href="assets/twitch-floating.css?v=20261028-inline2">
 <link rel="stylesheet" href="modules/dcg/portal.css?rev=stats-compte-1">
-<script src="assets/config.js?rev=supporter-scope-1" defer></script>
+<script src="assets/config.js?rev=univers-cliquables-1" defer></script>
 <link rel="stylesheet" href="modules/pavillon-noir/style.css">
 <script src="modules/pavillon-noir/module.js?rev=liens-meme-onglet-1" defer></script>
 <link rel="stylesheet" href="modules/crewmongus/style.css">
@@ -217,22 +217,46 @@
  </div>
  <section class="universes" aria-labelledby="universes-title"><div class="section-heading"><h2 id="universes-title">Explorer notre univers</h2></div>
  <div class="universe-grid">
-  <div class="universe-slot"><article class="universe-card">
-   <a class="universe-art-link" href="#phasmophobia" aria-label="Découvrir l’espace Phasmophobia"><div class="art art-phasmo" aria-hidden="true"></div></a>
-   <div class="universe-body"><span class="universe-category">Les news & les tutos</span><h3><a href="#phasmophobia">Phasmophobia</a></h3><p>Retrouver toutes les actualistés Kinetic Games, ainsi que les trucs et astuces. Pour le courage, on vous laisse gérer.</p><a class="arrow-link" data-link="phasmoVideos" href="https://www.youtube.com/@deadelustv/search?query=phasmophobia" rel="noopener noreferrer">Voir les vidéos <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  </article></div>
-  <div class="universe-slot"><article class="universe-card">
-   <a class="universe-art-link" href="#tcg" aria-label="Découvrir le projet de cartes à collectionner"><div class="art art-tcg" aria-hidden="true"></div></a>
-   <div class="universe-body"><span class="universe-category">Des univers à collectionner</span><h3><a href="#tcg">Deadelus Card Game</a></h3><p>Retrouve les DCG des communautés, les règles du jeu et les accès à tes collections.</p><a class="arrow-link" href="#tcg">Explorer les DCG <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  </article></div>
-  <div class="universe-slot"><article class="universe-card">
-   <a class="universe-art-link" data-link="crewmongus" href="#crewmongus" aria-label="Ouvrir les statistiques Crewmong Us"><div class="art art-crew" aria-hidden="true"></div></a>
-   <div class="universe-body"><span class="universe-category">Among Us · Statistiques</span><h3><a href="#crewmongus">Crewmong Us</a></h3><p>Les parties du Crew, les soupçons et les trahisons. Cette fois, on a les chiffres, Deadelus est toujours suspect, c'est prouvé.</p><a class="arrow-link" data-link="crewmongus" href="#crewmongus">Voir les statistiques <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  </article></div>
-  <div class="universe-slot"><article class="universe-card">
-   <a class="universe-art-link" href="#jeux-de-role" aria-label="Découvrir Pavillon noir"><div class="art art-jdr" aria-hidden="true"></div></a>
-   <div class="universe-body"><span class="universe-category">Les carnets de campagne</span><h3><a href="#jeux-de-role">Pavillon Noir</a></h3><p>Retrouver votre équipage préféré et le résumé de leurs aventures.</p><a class="arrow-link" data-link="pavillonNoir" href="#pavillon-noir">Ouvrir Pavillon Noir <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  </article></div>
+  <a class="universe-slot" href="#phasmophobia" aria-labelledby="universe-phasmo">
+   <article class="universe-card">
+    <div class="universe-art"><div class="art art-phasmo" aria-hidden="true"></div></div>
+    <div class="universe-body">
+     <span class="universe-category">Les news &amp; les tutos</span>
+     <h3 id="universe-phasmo">Phasmophobia</h3>
+     <p>Retrouver toutes les actualistés Kinetic Games, ainsi que les trucs et astuces. Pour le courage, on vous laisse gérer.</p>
+    </div>
+   </article>
+  </a>
+  <a class="universe-slot" href="#tcg" aria-labelledby="universe-dcg">
+   <article class="universe-card">
+    <div class="universe-art"><div class="art art-tcg" aria-hidden="true"></div></div>
+    <div class="universe-body">
+     <span class="universe-category">Des univers à collectionner</span>
+     <h3 id="universe-dcg">Deadelus Card Game</h3>
+     <p>Retrouve les DCG des communautés, les règles du jeu et les accès à tes collections.</p>
+    </div>
+   </article>
+  </a>
+  <a class="universe-slot" data-link="crewmongus" href="#crewmongus" aria-labelledby="universe-crew">
+   <article class="universe-card">
+    <div class="universe-art"><div class="art art-crew" aria-hidden="true"></div></div>
+    <div class="universe-body">
+     <span class="universe-category">Les stats de nos soirées</span>
+     <h3 id="universe-crew">Crewmong Us</h3>
+     <p>Les parties du Crew, les soupçons et les trahisons. Cette fois, on a les chiffres, Deadelus est toujours suspect, c'est prouvé.</p>
+    </div>
+   </article>
+  </a>
+  <a class="universe-slot" href="#jeux-de-role" aria-labelledby="universe-jdr">
+   <article class="universe-card">
+    <div class="universe-art"><div class="art art-jdr" aria-hidden="true"></div></div>
+    <div class="universe-body">
+     <span class="universe-category">Les carnets de campagne</span>
+     <h3 id="universe-jdr">Pavillon Noir</h3>
+     <p>Retrouver votre équipage préféré et le résumé de leurs aventures.</p>
+    </div>
+   </article>
+  </a>
  </div></section>
 </section>
 
@@ -511,10 +535,7 @@
       <p>Rejoins-nous pour échanger, partager et aller encore plus loin ensemble.</p>
     </div>
     <a class="community-discord-link" data-link="discord" href="https://discord.gg/eMhE3uSHQS" target="_blank" rel="noopener noreferrer" aria-label="Rejoindre le Discord (nouvel onglet)">
-      <span class="btn btn-gold community-discord-button">
-        Rejoindre le Discord
-        <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg>
-      </span>
+      <span class="btn btn-gold community-discord-button">Rejoindre le Discord</span>
     </a>
   </div>
 </aside>
@@ -527,10 +548,7 @@
       <p>Trouve d'autres joueurs, pose tes questions et poursuis l’aventure sur le Discord.</p>
     </div>
     <a class="community-discord-link" data-link="discord" href="https://discord.gg/eMhE3uSHQS" target="_blank" rel="noopener noreferrer" aria-label="Rejoindre le Discord (nouvel onglet)">
-      <span class="btn btn-gold community-discord-button">
-        Rejoindre le Discord
-        <svg class="icon stroke" aria-hidden="true"><use href="#i-arrow"/></svg>
-      </span>
+      <span class="btn btn-gold community-discord-button">Rejoindre le Discord</span>
     </a>
   </div>
 </aside>

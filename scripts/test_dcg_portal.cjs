@@ -281,6 +281,29 @@ test('profile retains an early Pass response and never invents missing counts du
 });
 test('late membership cannot restore another account after signout',async()=>{let release;const s=page({rpc:(n,a,normal)=>n==='tcg_portal'&&a.p_action==='memberships'?new Promise(r=>release=r):normal(n,a)});try{await until(()=>release);await s.auth(null);release({data:{actor_id:ids.shared,data:{items:[s.rows[0]]}},error:null});await tick();assert.equal(s.d.querySelectorAll('[data-dcg]').length,0);assert.match(s.d.querySelector('#dcg-annuaire').textContent,/Connecte-toi/);}finally{s.close();}});
 test('old Pass URL redirects home; profile and common routes are real and outside pages retain routing',async()=>{const s=page({hash:'#tcg/connexion-pass'});try{await tick();assert.equal(s.w.location.hash,'#tcg');for(const hash of ['#tcg/mon-compte','#tcg/mon-compte/constellations','#tcg/mon-compte/cartes','#tcg/collections-communes']){await s.go(hash);assert.equal(s.w.location.hash,hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,false);}for(const hash of ['#phasmophobia','#crewmongus','#jeux-de-role','#mentions-legales']){await s.go(hash);assert.equal(s.d.querySelector('[data-page="tcg"]').hidden,true);assert.equal(s.d.querySelector('#main-nav').classList.contains('is-open'),false);}}finally{s.close();}});
+test('each home universe card is a single link to its original image destination', async () => {
+  const s = page({hash: '#accueil'});
+  try {
+    const grid = s.d.querySelector('.universe-grid');
+    const links = [...grid.querySelectorAll('a')];
+    assert.deepEqual(links.map(a => a.getAttribute('href')), ['#phasmophobia', '#tcg', '#crewmongus', '#jeux-de-role']);
+    assert.equal(grid.querySelector('.arrow-link'), null);
+    assert.equal(links[2].querySelector('.universe-category').textContent.toUpperCase(), 'LES STATS DE NOS SOIRÉES');
+    for (const link of links) {
+      assert.equal(link.tabIndex, 0);
+      assert.equal(link.target, '');
+      assert.equal(s.d.getElementById(link.getAttribute('aria-labelledby')), link.querySelector('h3'));
+      for (const selector of ['.art', '.universe-category', 'h3', 'p']) {
+        assert.equal(link.querySelector(selector).closest('a'), link);
+      }
+      link.querySelector('p').click();
+      await until(() => s.w.location.hash === link.hash);
+      await s.go('#accueil');
+    }
+    assert.deepEqual(s.errors, []);
+  } finally { s.close(); }
+});
+
 test('home universe cards follow only the mouse and reset even when a frame is pending', async () => {
   const s = page({hash: '#accueil'});
   try {
