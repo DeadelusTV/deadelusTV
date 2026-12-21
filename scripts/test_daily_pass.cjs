@@ -26,6 +26,36 @@ function page({stored=false,search='',blocked=false,uid='alice',handler,getUser,
 test('anonymous visits and blocked storage keep Auth lazy and make no Pass call',async()=>{
  for(const blocked of [false,true]){const p=page({blocked});await tick();assert.equal(p.created,0);assert.equal(p.calls.length,0);assert.equal(p.context.DEADELUSTV_AUTH.userId,null);}
 });
+test('portal and account show the same consecutive days and best streak above the ten diamonds',async()=>{
+ const {JSDOM}=require('jsdom');
+ const state={status:'recorded',step:1,cycle:4,streak_days:21,best_streak_days:42};
+ const p=page({stored:true,handler:()=>({data:state})});await tick();
+ const host=p.element('view');
+ for(const view of ['progress','details']){
+  p.context.DCGDailyPass.mount(host,{view});
+  const fragment=JSDOM.fragment(host.innerHTML);
+  const stats=fragment.querySelector('.pass-streaks');
+  assert.ok(stats.nextElementSibling.matches('.daily-pass-scroll'));
+  assert.deepEqual([...stats.querySelectorAll('dt')].map(e=>e.textContent),['Série en cours','Record personnel']);
+  assert.deepEqual([...stats.querySelectorAll('dd')].map(e=>e.textContent),['21 jours','42 jours']);
+  assert.equal(fragment.querySelectorAll('[data-day]').length,10);
+ }
+ assert.equal(p.calls.length,1);
+ await p.switchTo(null);
+ assert.doesNotMatch(host.innerHTML,/pass-streaks|21 jours|42 jours/);
+});
+test('the streak starts at one and is hidden when server counters are missing or inconsistent',async()=>{
+ const data={status:'recorded',step:1,streak_days:1,best_streak_days:1};
+ const p=page({stored:true,handler:()=>({data:{...data}})});await tick();
+ const host=p.element('view');p.context.DCGDailyPass.mount(host);
+ assert.equal(host.innerHTML.match(/<strong>1<\/strong> jour<\/dd>/g)?.length,2);
+ for(const pair of [[undefined,undefined],[3,2],[-1,0],['1',2],[1,1.5]]){
+  [data.streak_days,data.best_streak_days]=pair;
+  await p.context.DCGDailyPass.refresh();
+  assert.doesNotMatch(host.innerHTML,/pass-streaks/);
+  assert.match(host.innerHTML,/Jour 1 sur 10/);
+ }
+});
 test('the standard Pass shows one and two five-card boosters after the eight Alkahest days',async()=>{
  const p=page();await tick();
  const host=p.element('view');

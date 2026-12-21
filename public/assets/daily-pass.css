@@ -466,7 +466,55 @@
 @media(max-width:736px){.daily-pass--visual .daily-pass-heading{align-items:flex-start}.daily-pass--visual .daily-pass-state{padding:5px 8px}}
 @media(max-width:420px){.daily-pass--visual .daily-pass-heading{display:block}.daily-pass--visual .daily-pass-state{display:inline-block;margin-top:12px}}
 
-/* L'accueil et la page du Pass ne montrent que les dix losanges. */
+/* Deux repères communs à l'accueil DCG et à la vue détaillée du compte. */
+.daily-pass--visual .pass-streaks {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(14px, 4cqi, 36px);
+  margin: 0 auto 18px;
+  color: var(--dcg-gold);
+  font-variant-numeric: tabular-nums;
+}
+.daily-pass-heading + .pass-streaks { margin-top: 20px; }
+.pass-streaks::before, .pass-streaks::after {
+  content: "";
+  width: min(10cqi, 100px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #edbe5980);
+}
+.pass-streaks::after { transform: rotate(180deg); }
+.pass-streaks > div {
+  position: relative;
+  padding-left: 42px;
+}
+.pass-streaks svg {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  fill: #e8ab241e;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px #efb53745);
+}
+.pass-streaks dt { font: 600 12px/1.4 system-ui, sans-serif; letter-spacing: .025em; }
+.pass-streaks dd { margin: 0; font: 16px/1.2 Georgia, serif; color: var(--dcg-gold-light); }
+.pass-streaks strong { font-size: 24px; font-weight: 500; }
+@container (max-width: 475px) {
+  .pass-streaks::before, .pass-streaks::after { display: none; }
+  .pass-streaks > div { padding-left: 30px; }
+  .pass-streaks svg { width: 24px; }
+  .pass-streaks dt { font-size: 11px; letter-spacing: normal; }
+  .pass-streaks strong { font-size: 21px; }
+}
+@container (max-width: 300px) {
+  .pass-streaks > div { padding: 0; text-align: center; }
+  .pass-streaks svg { position: static; transform: none; display: block; margin: auto; }
+}
+
+/* La vue d'accueil garde un fond transparent. */
 .daily-pass--visual.daily-pass--progress{padding:0;border:0;background:none;border-radius:0;clip-path:none}
 .daily-pass--progress .pass-surface{padding:18px 6px;background:none;clip-path:none}
 .daily-pass--progress .day-track{margin:16px 0}
