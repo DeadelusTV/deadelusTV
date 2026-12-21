@@ -204,6 +204,21 @@
   const servicePending = () => isSite() && window.DEADELUSTV_DCG_CONFIG?.dailyPassServiceReady !== true;
   const identity = () => window.TCGAuth ? {id:window.TCGAuth.user?.id || null, client:window.TCGAuth.client}
     : {id:window.DEADELUSTV_AUTH?.userId || null, client:null};
+
+  function streakIndicators(data) {
+    const current = data?.streak_days, best = data?.best_streak_days;
+    // L'historique reçu est limité au cycle. Seul le serveur connaît la série complète.
+    if (!Number.isSafeInteger(current) || !Number.isSafeInteger(best) || current < 0 || best < current) return '';
+    const metric = (label, count, art) => `<div>
+      <dt><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false">${art}</svg>${label}</dt>
+      <dd><strong>${count}</strong> ${count > 1 ? 'jours' : 'jour'}</dd>
+    </div>`;
+    const flame = '<path d="M16 2c1 7-11 11-10 19a10 10 0 0 0 20-2c0-3-1-6-4-9 0 3-1 5-3 6 2-6 0-11-3-14Z"/><path fill="currentColor" d="M16 16c0 3-4 5-4 8a4 4 0 0 0 8 0c0-3-2-4-4-8Z"/>';
+    const cup = '<path d="M8 4h16v6c0 7-4 11-8 11s-8-4-8-11ZM8 7H3c0 6 2 9 7 9M24 7h5c0 6-2 9-7 9M16 21v3q0 4-5 4h10q-5 0-5-4"/><path fill="currentColor" d="m16 8 1.2 2.8L20 12l-2.8 1.2L16 16l-1.2-2.8L12 12l2.8-1.2Z"/>';
+    return '<dl class="pass-streaks" aria-label="Jours consécutifs de présence">'+
+      metric('Série en cours', current, flame)+metric('Record personnel', best, cup)+'</dl>';
+  }
+
   function render(data, message = feedback) {
     feedback = message;
     if (!root) return;
@@ -280,7 +295,8 @@
     const restoreFocus = () => {
       if (focusTarget || trackFocused) ((bulkFocused ? root.querySelector('[data-daily-pass-claim-all]') : null) || (focusedVisit ? root.querySelector('[data-pass-visit="'+focusedVisit+'"] button') : null) || (focusedDay ? root.querySelector('[data-day="'+focusedDay+'"] button') : null) || root.querySelector('.day-track'))?.focus({preventScroll:true});
     };
-    const progression = '<div class="daily-pass-scroll" tabindex="0" role="region" aria-label="Les dix jours du Pass"><ol class="day-track daily-pass-days" tabindex="-1" aria-label="Progression sur dix jours" style="--lit-width:'+Math.max(0,(step-1)*10)+'%;--lit-opacity:'+(step > 1 ? 1 : 0)+'">'+days+'</ol></div>';
+    const indicators = owner && !preparation && data?.status !== 'not_registered' ? streakIndicators(data) : '';
+    const progression = indicators+'<div class="daily-pass-scroll" tabindex="0" role="region" aria-label="Les dix jours du Pass"><ol class="day-track daily-pass-days" tabindex="-1" aria-label="Progression sur dix jours" style="--lit-width:'+Math.max(0,(step-1)*10)+'%;--lit-opacity:'+(step > 1 ? 1 : 0)+'">'+days+'</ol></div>';
     const older = owner && individual && Array.isArray(data.pending_rewards) ? data.pending_rewards : [];
     const backlog = older.length ? '<section class="daily-pass-pending" aria-label="Récompenses des cycles précédents"><h3>Récompenses à récupérer</h3><p>Les jours validés des cycles précédents restent disponibles. Chaque clic récupère une seule récompense.</p><ul>'+older.map(item=>
       '<li data-pass-visit="'+escape(item.id)+'"><span>Cycle '+escape(item.cycle)+' · J'+escape(item.step)+' · '+escape(item.date)+'<strong>'+escape(rewardText(item.reward))+'</strong></span>'+
