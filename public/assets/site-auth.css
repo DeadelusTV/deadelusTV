@@ -24,13 +24,13 @@
   scrollbar-width: thin; scrollbar-color: #796547 transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .site-account-menu {
+  .site-account-menu, #site-notifications-panel {
     transition: opacity 240ms ease-in-out, transform 240ms ease-in-out;
   }
   @starting-style {
-    .site-account-menu { opacity: 0; transform: translateY(-6px); }
+    .site-account-menu, #site-notifications-panel { opacity: 0; transform: translateY(-6px); }
   }
-  .site-account-menu.is-closing { opacity: 0; transform: translateY(-6px); }
+  .site-account-menu.is-closing, #site-notifications-panel.is-closing { opacity: 0; transform: translateY(-6px); }
   .site-account-avatar, .site-account-avatar-fallback { transition: filter 160ms ease-out; }
   .site-account-menu[data-direction="forward"] #site-account-tools {
     animation: account-slide 190ms ease-out;
