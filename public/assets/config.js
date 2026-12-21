@@ -13,8 +13,6 @@ window.DEADELUSTV_CONFIG = Object.freeze({
   tiktok:'https://www.tiktok.com/@deadelustv',
   discord:'https://discord.gg/eMhE3uSHQS',
   crewmongus:'#crewmongus',
-  pavillonNoir:'#pavillon-noir',
-  phasmoVideos:'https://www.youtube.com/@deadelustv/search?query=phasmophobia',
   offlineTitle:'HORS LIGNE',
   offlineSubtitle:'Rendez-vous à 21h en live',
   twitchExtraParents:[] // Si le portail est lui-même dans une iframe.
