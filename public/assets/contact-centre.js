@@ -31,17 +31,42 @@
   account.before(root);
   const toggle=root.querySelector('#site-notifications-toggle'),panel=root.querySelector('section');
   const badge=root.querySelector('[data-site-count]'),items=root.querySelector('[data-site-items]');
+  let closeTimer;
+  const isOpen=()=>toggle.getAttribute('aria-expanded')==='true';
   function close(restore=false){
-   panel.hidden=true;
+   clearTimeout(closeTimer);
+   if(!isOpen())return;
    toggle.setAttribute('aria-expanded','false');
    if(restore)toggle.focus();
+   panel.inert=true;
+   panel.classList.add('is-closing');
+   const transitions=panel.getAnimations?.()||[];
+   if(!transitions.length){panel.hidden=true;return;}
+   Promise.allSettled(transitions.map(animation=>animation.finished)).then(()=>{
+    if(!isOpen()&&!panel.getAnimations().length)panel.hidden=true;
+   });
   }
   toggle.addEventListener('click',()=>{
-   if(!panel.hidden)return close();
+   if(isOpen())return close();
    document.querySelector('.menu-toggle[aria-controls="main-nav"][aria-expanded="true"]')?.click();
+   panel.inert=false;
+   panel.classList.remove('is-closing');
    panel.hidden=false;
    toggle.setAttribute('aria-expanded','true');
   });
+  // Comme pour Mon compte, le délai couvre aussi le trajet entre le bouton et le panneau.
+  for(const area of [toggle,panel]){
+   area.addEventListener('pointerenter',event=>{
+    if(event.pointerType==='mouse')clearTimeout(closeTimer);
+   });
+   area.addEventListener('pointerleave',event=>{
+    if(event.pointerType!=='mouse'||!isOpen())return;
+    clearTimeout(closeTimer);
+    closeTimer=setTimeout(()=>{
+     if(!panel.querySelector(':focus-visible'))close();
+    },500);
+   });
+  }
   root.querySelector('[data-site-close]').onclick=()=>close(true);
   root.querySelector('[data-site-refresh]').onclick=()=>void sync();
   items.addEventListener('click',event=>{
@@ -52,14 +77,13 @@
   });
   document.addEventListener('click',event=>{if(!root.contains(event.target))close();});
   document.addEventListener('focusin',event=>{if(!root.contains(event.target))close();});
-  account.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')close();});
-  document.addEventListener('keydown',event=>{if(!panel.hidden&&event.key==='Escape')close(true);});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')close(true);});
   window.addEventListener('hashchange',()=>close());
   const count=value=>Number.isSafeInteger(value)&&value>0?value:0;
   let previous='';
   return function renderBell(){
    root.hidden=!actor;
-   if(!actor)close();
+   if(!actor){close();panel.hidden=true;}
    const personal=count(caps?.my_unread);
    const incoming=caps?.staff?count(caps.new_count):0;
    const replies=caps?.staff?count(caps.updates_count):0;

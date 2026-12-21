@@ -104,6 +104,64 @@ test('bell, account and keyboard close each other correctly',async t=>{
  p.button.click();p.w.document.body.click();assert.ok(p.panel.hidden);
  p.button.click();p.find('[data-site-close]').click();assert.ok(p.panel.hidden);
 });
+test('the bell waits 500 ms outside both surfaces, even when crossing the account avatar',async t=>{
+ const p=await notifications(t);
+ const mouse=(area,type)=>area.dispatchEvent(new p.w.PointerEvent(type,{pointerType:'mouse'}));
+ mouse(p.button,'pointerenter');
+ assert.ok(p.panel.hidden);
+ p.button.click();
+ for(const [from,to] of [[p.button,p.panel],[p.panel,p.button]]){
+  mouse(from,'pointerleave');
+  mouse(p.$('site-account'),'pointerenter');
+  await p.advance(499);
+  assert.equal(p.button.getAttribute('aria-expanded'),'true');
+  mouse(to,'pointerenter');
+  await p.advance(600);
+  assert.ok(!p.panel.hidden);
+ }
+ mouse(p.button,'pointerleave');
+ await p.advance(499);
+ assert.ok(!p.panel.hidden);
+ await p.advance(1);
+ assert.ok(p.panel.hidden);
+ assert.equal(p.button.getAttribute('aria-expanded'),'false');
+});
+test('the bell fades before hiding and can be reopened mid-transition',async t=>{
+ const p=await notifications(t);
+ let transitions=[];
+ p.panel.getAnimations=()=>transitions;
+ p.button.click();
+ for(const reopen of [true,false]){
+  const fade=deferred();
+  transitions=[{finished:fade.promise}];
+  p.panel.dispatchEvent(new p.w.PointerEvent('pointerleave',{pointerType:'mouse'}));
+  await p.advance(500);
+  assert.equal(p.button.getAttribute('aria-expanded'),'false');
+  assert.ok(!p.panel.hidden&&p.panel.inert&&p.panel.classList.contains('is-closing'));
+  if(reopen)p.button.click();
+  transitions=[];
+  if(reopen)fade.reject(new Error('Transition reversed'));
+  else fade.resolve();
+  await tick();
+  assert.equal(p.panel.hidden,!reopen);
+  assert.equal(p.panel.inert,!reopen);
+  assert.equal(p.button.getAttribute('aria-expanded'),String(reopen));
+ }
+});
+test('the bell stays open on touch and while navigating its controls with the keyboard',async t=>{
+ const p=await notifications(t);
+ p.button.click();
+ p.button.dispatchEvent(new p.w.PointerEvent('pointerleave',{pointerType:'touch'}));
+ await p.advance(600);
+ assert.ok(!p.panel.hidden);
+ p.panel.dispatchEvent(new p.w.PointerEvent('pointerleave',{pointerType:'mouse'}));
+ p.w.document.dispatchEvent(new p.w.KeyboardEvent('keydown',{key:'Tab'}));
+ p.find('[data-site-refresh]').focus();
+ await p.advance(600);
+ assert.ok(!p.panel.hidden);
+ p.$('site-account-toggle').focus();
+ assert.ok(p.panel.hidden);
+});
 test('the signal cannot move to a silently changed user and a timeout does not block Support',async t=>{
  const p=await notifications(t,{staff:true,counts:{updates_count:1}});
  p.handlers[signal]=()=>new Promise(()=>{});
