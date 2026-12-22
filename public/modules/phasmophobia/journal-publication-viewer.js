@@ -8,8 +8,8 @@
  if(params.get('viewer')!=='1'||params.get('publication')==='preview')return;
  const status=document.getElementById('journal-publication-view-status');
  const show=message=>{if(status)status.textContent=message;};
- const project='https://eodtxlhnfzyapkyvvxdi.supabase.co';
- const key='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const project='https://supabase.deadelustv.com';
+ const key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  (async()=>{
   try{
    show('Recherche de la dernière version officielle du carnet…');
@@ -37,7 +37,7 @@
    const media=window.PHASMO_JOURNAL_PUBLIC_MEDIA;
    const bridge=window.PHASMO_JOURNAL_REMOTE_BRIDGE;
    if(!media?.restore||!bridge?.importPayload)throw Error('La visionneuse du carnet est indisponible.');
-   show('Chargement de la version publique et de ses illustrations…');
+   show('Chargement du sommaire et préparation des liens vers les illustrations…');
    const payload=await media.restore(data.payload,client,show);
    await bridge.importPayload(payload);
    document.documentElement.classList.add('journal-publication-ready');

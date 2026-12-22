@@ -109,7 +109,6 @@
         // Changer YouTube ne doit pas couper le direct Twitch.
         const changed = event.detail?.changedServices;
         if (Array.isArray(changed) && !changed.includes('twitch')) return;
-        this.stop();
         this.check();
       };
       window.addEventListener('deadelustv:consent-change', this.onConsentChange);
@@ -117,8 +116,8 @@
       window.DEADELUSTV_TWITCH_FLOAT?.setup(root, controls, this);
       this.setState('loading');
       this.onVisibility = () => {
+        this.updateFlicker();
         if (!document.hidden && this.active && this.state !== 'live') this.check();
-        else this.updateFlicker();
       };
       document.addEventListener('visibilitychange', this.onVisibility);
       window.addEventListener('online', this.onVisibility);
@@ -146,7 +145,9 @@
         [this.badge.textContent, this.title.textContent, this.description.textContent] = messages[state];
       }
       this.retry.hidden = ['loading', 'small', 'blocked'].includes(state);
-      this.link.textContent = state === 'blocked' ? 'Regarder sur Twitch ↗' : 'Voir la chaîne Twitch ↗';
+      const linkLabel = state === 'blocked' ? 'Regarder sur Twitch' : 'Voir la chaîne Twitch';
+      this.link.textContent = linkLabel + ' ↗';
+      this.link.setAttribute('aria-label', linkLabel + ' (nouvel onglet)');
       window.DEADELUSTV_TWITCH_FLOAT?.onState(state);
     }
 
@@ -202,7 +203,9 @@
       this.stop();
       const generation = this.generation;
       const current = () => this.active && generation === this.generation;
-      this.setState('loading');
+      if (this.state === 'live') {
+        this.setState(window.DEADELUSTV_CONSENT?.hasTwitchConsent() ? 'loading' : 'blocked');
+      }
       try {
         // Aucune ressource Twitch ne doit être chargée pour interroger le statut.
         // L'endpoint même origine est fourni par le serveur OVH, avec clé API secrète.
@@ -221,14 +224,10 @@
         }
         if (!current()) return;
         if (!status || typeof status.live !== 'boolean') throw new Error('Statut Twitch invalide');
-        if (!status.live) {
-          this.setState('offline');
-          this.scheduleCheck();
-          return;
-        }
-        // Consentement absent ou refusé : aucun SDK, iframe ou cookie Twitch.
-        if (!window.DEADELUSTV_CONSENT?.hasTwitchConsent()) {
-          this.setState('blocked');
+        // Conserver le panneau si le statut confirmé est identique.
+        if (!status.live || !window.DEADELUSTV_CONSENT?.hasTwitchConsent()) {
+          const state = status.live ? 'blocked' : 'offline';
+          if (state !== this.state) this.setState(state);
           this.scheduleCheck();
           return;
         }
@@ -323,7 +322,7 @@
         }, 20000);
       } catch {
         if (!current()) return;
-        this.setState('unknown');
+        if (!['offline', 'blocked', 'unknown'].includes(this.state)) this.setState('unknown');
         this.scheduleCheck();
       }
     }

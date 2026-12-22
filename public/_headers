@@ -1,0 +1,4 @@
+/dcg-session
+  Cache-Control: private, no-store
+  Referrer-Policy: strict-origin
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; connect-src https://supabase.deadelustv.com; style-src 'unsafe-inline'; frame-ancestors https://tcg.yekelle-boulet.workers.dev; form-action https://tcg.yekelle-boulet.workers.dev; base-uri 'none'

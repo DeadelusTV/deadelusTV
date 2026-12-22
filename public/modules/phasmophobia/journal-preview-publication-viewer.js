@@ -7,8 +7,8 @@
  const params=new URLSearchParams(location.search);
  if(params.get('viewer')!=='1'||params.get('publication')!=='preview')return;
  const element=document.getElementById('journal-publication-view-status');
- const base='https://eodtxlhnfzyapkyvvxdi.supabase.co';
- const key='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const base='https://supabase.deadelustv.com';
+ const key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  const show=message=>{if(element)element.textContent=message;};
  async function connect(){
   if(!window.supabase?.createClient){

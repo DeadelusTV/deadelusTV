@@ -11,9 +11,9 @@
 
   const MAX_FRONT = 9;
   const ORIGINAL_URL = 'https://www.kineticgames.co.uk/news';
-  const SUPABASE_URL='https://eodtxlhnfzyapkyvvxdi.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
-  // Les essais restent isolés des publications officielles pendant le travail du carnet.
+  const SUPABASE_URL='https://supabase.deadelustv.com';
+  const SUPABASE_PUBLISHABLE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
+  // V2 affiche uniquement les actualités de test.
   const STAGE='preview';
   function mediaUrl(value){
     if(typeof value!=='string'||value.length>2048)return null;
@@ -87,12 +87,18 @@
       : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
   }
 
+  // Le lien reste fixe pour la navigation au clavier et le défilement par deux cartes.
+  function cardFace(picture, content) {
+    const face = el('span', 'phasma-news-card-face');
+    face.append(picture, content);
+    return face;
+  }
+
   function officialCard() {
     const link = el('a', 'phasma-news-card phasma-news-card--official');
     link.href = ORIGINAL_URL;
-    link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-label', 'Toutes les actualités officielles chez Kinetic Games, nouvel onglet');
+    link.setAttribute('aria-label', 'Toutes les actualités officielles chez Kinetic Games');
     const picture = el('span', 'phasma-news-card-picture phasma-news-card-picture--official');
     const logo = el('img', 'phasma-news-card-image');
     logo.src = 'assets/kinetic-games-news.webp';
@@ -107,7 +113,7 @@
       el('span', 'phasma-news-card-excerpt', 'Toutes les actualités originales sur le site des développeurs'),
       el('span', 'phasma-news-card-more', 'Consulter le blog ↗')
     );
-    link.append(picture, content);
+    link.append(cardFace(picture, content));
     return link;
   }
 
@@ -132,7 +138,7 @@
       el('span', 'phasma-news-card-excerpt', item.excerpt),
       el('span', 'phasma-news-card-more', 'Lire la news →')
     );
-    link.append(picture, content);
+    link.append(cardFace(picture, content));
     return link;
   }
 
@@ -251,7 +257,7 @@
           if(tag==='a'){
             const href=mediaUrl(mark.attrs?.href);
             if(!href)continue;
-            wrapper.href=href;wrapper.target='_blank';wrapper.rel='noopener noreferrer';
+            wrapper.href=href;wrapper.rel='noopener noreferrer';
           }
           wrapper.append(result);result=wrapper;
         }
@@ -350,7 +356,6 @@
         const isKinetic = ['kineticgames.co.uk', 'www.kineticgames.co.uk'].includes(new URL(item.sourceUrl).hostname);
         const source = el('a', '', isKinetic ? 'Lire l’article original chez Kinetic Games ↗' : 'Consulter la source ↗');
         source.href = item.sourceUrl;
-        source.target = '_blank';
         source.rel = 'noopener noreferrer';
         credits.append(source);
       }

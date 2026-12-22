@@ -18,19 +18,72 @@
   background: #1a1a1b; color: #f5e9d8; border: 1px solid #65523a;
   box-shadow: 0 16px 45px #000b; border-radius: 10px; padding: 16px;
   font: 13px/1.5 Arial, sans-serif;
+  max-height: calc(100vh - 100px);
+  max-height: calc(100dvh - 100px);
+  overflow: hidden auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #796547 transparent;
 }
-.site-account-title { margin: 0 0 6px; color: #ebd2a1; font: 700 17px Georgia, serif; }
-.site-account-status { margin: 0 0 12px; color: #c9bdad; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .site-account-menu, #site-notifications-panel {
+    transition: opacity 240ms ease-in-out, transform 240ms ease-in-out;
+  }
+  @starting-style {
+    .site-account-menu, #site-notifications-panel { opacity: 0; transform: translateY(-6px); }
+  }
+  .site-account-menu.is-closing, #site-notifications-panel.is-closing { opacity: 0; transform: translateY(-6px); }
+  .site-account-avatar, .site-account-avatar-fallback { transition: filter 160ms ease-out; }
+  .site-account-menu[data-direction="forward"] #site-account-tools {
+    animation: account-slide 190ms ease-out;
+  }
+  .site-account-menu[data-direction="back"] :is(#site-account-home, #site-account-session) {
+    --account-offset: -24px;
+    animation: account-slide 190ms ease-out;
+  }
+  @keyframes account-slide {
+    from { opacity: 0; transform: translateX(var(--account-offset, 24px)); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+@media (hover: hover) {
+  .site-account-toggle:hover > :is(.site-account-avatar, .site-account-avatar-fallback) {
+    filter: brightness(1.12);
+  }
+}
+.site-account-title { margin: 0 8px 3px; color: #ebd2a1; font: 700 18px Georgia, serif; }
+.site-account-status {
+  margin: 0 0 7px; padding: 0 8px 12px; color: #c9bdad; overflow-wrap: anywhere;
+  border-bottom: 1px solid #443b30;
+}
 .site-account-action, .site-account-link {
-  display: flex; width: 100%; align-items: center; justify-content: center;
-  text-align: center; min-height: 38px; padding: 9px 11px;
-  border-radius: 6px; border: 1px solid #92734c;
-  color: #eddec7; background: #342d23; font: 600 12px/1.3 Arial, sans-serif;
+  display: flex; width: 100%; align-items: center; gap: 11px;
+  min-height: 42px; padding: 9px 8px; text-align: left;
+  border-radius: 6px; border: 0;
+  color: #f2e7d5; background: transparent; font: 600 13px/1.35 Arial, sans-serif;
   text-decoration: none; cursor: pointer;
 }
-.site-account-action:hover, .site-account-link:hover { background: #4c3d2c; color: #fff4e4; }
+.site-account-menu svg {
+  flex: none; width: 18px; height: 18px; fill: none; stroke: #e3bd7a;
+  stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65;
+}
+.site-account-menu :is(button, a):is(:hover, :focus-visible) { background: #3b3124; color: #fff3da; }
 .site-account-action:disabled { opacity: .55; cursor: wait; }
-.site-account-link { margin-bottom: 9px; }
+.site-account-menu :is([data-contact-unread], [data-account-pending]) {
+  margin-left: auto; padding: 2px 6px; border-radius: 14px; min-width: 20px;
+  background: #eac685; color: #251b0d; text-align: center; font: 700 11px/1.45 Arial, sans-serif;
+}
+#site-account-manage svg:last-child { margin-left: auto; width: 15px; }
+#site-account-manage [data-account-pending]:not([hidden]) + svg { margin-left: 0; }
+#site-account-back { color: #ebd2a1; font: 700 17px Georgia, serif; }
+#site-account-tools:not(.is-direct) section, #site-account-session:has(#site-account-signout:not([hidden])) {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid #443b30;
+}
+#site-account-tools h3 {
+  margin: 6px 8px 3px; color: #d3b88a; text-transform: uppercase;
+  letter-spacing: .12em; font: 700 11px/1.5 Arial, sans-serif;
+}
+#site-account-tools.is-direct h3,
+#site-account-tools:not(.is-direct) .site-account-context { display: none; }
+#site-account-signout { color: #d4c8b7; }
 .site-account-note { color: #e4b6a2; margin: 10px 0 0; font-size: 11px; }
 @media (max-width: 900px) {
   .site-account { margin-left: auto; }
@@ -38,5 +91,79 @@
 @media (max-width: 600px) {
   .site-account-toggle { width: 39px; height: 39px; padding: 7px; }
   .site-account-toggle-label { display: none; }
+  /* Le bouton de navigation mobile occupe la place à droite de l’avatar. */
+  .site-header .site-account-menu { right: -46px; }
 }
 
+
+/* La photo du compte remplace Twitch/Compte uniquement après connexion. */
+.site-account-toggle.has-account-avatar{width:42px;height:42px;min-height:42px;padding:1px;border-radius:50%;overflow:visible}
+.site-account-avatar,.site-account-avatar-fallback{width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.site-account-avatar-fallback{display:flex;align-items:center;justify-content:center;background:#30271b;color:#ebd2a1;font-size:17px;font-weight:700}
+
+/* La cloche reste à côté du compte et son volet tient dans le bandeau mobile. */
+#site-notifications, #site-notifications * { box-sizing: border-box; }
+#site-notifications[hidden], #site-notifications [hidden] { display: none !important; }
+#site-notifications { position: relative; flex: none; z-index: 35; font: 14px/1.5 Arial, sans-serif; }
+#site-notifications button { cursor: pointer; color: inherit; background: none; border: 0; font: inherit; }
+#site-notifications button:focus-visible { outline: 2px solid #e8c47e; outline-offset: 2px; }
+#site-notifications #site-notifications-toggle {
+  position: relative; display: grid; place-items: center; padding: 0;
+  width: 42px; height: 42px; color: #e6c283; background: #1b1b1c;
+  border: 1px solid #62523c; border-radius: 12px;
+}
+#site-notifications [data-site-count] {
+  position: absolute; top: -6px; right: -6px; padding: 0 5px;
+  min-width: 20px; border-radius: 20px; background: #ebc781; color: #20180d;
+  font: bold 12px/20px Arial, sans-serif; box-shadow: 0 0 0 2px #121213;
+}
+#site-notifications-panel {
+  position: absolute; top: calc(100% + 12px); right: -54px;
+  width: min(348px, calc(100vw - 32px)); max-height: calc(100dvh - 106px); overflow: auto;
+  padding: 14px; background: #1a1a1b; border: 1px solid #776040; color: #f5e9d8;
+  border-radius: 14px; box-shadow: 0 16px 45px #000b; text-align: left;
+}
+#site-notifications .notice-head { display: flex; justify-content: space-between; align-items: center; padding-left: 4px; }
+#site-notifications h2 { margin: 0; color: #ebd2a1; font: bold 19px/1.2 Georgia, serif; }
+#site-notifications [data-site-close] { width: 36px; height: 36px; border-radius: 9px; font-size: 21px; }
+#site-notifications [data-site-items] { padding-block: 8px; margin-block: 10px; border-block: 1px solid #42392e; }
+#site-notifications [data-site-items] > * {
+  display: block; width: 100%; padding: 11px 9px; margin: 0; text-align: left;
+  border-radius: 8px; color: #d7cebe; font: inherit;
+}
+#site-notifications [data-site-items] button { color: #f5e9d8; }
+#site-notifications [data-site-items] button::after { content: '›'; float: right; color: #ebc781; }
+#site-notifications [data-site-items] .notice-required { background: #352b1e; color: #ffdfa5; font-weight: bold; }
+#site-notifications [data-site-refresh] {
+  display: block; padding: 8px 13px; margin-left: auto;
+  border-radius: 8px; font-size: 13px; font-weight: bold; color: #ebd2a1; border: 1px solid #62523c;
+}
+#site-notifications button:hover, #site-notifications #site-notifications-toggle:is(:hover, [aria-expanded=true]),
+#site-notifications [data-site-items] button:hover { background: #3b3124; color: #fff3da; border-color: #d9b781; }
+
+.topbar #site-notifications { margin-left: auto; }
+#site-notifications:not([hidden]) + .site-account { margin-left: 0; }
+@media (min-width: 1121px) {
+  .site-header #site-notifications { margin-right: -14px; }
+}
+@media (min-width: 901px) and (max-width: 1120px) {
+  .header-inner:has(#site-notifications:not([hidden])) { gap: 12px; }
+  .header-inner:has(#site-notifications:not([hidden])) .main-nav { gap: 14px; }
+}
+@media (max-width: 980px) {
+  .header-inner:has(#site-notifications:not([hidden])) .brand-name { font-size: 19px; }
+}
+@media (max-width: 900px) {
+  .site-header #site-notifications { margin-left: auto; position: static; }
+  .site-header #site-notifications-panel { right: 18px; z-index: 35; }
+}
+@media (max-width: 600px) {
+  .topbar:has(#site-notifications:not([hidden])) { position: relative; gap: 10px; }
+  .topbar #site-notifications { position: static; }
+  .topbar #site-notifications-panel { right: 16px; z-index: 35; }
+  .header-inner:has(#site-notifications:not([hidden])) { gap: 9px; }
+  .header-inner:has(#site-notifications:not([hidden])) .brand { gap: 6px; }
+}
+@media (max-width: 370px) {
+  .header-inner:has(#site-notifications:not([hidden])) .brand-name { display: none; }
+}

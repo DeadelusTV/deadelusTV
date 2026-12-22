@@ -1,0 +1,96 @@
+/* Profil du portail : lecture de ses constellations et cartes, sans action de jeu. */
+(() => {
+  'use strict';
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeUrl=value=>{try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)?url.href:'';}catch{return '';}};
+  const ranks={1:'Commun',2:'Peu commun',3:'Rare',4:'Épique',5:'Légendaire',6:'Exclusive'};
+  const finishes={normal:'Normale',gold:'Dorée',holo:'Stellar','holo-gold':'Lunar',ultimate:'Galactique','black-diamond':'Singularité'};
+  const sorts={name:'Alphabétique',number:'Numéro de carte',rarity:'Rareté',collection:'Collection',streamer:'Streamer'};
+  const collator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+  const positive=value=>Number.isSafeInteger(value)&&value>0;
+  const numberOf=item=>positive(item.display.catalogue_number)?item.display.catalogue_number:null;
+  const variant=card=>JSON.stringify([card.model_id,card.finish||'normal',card.rarity_level,card.star_count||0,card.is_first===true]);
+  let host=null,state=null,generation=0,request=0,trigger=null;
+  const gameUrl=(space,path,options={})=>window.DCGSession.href(space.id,path,{...options,dcgCode:space.dcgCode});
+  const valid=(run,owner)=>host?.isConnected&&generation===run&&state?.owner===owner;
+  const blank=copy=>'<p class="portal-empty" role="status">'+copy+'</p>';
+  const cardView=(card,space,large=false)=>'<tcg-card '+(space.common?'':'data-supporter-dcg="'+esc(space.id)+'" ')+(large?'aura ':'hover="external" ')+'model-id="'+esc(card.model_id||'')+'" '+'family="'+esc(card.family||'classic')+'" name="'+esc(card.name)+'" collection="'+esc(card.collection)+'" rarity="'+esc(ranks[card.rarity_level]||'Commun')+'" finish="'+esc(card.finish||'normal')+'" subtitle="'+esc(card.subtitle||'')+'" stars="'+Math.max(0,Math.min(6,Number(card.star_count)||0))+'" first="'+(card.is_first===true)+'" stats="false" image-framing="'+esc(JSON.stringify(card.image_framing||{}))+'" '+(safeUrl(card.image_url)?'image="'+esc(safeUrl(card.image_url))+'"':'placeholder="viewer"')+'></tcg-card>';
+  function dialog(){return '<dialog class="portal-card-dialog" data-profile-dialog aria-labelledby="profile-card-title"><button type="button" class="portal-dialog-close" data-profile-close aria-label="Fermer l’aperçu">×</button><div data-profile-card-body></div></dialog>';}
+  function close(restore=true){const saved=trigger;trigger=null;const modal=host?.querySelector('[data-profile-dialog]');if(modal?.open)modal.close();if(restore&&saved?.isConnected)saved.focus();}
+  function open(index,button){
+    const item=state?.items[index];if(!item||state.loading)return;
+    const card=item.display,space=item.space,modal=host.querySelector('[data-profile-dialog]'),body=host.querySelector('[data-profile-card-body]');
+    const destination=space.common?location.origin+'/#tcg/collections-communes':gameUrl(space,'catalogue',{possession:'owned',collection:card.collection_id});
+    trigger=button;
+    body.innerHTML='<div class="portal-card-detail"><div class="portal-card-large">'+cardView(card,space,true)+'</div><div><span class="overline">'+esc(space.name)+'</span><h2 id="profile-card-title">'+esc(card.name)+'</h2><dl><div><dt>Collection</dt><dd>'+esc(card.collection)+'</dd></div><div><dt>Rareté</dt><dd>'+esc(ranks[card.rarity_level]||'Commun')+'</dd></div><div><dt>Finition</dt><dd>'+esc(finishes[card.finish]||card.finish)+'</dd></div><div><dt>Exemplaires possédés</dt><dd>'+esc(item.quantity)+(card.is_first?' · First':'')+'</dd></div></dl><a class="button-primary" href="'+esc(destination)+'">Aller voir ma carte sur le DCG de '+esc(space.name)+'</a></div></div>';
+    modal.showModal();
+  }
+  function filters(){return '<form class="portal-profile-filters" data-profile-search-form role="search"><label>Rechercher une carte<input type="search" maxlength="80" name="search" data-profile-search value="'+esc(state.search)+'" placeholder="Nom ou collection…"></label><button class="button-outline" type="submit" '+(state.loading?'disabled':'')+'>Rechercher</button><label>Trier par<select data-profile-sort '+(state.loading?'disabled':'')+'>'+Object.entries(sorts).map(([value,label])=>'<option value="'+value+'"'+(state.sort===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Ordre<select data-profile-direction '+(state.loading?'disabled':'')+'><option value="asc"'+(state.direction==='asc'?' selected':'')+'>Croissant</option><option value="desc"'+(state.direction==='desc'?' selected':'')+'>Décroissant</option></select></label></form>';}
+  function paint(){
+    if(!host||!state)return;
+    close(false);
+    if(state.loading&&!state.registered){host.innerHTML=blank('Recherche de tes constellations…');return;}
+    if(state.error){host.innerHTML=blank('Impossible de charger tes constellations pour le moment.')+'<button class="button-outline" type="button" data-profile-retry>Réessayer</button>';return;}
+    if(state.view==='constellations'){
+      host.innerHTML='<section class="portal-account-section"><h2>Mes DCG</h2>'+((state.spaces||[]).map(space=>'<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt=""><div><h3>'+esc(space.name)+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions"><a class="button-primary" href="'+esc(gameUrl(space,'catalogue'))+'">Voir ma constellation →</a><a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+(space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+(space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+(space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'')+'</div></article>').join('')||blank('Tu n’as pas encore rejoint de DCG.'))+'</section><a class="text-link" href="#tcg/collections-communes">Mes collections communes →</a>';return;
+    }
+    const list=state.items.map((item,i)=>'<article class="portal-owned-card"><button class="portal-owned-open" type="button" data-profile-open="'+i+'" aria-label="Voir '+esc(item.display.name)+' — '+esc(finishes[item.display.finish]||item.display.finish)+(item.display.is_first?' · First':'')+'"><span class="portal-card-mini">'+cardView(item.display,item.space)+'</span><strong>'+esc(item.display.name)+'</strong><small>'+(numberOf(item)?'N° '+esc(numberOf(item))+' · ':'')+esc(item.space.name)+' · '+esc(finishes[item.display.finish]||item.display.finish)+'</small><span class="portal-owned-quantity">×'+esc(item.quantity)+'</span></button></article>').join('');
+    host.innerHTML=filters()+'<p class="portal-owned-count" role="status">'+(state.loading?'Chargement des cartes…':esc(state.total)+' version(s) · '+esc(state.totalCopies)+' exemplaire(s) possédé(s)')+'</p><div class="portal-owned-grid">'+(list||blank('Aucune carte possédée ne correspond à cette recherche.'))+'</div><nav class="portal-owned-pages" aria-label="Pages des cartes possédées"><button class="button-outline" type="button" data-profile-page="previous" '+(!state.offset||state.loading?'disabled':'')+'>← Précédente</button><span>Page '+(Math.floor(state.offset/24)+1)+'</span><button class="button-outline" type="button" data-profile-page="next" '+(state.next===null||state.loading?'disabled':'')+'>Suivante →</button></nav>'+dialog();
+  }
+  async function load(){
+    const run=generation,owner=state.owner,serial=++request;state.loading=true;state.error=false;paint();
+    const current=()=>valid(run,owner)&&serial===request;
+    try{
+      const client=await window.DCGPortal.client(),verified=await client.auth.getUser();
+      if(!current())return;if(verified.error||verified.data?.user?.id!==owner)throw Error('Identity changed');
+      const spaces=await client.memberships();if(!current())return;state.spaces=spaces;state.registered=spaces.length>0;
+      if(state.view==='cartes'){
+        const data=await client.inventory({p_search:state.search,p_sort:state.sort,p_direction:state.direction,p_offset:state.offset});if(!current())return;
+        if(!Number.isSafeInteger(data.total)||data.total<0||!Number.isSafeInteger(data.total_copies)||data.total_copies<0||data.items.length>24)throw Error('Page invalide');
+        const codes=new Map(spaces.map(space=>[space.id,space.dcgCode]));
+        const extra=await client.routeCodes(data.items.filter(item=>!item.space.common&&!codes.has(item.space.dcg_id)).map(item=>item.space.dcg_id));if(!current())return;
+        state.items=data.items.map(item=>({...item,space:item.space.common?{...item.space,id:item.space.dcg_id,name:item.space.display_name}:window.DCGPortal.space(item.space,codes.get(item.space.dcg_id)||extra.get(item.space.dcg_id))}));
+        state.total=data.total;state.totalCopies=data.total_copies;state.next=data.next_offset;
+      }
+      state.loading=false;paint();
+    }catch{if(current()){state.loading=false;state.error=true;state.items=[];paint();}}
+  }
+  async function changeListing(button){
+    const run=generation,owner=state.owner,dcgId=button.dataset.profileList,listed=button.dataset.listed!=='true';
+    button.disabled=true;
+    try{
+      const client=await window.DCGPortal.client();
+      const result=await client.portal('listing',{dcg_id:dcgId,listed});
+      if(result?.listed!==listed)throw Error('Visibilité non confirmée');
+      window.dispatchEvent(new Event('tcg:directory-change'));
+      if(valid(run,owner))void load();
+    }catch{
+      if(valid(run,owner)&&button.isConnected){
+        button.disabled=false;
+        button.textContent='Modification indisponible — réessayer';
+      }
+    }
+  }
+  function onClick(event){
+    const listing=event.target.closest('[data-profile-list]');if(listing){void changeListing(listing);return;}
+
+    const card=event.target.closest('[data-profile-open]');if(card)open(Number(card.dataset.profileOpen),card);
+    if(event.target.closest('[data-profile-close]'))close();
+    if(event.target.closest('[data-profile-retry]'))void load();
+    const page=event.target.closest('[data-profile-page]');if(page&&!page.disabled&&!state.loading){state.offset=page.dataset.profilePage==='next'?state.next:Math.max(0,state.offset-24);if(state.offset!==null)void load();}
+    if(event.target.matches('[data-profile-dialog]')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}
+  }
+  function onSubmit(event){if(!event.target.matches('[data-profile-search-form]'))return;event.preventDefault();if(state.loading)return;state.search=event.target.querySelector('[data-profile-search]').value.trim().slice(0,80);state.offset=0;void load();}
+  function onChange(event){
+    if(state.loading)return;
+    const field=event.target,sort=field.matches('[data-profile-sort]'),direction=field.matches('[data-profile-direction]');
+    if(sort&&Object.hasOwn(sorts,field.value))state.sort=field.value;else if(direction&&['asc','desc'].includes(field.value))state.direction=field.value;else return;
+    const search=host.querySelector('[data-profile-search]')?.value;
+    state.offset=0;if(search!==undefined)state.search=search.trim().slice(0,80);void load();
+    host.querySelector(sort?'[data-profile-sort]':'[data-profile-direction]')?.focus();
+  }
+  function onClose(event){if(event.target.matches('[data-profile-dialog]')){trigger?.isConnected&&trigger.focus();trigger=null;}}
+  function unmount(){generation++;request++;close(false);if(host){host.removeEventListener('click',onClick);host.removeEventListener('submit',onSubmit);host.removeEventListener('change',onChange);host.removeEventListener('close',onClose,true);host.replaceChildren();}host=null;state=null;}
+  function mount(element,{user,view='constellations'}={}){unmount();host=element;if(!host||!user?.id)return;state={owner:user.id,view,registered:false,loading:false,error:false,search:'',sort:'name',direction:'asc',offset:0,next:null,allItems:[],items:[],total:0,totalCopies:0};host.addEventListener('click',onClick);host.addEventListener('submit',onSubmit);host.addEventListener('change',onChange);host.addEventListener('close',onClose,true);void load();}
+  window.DCGProfile=Object.freeze({mount,unmount});
+})();

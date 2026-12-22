@@ -1,0 +1,50 @@
+name: Livrer le gestionnaire de rôles Crew
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Opération autorisée
+        type: choice
+        options: [deploy, restore-v5]
+        required: true
+      approved_commit:
+        description: SHA approuvé de main
+        type: string
+        required: true
+      approved_bundle:
+        description: SHA-256 LF du bundle autorisé
+        type: string
+        required: true
+      expected_version:
+        description: Version Supabase active vérifiée
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: crew-twitch-access-qonkgfbxmtmmwdjzyxuf
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'DeadelusTV/deadelusTV' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    environment: crew-role-release
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tester les contrats et la livraison sans réseau
+        run: node --test scripts/test_crew_admin_roles.mjs scripts/test_deploy_crew_admin_roles.mjs
+      - name: Livrer le bundle revu
+        env:
+          RELEASE_OPERATION: ${{ inputs.operation }}
+          APPROVED_COMMIT: ${{ inputs.approved_commit }}
+          APPROVED_BUNDLE: ${{ inputs.approved_bundle }}
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          SUPABASE_CREW_ACCESS_TOKEN: ${{ secrets.SUPABASE_CREW_ACCESS_TOKEN }}
+        run: node scripts/deploy-crew-admin-roles.mjs

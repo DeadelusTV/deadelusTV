@@ -39,7 +39,10 @@ const {pathToFileURL}=require('node:url');
   assert.throws(()=>demo.addPermission(next,'nouveau-jeu','actualites','Autre','portal.root.admin'),/invalide/);
   assert.throws(()=>demo.addPermission(next,'nouveau-jeu','actualites','Autre','nouveaujeu.actualites.redacteur'),/existe déjà/);
   assert.throws(()=>demo.setGrant(next,'demo-999','phasmo.news.edit',true),/inconnu/);
-  assert.throws(()=>demo.addPerson(next,'Testeur Démo',true),/existe déjà/);
+  const peopleBeforeDuplicate=structuredClone(next.people);
+  assert.throws(()=>demo.addPerson(next,'Testeur Démo',true),/porte déjà ce nom/);
+  assert.throws(()=>demo.addPerson(next,'TESTEUR DÉMO',false),/porte déjà ce nom/);
+  assert.deepEqual(next.people,peopleBeforeDuplicate);
 
   assert.equal(demo.permissions(demo.loadDemo('{corrompu')).length,4);
   assert.equal(demo.permissions(demo.loadDemo(JSON.stringify({...next,version:999}))).length,4);
