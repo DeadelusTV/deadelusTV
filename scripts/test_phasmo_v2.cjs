@@ -106,6 +106,44 @@ test('V2 : brouillons privés, ajout, révision, retrait et suppression restent 
     'publish','unpublish','delete','delete phasmo_news_drafts']);
 });
 
+test('V2 : le lecteur privé oriente les visiteurs vers le portail de la même branche',async t=>{
+  const w=page(t,phasmo+'journal-editor.html');
+  w.history.replaceState(null,'','?viewer=1&publication=preview');
+  const status=w.document.getElementById('journal-publication-view-status');
+  let session;
+  let reads=0;
+  w.supabase={createClient:()=>({
+    auth:{getUser:async()=>session},
+    from(table){
+      reads++;
+      assert.equal(table,'phasmo_journal_admins');
+      return {select(){return this;},eq(){return this;},async maybeSingle(){return {data:{enabled:false}};}};
+    }
+  })};
+  const source=read(phasmo+'journal-preview-publication-viewer.js');
+  const run=async(user,error)=>{
+    session={data:{user},error};
+    w.eval(source);
+    await tick();
+  };
+  await run(null,{name:'AuthSessionMissingError'});
+  const link=status.querySelector('a');
+  assert.equal(link.href,w.location.origin+'/#phasmophobia');
+  assert.equal(link.target,'_blank');
+  assert.match(link.rel,/noopener/);
+  assert.match(status.textContent,/Twitch/);
+  await run(null,{name:'AuthRetryableFetchError'});
+  assert.match(status.textContent,/Impossible de vérifier/);
+  assert.equal(status.querySelector('a'),null);
+  await run(null,null);
+  assert.equal(status.querySelector('a').href,link.href);
+  assert.equal(reads,0);
+  await run({id},null);
+  assert.equal(reads,1);
+  assert.match(status.textContent,/réservé aux administrateurs/);
+  assert.equal(w.document.documentElement.classList.contains('journal-publication-ready'),false);
+});
+
 test('V2 : le carnet ne propose que la publication privée, sur accord de l’administrateur',async t=>{
   const w=page(t,phasmo+'journal-editor.html'),d=w.document;
   assert.equal(d.querySelector('script[src*="journal-official-"],#journal-simple-publish,#journal-simple-unpublish'),null);

@@ -29,7 +29,20 @@
    show('Vérification de la connexion administrateur…');
    const client=await connect();
    const {data,error}=await client.auth.getUser();
-   if(error||!data?.user)throw Error('Connecte-toi avec Twitch sur deadelustv.pages.dev, puis recharge cet aperçu.');
+   if(error&&error.name!=='AuthSessionMissingError')throw Error('Impossible de vérifier la session Twitch. Réessaie dans un instant.');
+   if(!data?.user||error){
+    if(!element)return;
+    const home=document.createElement('a');
+    home.href='/#phasmophobia';
+    home.target='_blank';
+    home.rel='noopener noreferrer';
+    home.style.color='inherit';
+    home.textContent='le portail V2';
+    const message=document.createElement('span');
+    message.append('Ouvre ',home,' dans un autre onglet. Dans « Compte », connecte-toi avec Twitch, puis recharge cet aperçu.');
+    element.replaceChildren(message);
+    return;
+   }
    const {data:role,error:accessError}=await client.from('phasmo_journal_admins')
     .select('enabled').eq('user_id',data.user.id).maybeSingle();
    if(accessError||role?.enabled!==true)throw Error('Cet aperçu est réservé aux administrateurs du carnet.');

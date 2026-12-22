@@ -9,7 +9,8 @@ const ref='refs/remotes/origin/developpement/tcg-attente';
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
 const adapted=new Set(['public/index.html',...[
   'news.js','news-publication.js','editor-private.html','editor-private.js',
-  'editor-native.js','journal-editor.html','journal-editor-simplified.js'
+  'editor-native.js','journal-editor.html','journal-editor-simplified.js',
+  'journal-preview-publication-viewer.js'
 ].map(name=>'public/modules/phasmophobia/'+name)]);
 const shared=['public','functions','supabase/functions'];
 const lines=result=>result.trim().split('\n').filter(Boolean);
