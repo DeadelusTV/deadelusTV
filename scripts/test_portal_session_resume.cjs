@@ -170,3 +170,67 @@ test('verified profile bridge keeps the one-time card editor destination',async(
   assert.deepEqual(first.scopes,[ids.a]);
  }finally{first.close();}
 });
+
+function renewal(t,mode){
+ const path='/dcg-session#binding='+ids.ownerA+'&dcg='+ids.a+'&route=laboratoire&tab=skins';
+ const dom=new JSDOM(read('public/dcg-session.html'),{url:site+path,runScripts:'outside-only'});
+ const w=dom.window;t.after(()=>w.close());
+ const b={tab:ids.ownerA,actor:ids.shared,sid:ids.admin,dcg:ids.a,code:'k7m2p4'};
+ w.sessionStorage.setItem('dcg:game-tab',JSON.stringify(b));
+ let n=0,calls=0;
+ const submissions=[];
+ w.HTMLFormElement.prototype.submit=function(){
+  const data=new w.FormData();
+  const event=new w.Event('formdata');
+  Object.defineProperty(event,'formData',{value:data});
+  this.dispatchEvent(event);
+  submissions.push({url:this.action,fields:Object.fromEntries(data),target:this.target});
+ };
+ const session=()=>{
+  const uid=mode==='account'?ids.onlyA:ids.shared;
+  const session_id=mode==='sid'?ids.ownerB:ids.admin;
+  const exp=Math.floor(Date.now()/1000)+(n?3600:30);
+  const access_token='e30.'+Buffer.from(JSON.stringify({session_id,exp,sub:uid})).toString('base64url')+'.fixture';
+  return {user:{id:uid},expires_at:exp,access_token,refresh_token:'portal-only'};
+ };
+ const auth={
+  async getSession(){return {data:{session:mode==='signed-out'?null:session()}};},
+  async refreshSession(){n++;return {data:{session:session()}};},
+  async getUser(){
+   calls++;
+   if(mode==='late')w.sessionStorage.removeItem('dcg:game-tab');
+   if(mode==='revoked')return {error:{status:401}};
+   if(mode==='outage'&&calls===1)return {error:{status:503}};
+   return {data:{user:{id:ids.shared}}};
+  }
+ };
+ w.supabase={createClient:()=>({auth})};
+ w.eval(source);
+ return {w,submissions,get rotations(){return n;}};
+}
+test('reprise en page principale, filtre tab distinct de la liaison et POST limité au jeu',async t=>{
+ const p=renewal(t,'ok');await tick();
+ assert.equal(p.rotations,1);
+ assert.equal(p.submissions.length,1);
+ const {fields,url,target}=p.submissions[0];
+ assert.equal(url,game+'/api/dcg/session');
+ assert.equal(target,'_self');assert.equal(fields.tab,ids.ownerA);assert.equal(fields.dcg,ids.a);
+ assert.deepEqual(Object.keys(fields).sort(),['access','code','dcg','tab']);
+ assert.doesNotMatch(JSON.stringify([p.w.sessionStorage,p.w.location.href,p.w.document.body.innerHTML]),/fixture|portal-only/);
+});
+for(const mode of ['signed-out','late','account','sid','revoked']){
+ test('reprise interdite après '+mode,async t=>{
+  const p=renewal(t,mode);await tick();
+  assert.equal(p.submissions.length,0);
+  assert.equal(p.w.document.querySelector('button').hidden,true);
+  assert.equal(p.w.document.querySelector('a').hash,'#tcg/ouvrir/k7m2p4/laboratoire/tab/skins');
+  assert.match(p.w.document.body.textContent,/Reconnecte/);
+ });
+}
+test('erreur temporaire côté portail, un retour en ligne suffit sans répéter la rotation',async t=>{
+ const p=renewal(t,'outage');await tick();
+ assert.equal(p.submissions.length,0);
+ assert.equal(p.w.document.querySelector('button').hidden,false);
+ p.w.dispatchEvent(new p.w.Event('online'));p.w.dispatchEvent(new p.w.Event('online'));await tick();
+ assert.equal(p.submissions.length,1);assert.equal(p.rotations,1);
+});

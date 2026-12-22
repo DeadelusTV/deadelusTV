@@ -190,6 +190,133 @@
  }
  // Le jeton d’accès n’est ajouté qu’au corps du POST, jamais au lien ou au DOM.
  // Le jeton de renouvellement reste exclusivement sur le portail.
+ function gameForm(tab,id,code,access){
+  const form=document.createElement('form');
+  form.method='post';form.target='_self';form.hidden=true;
+  form.action=game+'/api/dcg/session';
+  form.addEventListener('formdata',event=>{
+   event.formData.set('tab',tab);
+   event.formData.set('dcg',id);
+   event.formData.set('code',code);
+   event.formData.set('access',access);
+  },{once:true});
+  return form;
+ }
+ // Page minimale de reprise. Elle ne monte ni l'accueil, ni les écrans de jeu.
+ if(location.origin===site&&/^\/dcg-session(?:\.html)?\/?$/.test(location.pathname)){
+  const embedded=window.parent!==window;
+  const binding=()=>{try{return JSON.parse(sessionStorage.getItem('dcg:game-tab'));}catch{return null;}};
+  const valid=(b,tab)=>uid(tab)&&b?.tab===tab&&uid(b.actor)&&uid(b.sid)&&uid(b.dcg)&&
+    (b.code===''||codeValue(b.code)===b.code);
+  const terminal=()=>Object.assign(Error('Reconnexion nécessaire.'),{terminal:true});
+  function result(reply){
+   if(reply.error){
+    const status=Number(reply.error.status);
+    if([400,401,403,422].includes(status))throw terminal();
+    throw Error('Vérification indisponible.');
+   }
+   return reply.data;
+  }
+  let sdk;
+  function getAuth(){
+   if(!sdk)sdk=new Promise((resolve,reject)=>{
+    if(window.supabase?.createClient)return resolve();
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1';
+    script.onload=resolve;script.onerror=()=>reject(Error('Module inaccessible.'));
+    document.head.append(script);
+   }).then(()=>window.supabase.createClient(project,key,{
+    auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:false},
+    global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store',redirect:'error',
+     credentials:'omit',signal:AbortSignal.timeout(8000)})}
+   }).auth).catch(error=>{sdk=null;throw error;});
+   return sdk;
+  }
+  async function renew(b){
+   const auth=await getAuth();
+   function check(session){
+    if(binding()?.tab!==b.tab||session?.user?.id!==b.actor||!session.access_token||
+       session.access_token.length>3900||sessionId(session.access_token)!==b.sid)throw terminal();
+    return session;
+   }
+   // getSession relit le stockage sous le verrou du SDK, y compris au réveil.
+   let session=check(result(await auth.getSession())?.session);
+   if(session.expires_at*1000<=Date.now()+60000)
+    session=check(result(await auth.refreshSession())?.session);
+   const user=result(await auth.getUser(session.access_token))?.user;
+   if(user?.id!==b.actor)throw terminal();
+   const last=check(result(await auth.getSession())?.session);
+   if(last.access_token!==session.access_token||!(last.expires_at*1000>Date.now()+15000))
+    throw Error('Accès en cours de remplacement.');
+   return last.access_token;
+  }
+  function acquire(b){
+   if(!navigator.locks?.request)return renew(b);
+   return navigator.locks.request('dcg:portal-renew',{signal:AbortSignal.timeout(15000)},()=>renew(b));
+  }
+  if(embedded){
+   // Aucun accès à la liaison approuvée en stockage partitionné. Le jeu peut
+   // alors passer ici en page principale sans passer par l'accueil.
+   let used=false;
+   window.addEventListener('message',async event=>{
+    const m=event.data;
+    if(used||parent!==top||event.origin!==game||event.source!==parent||
+       m?.kind!=='dcg-renew'||!uid(m.request)||!uid(m.tab))return;
+    used=true;
+    const b=binding();
+    const reply=(status,access_token)=>parent.postMessage({kind:'dcg-renewed',request:m.request,status,access_token},game);
+    try{
+     if(!valid(b,m.tab)||!localStorage.getItem('sb-supabase-auth-token'))return reply('partitioned');
+    }catch{return reply('partitioned');}
+    try{reply('ok',await acquire(b));}catch(e){
+     reply(e.terminal?'ended':e.name==='SecurityError'?'partitioned':'temporary');
+    }
+   });
+   return;
+  }
+  const b=binding(),params=new URLSearchParams(location.hash.slice(1));
+  const status=document.querySelector('[role=status]'),retry=document.querySelector('button'),back=document.querySelector('a');
+  const route=canOpenRoute(params.get('route'))&&params.get('route')!=='rejoindre'?params.get('route'):'boosters';
+  const matches=valid(b,params.get('binding'))&&params.get('dcg')===b.dcg;
+  if(matches){
+   const path=['tcg','ouvrir',b.code||b.dcg,route];
+   for(const [name,value] of routeFilters(route,params))path.push(name,value);
+   back.href='/#'+path.join('/');
+  }
+  let busy=false,done=false,attempt=0,timer;
+  async function resume(){
+   if(done||busy)return;
+   clearTimeout(timer);
+   busy=true;retry.hidden=back.hidden=true;
+   try{
+    if(!matches)throw terminal();
+    const access=await acquire(b);
+    if(binding()?.tab!==b.tab)throw terminal();
+    const form=gameForm(b.tab,b.dcg,b.code,access);
+    document.body.append(form);
+    try{
+     form.submit();
+     done=true;
+     history.replaceState(null,'','/#tcg');
+     window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+    }finally{form.remove();}
+   }catch(error){
+    back.hidden=false;
+    if(error.terminal){
+     done=true;
+     status.textContent='La session a pris fin ou le compte a changé. Reconnecte-toi sur le portail pour continuer.';
+     return;
+    }
+    status.textContent='Connexion momentanément indisponible. Ton parcours est conservé.';
+    retry.hidden=false;
+    if(attempt<2)timer=setTimeout(resume,[2500,10000][attempt++]);
+   }finally{busy=false;}
+  }
+  retry.onclick=()=>{attempt=0;void resume();};
+  window.addEventListener('online',resume);
+  void resume();
+  return;
+ }
  async function enterGame(client,viewer,id,url,current){
   if(window.top!==window||location.origin!==site||url.origin!==game||!uid(id))throw viewerSessionError();
   const last=await client.auth.getSession(),session=last.data?.session;
@@ -197,20 +324,10 @@
   if(last.error||window.DEADELUSTV_AUTH.signingOut||session?.user?.id!==viewer.actor||
     sessionId(session.access_token)!==viewer.sid||session.access_token!==viewer.access)throw viewerSessionError();
   if(session.access_token.length>3900)throw Error('La session est trop volumineuse pour ouvrir le jeu.');
-  const storageKey='dcg:game-tab';
-  let saved=null;
-  try{saved=JSON.parse(sessionStorage.getItem(storageKey));}catch{}
-  const tab=saved?.sid===viewer.sid&&uid(saved.tab)?saved.tab:crypto.randomUUID();
-  sessionStorage.setItem(storageKey,JSON.stringify({sid:viewer.sid,tab}));
-  const form=document.createElement('form');
-  form.method='post';form.target='_self';form.hidden=true;
-  form.action=game+'/api/dcg/session';
-  form.addEventListener('formdata',event=>{
-   event.formData.set('tab',tab);
-   event.formData.set('dcg',id);
-   event.formData.set('code',new URLSearchParams(url.hash.split('?')[1]).get('chaine')||'');
-   event.formData.set('access',session.access_token);
-  },{once:true});
+  // Un onglet dupliqué peut hériter du sessionStorage. Chaque choix crée sa propre liaison.
+  const tab=crypto.randomUUID(),code=new URLSearchParams(url.hash.split('?')[1]).get('chaine')||'';
+  sessionStorage.setItem('dcg:game-tab',JSON.stringify({tab,dcg:id,code,actor:viewer.actor,sid:viewer.sid}));
+  const form=gameForm(tab,id,code,session.access_token);
   // Le bouton Retour doit retrouver le répertoire sans relancer l’entrée automatique.
   const entry=/^#tcg\/(ouvrir|rejoindre)\//.test(location.hash);
   document.body.append(form);
@@ -368,6 +485,14 @@
    const viewers=[...peers.values(),...approvals];
    if(uid(actor)&&viewers.length&&viewers.every(p=>p.actor===actor))return;
    if(!viewers.length&&uid(actor))return;
+   // L'expiration du cache d'affichage n'est pas une déconnexion. Ce test
+   // conserve seulement le cadre. Chaque accès exige toujours getUser.
+   if(frame&&!actor&&!window.DEADELUSTV_AUTH?.signingOut){
+    try{
+     const saved=JSON.parse(localStorage.getItem('sb-supabase-auth-token'));
+     if(saved?.user?.id===frame.peer.actor&&sessionId(saved.access_token)===frame.peer.session_id)return;
+    }catch{}
+   }
    epoch++;for(const [target,p]of peers)target.postMessage({kind:'dcg-session-ended',nonce:p.nonce},game);peers.clear();approvals=[];saveApprovals();
    if(frame){closeFrame();if(location.hash===frameHash)location.replace('#tcg');}
   });
@@ -386,13 +511,20 @@
     const client=await window.DEADELUSTV_AUTH.getClient();
     if(!['read','signout'].includes(m.action))return;
     const s=await client.auth.getSession(),session=s.data?.session;
+    const temporary=error=>error&&(!error.status||error.status>=500||[408,429].includes(error.status));
+    const later=()=>{
+     if(peers.get(e.source)===p)e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,temporary:true},game);
+    };
+    if(temporary(s.error))return later();
     if(s.error||!session?.access_token)throw Error('Session absente');
     const verified=await client.auth.getUser(session.access_token),sid=sessionId(session.access_token);
+    if(temporary(verified.error))return later();
     if(verified.error||!uid(verified.data?.user?.id)||session.user?.id!==verified.data.user.id)throw Error('Session absente');
     if(p.actor&&p.actor!==session.user.id)throw Error('Compte changé');
     if(p.session_id&&p.session_id!==sid)throw Error('Session changée');
     if(peers.get(e.source)!==p||p.epoch!==epoch||e.source.closed)return;
-    if(m.action==='signout'){await client.auth.signOut();return;}
+    if(m.action==='signout'){await client.auth.signOut({scope:'local'});return;}
+    if(session.expires_at*1000<=Date.now())return later();
     p.actor=session.user.id;p.session_id=sid;p.ready=true;if(!p.framed){approvals=approvals.map(a=>a.nonce===p.nonce?p:a);saveApprovals();}
     e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,session:{access_token:session.access_token,expires_at:session.expires_at,session_id:sid,user:{id:p.actor}}},game);
    }catch{if(peers.get(e.source)===p)e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,session:null},game);}

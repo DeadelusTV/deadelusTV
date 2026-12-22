@@ -1,3 +1,18 @@
+## Continuité de la session Viewer — 22 décembre 2026
+
+Le portail garde la responsabilité du renouvellement Supabase. L’ouverture directe du lot 05 reste un POST vers le Worker dans le même onglet. Chaque sélection crée une liaison distincte, y compris si un onglet a été dupliqué. Le stockage de l’onglet contient seulement les identifiants de liaison, du compte, de la session et de la communauté avec son code éventuel.
+
+Le [relais de reprise](../public/dcg-session.html) ne charge aucun écran du portail. Son [script](../public/modules/dcg/portal-session.js) n’utilise le SDK que sur l’origine TEST attendue, sans accepter de résultat OAuth dans l’adresse. Le SDK relit la session persistante et peut la renouveler sous son verrou. Un verrou complémentaire coordonne les onglets du relais lorsque le navigateur le permet. Si le temps restant est inférieur à une minute après lecture, le relais demande explicitement le renouvellement. Il contrôle ensuite le compte avec [getUser](https://supabase.com/docs/reference/javascript/auth-getuser), la stabilité de la session et sa date de fin avant tout retour au jeu.
+
+- En cadre invisible, l’origine, la fenêtre parente, la liaison et la demande sont contrôlées. Seul le jeu TEST reçoit l’accès bref par message. Un cadre sans liaison ne reçoit rien de confidentiel.
+- Si le navigateur isole les données du portail ou refuse les verrous, le jeu passe automatiquement par la même page dans l’onglet principal. Le retour utilise le formulaire du lot 05 et la redirection du Worker. La politique de référent fournit uniquement l’origine nécessaire au contrôle du POST. Le jeu rétablit les filtres autorisés après vérification. La page du jeu est rechargée sur ce parcours. Les brouillons non enregistrés ne sont pas garantis.
+- Un refus définitif propose le retour à l’écran demandé via le portail. Une panne temporaire déclenche au plus deux nouvelles tentatives sur la page du relais, puis un bouton ou le retour du réseau permettent de réessayer. Les parcours intégrés existants distinguent aussi un contrôle temporairement indisponible d’une fin de session.
+- Aucun jeton dans le lien, les traces ou les messages d’erreur. Le jeu ne reçoit jamais le jeton de renouvellement. Aucun changement de réglage Auth, de droit, de règle métier ou de schéma.
+
+Publier d’abord cette version depuis GitHub vers `developpement/tcg-attente`. Vérifier la page, ses en-têtes et le script avant de publier le jeu depuis le dépôt TCG. Pour revenir en arrière, rétablir d’abord le jeu par PR puis garder le relais disponible pour les onglets qui utilisent encore le nouveau jeu. Rétablir ensuite le portail si nécessaire. Ne pas révoquer les sessions. Les onglets entrés avec l’ancien portail peuvent nécessiter une nouvelle ouverture du DCG.
+
+Les 258 tests du portail ont réussi localement. Deux DCG et trois rotations ont été simulés dans Chrome et Brave sur ordinateur et avec un affichage mobile simulé. Le contrôle naturel d’une session Twitch sur TEST et les appareils physiques restent à vérifier.
+
 ## Navigation directe du DCG et reprise de page — 19 décembre 2026
 
 **Développé et testé en local** sur `codex/dcg-navigation-03` depuis `42a95f7`. Cette branche du portail accompagne `codex/boosters-finition-03` dans le dépôt TCG. Elle reprend le périmètre commun du chantier d’ouverture en nouvel onglet. L’archive préparatoire de ce chantier ne doit pas être superposée à ces modifications.

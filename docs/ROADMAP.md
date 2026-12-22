@@ -1,3 +1,7 @@
+## Continuité de session sur tous les DCG — 22 décembre 2026
+
+Le [relais de renouvellement](dcg-portal-structure.md#continuité-de-la-session-viewer--22-décembre-2026) conserve l’ouverture dans le même onglet. Il permet au jeu de reprendre après expiration avec le même compte et les mêmes droits. Tests locaux réussis avec deux communautés fictives. Recette prolongée avec une véritable session sur TEST en attente. La branche de publication est `developpement/tcg-attente`. Le site officiel reste indépendant.
+
 ## Intégration de main dans le portail TEST — 20 décembre 2026
 
 **Périmètre de l’intégration.** La branche de travail `codex/integration-main-tcg-attente` part de [TCG attente à 3c0efe0](https://github.com/DeadelusTV/deadelusTV/commit/3c0efe0c3ffb2209927602efaa2a965bc51f2c0d) et reprend [main à f702d80](https://github.com/DeadelusTV/deadelusTV/commit/f702d80beca912c5387a223f77fd5df60aeefe9f). La fusion cible uniquement `developpement/tcg-attente`, avec priorité aux évolutions du portail TEST. La bascule vers le site officiel reste une décision distincte.
