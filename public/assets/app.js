@@ -2,12 +2,69 @@
 const CONFIG = window.DEADELUSTV_CONFIG;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 $$('[data-link]').forEach(a=>{if(CONFIG[a.dataset.link])a.href=CONFIG[a.dataset.link];});
+
+// Mesurer la zone fixe plutôt que la carte qui pivote sous le pointeur.
+(() => {
+  const groups = $$('.universe-grid, #phasma-news-feed, #dcg-portal-root');
+  if (!groups.length) return;
+  const motion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  let active = null, frame = 0, x, y;
+
+  function reset() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    active?.classList.remove('is-tilting');
+    active = null;
+  }
+
+  function paint() {
+    frame = 0;
+    const {left, top, width, height} = active.getBoundingClientRect();
+    if (!width || !height) return reset();
+    active.style.setProperty('--tilt-x', Math.max(0, Math.min(1, (x - left) / width)));
+    active.style.setProperty('--tilt-y', Math.max(0, Math.min(1, (y - top) / height)));
+    active.classList.add('is-tilting');
+  }
+
+  function schedule() {
+    if (active && !frame) frame = requestAnimationFrame(paint);
+  }
+
+  function follow(event) {
+    if (event.pointerType !== 'mouse' || !motion.matches) return;
+    const slot = event.target.closest('.universe-slot, .phasma-news-track .phasma-news-card, .portal-space[data-dcg]');
+    if (!slot) return;
+    if (active !== slot) {
+      reset();
+      active = slot;
+    }
+    x = event.clientX;
+    y = event.clientY;
+    schedule();
+  }
+
+  // Les actualités et les DCG sont chargés après coup et peuvent être réaffichés.
+  for (const group of groups) {
+    group.addEventListener('pointerover', follow);
+    group.addEventListener('pointermove', follow, true);
+    group.addEventListener('pointerleave', event => {
+      if (event.target === active) reset();
+    }, true);
+    group.addEventListener('pointercancel', reset);
+  }
+  window.addEventListener('scroll', schedule, {capture: true, passive: true});
+  window.addEventListener('resize', schedule);
+  window.addEventListener('blur', reset);
+  window.addEventListener('hashchange', reset);
+  motion.addEventListener('change', reset);
+})();
+
 const nav=$('#main-nav'), menu=$('.menu-toggle');
 function closeMenu(){nav.classList.remove('is-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Ouvrir le menu');}
 menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';nav.classList.toggle('is-open',open);menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Fermer le menu':'Ouvrir le menu');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){closeMenu();menu.focus();}});
 document.addEventListener('click',e=>{if(!e.target.closest('.site-header'))closeMenu();});
-const routeTitles={'accueil':'Le repaire de la communauté','jeux-de-role':'Pavillon Noir','crewmongus':'Crewmongus','tcg':'Trading Card Game','phasmophobia':'Phasmophobia','pavillon-noir':'Pavillon Noir','mentions-legales':'Mentions légales','confidentialite':'Confidentialité et cookies','conditions-utilisation':'Conditions générales d’utilisation','conditions-vente':'Conditions générales de vente','politique-cookies':'Politique de cookies'};
+const routeTitles={'accueil':'Le repaire de la communauté','jeux-de-role':'Pavillon Noir','crewmongus':'Crewmongus','tcg':'DCG · Deadelus Card Game','phasmophobia':'Phasmophobia','pavillon-noir':'Pavillon Noir','mentions-legales':'Mentions légales','confidentialite':'Confidentialité et cookies','conditions-utilisation':'Conditions générales d’utilisation','conditions-vente':'Conditions générales de vente','politique-cookies':'Politique de cookies'};
 const player=$('#player-shell');
 let activeRoute='accueil';
 function route(focus=false){
@@ -19,9 +76,10 @@ function route(focus=false){
   const crewAuth=window.DEADELUSTV_CREW_AUTH===true||authQuery.get('crew_auth')==='1'||authHash.has('access_token')||['invite','recovery'].includes(authHash.get('type'));
   if(crewAuth)window.DEADELUSTV_CREW_AUTH=true;
   const isCrew=crewAuth||requested==='crewmongus'||requested.startsWith('crewmongus/');
+  const isDcg=requested==='tcg'||requested.startsWith('tcg/');
   const isPhasmoNews=requested==='phasmophobia/news'||requested.startsWith('phasmophobia/news/');
   const legalRoute=requested==='politique-cookies'?'confidentialite':requested;
-  const name=isCrew?'crewmongus':isCampaign?'pavillon-noir':isPhasmoNews?'phasmophobia':Object.hasOwn(routeTitles,legalRoute)?legalRoute:'accueil';
+  const name=isCrew?'crewmongus':isCampaign?'pavillon-noir':isPhasmoNews?'phasmophobia':isDcg?'tcg':Object.hasOwn(routeTitles,legalRoute)?legalRoute:'accueil';
   const navName=isCampaign&&!isCrew?'jeux-de-role':name;
   $$('[data-page]').forEach(section=>section.hidden=section.dataset.page!==name);
   // Le bandeau Discord reste inchangé pour les pages existantes.
@@ -39,6 +97,8 @@ syncTwitchPlayer();
   else window.DEADELUSTV_CREW.cancel();
   if(isCampaign&&!isCrew)window.DEADELUSTV_PAVILLON.render(requested.split('/').slice(1).join('/')||'accueil',focus);
   else window.DEADELUSTV_PAVILLON.cancel();
+  if(name==='tcg')window.DEADELUSTV_DCG?.render(requested.split('/').slice(1).join('/')||'accueil',focus);
+  else window.DEADELUSTV_DCG?.cancel();
   if(focus&&!isCampaign&&!isCrew){window.scrollTo({top:0,behavior:'instant'});const h=$('[data-page="'+name+'"] h1');if(h)h.focus({preventScroll:true});}
 }
 window.addEventListener('hashchange',()=>route(true));route();
@@ -64,19 +124,31 @@ window.addEventListener('resize', () => {
   const footerSocials = document.querySelector('.site-footer .socials');
   if (!footerSocials) return;
 
+  const footerActions = footerSocials.closest('.footer-social-actions');
   const floatingSocials = footerSocials.cloneNode(true);
   floatingSocials.classList.add('floating-socials');
-  floatingSocials.setAttribute('aria-label', 'Accès rapide aux réseaux');
+  floatingSocials.setAttribute('aria-label', 'Accès rapides');
 
   floatingSocials.querySelectorAll('a').forEach(link => {
     const name = link.textContent.trim();
     const icon = link.querySelector('svg');
 
-    link.setAttribute('aria-label', name + ' (nouvel onglet)');
+    if (!link.hasAttribute('aria-label')) link.setAttribute('aria-label', name);
     link.title = name;
 
     if (icon) link.replaceChildren(icon);
   });
+
+  const support = footerActions?.querySelector('[data-paypal-support-open]')?.cloneNode(true);
+  const supportIcon = support?.querySelector('img');
+  if (supportIcon) {
+    const label = support.textContent.trim();
+    support.classList.replace('footer-support', 'floating-support');
+    support.setAttribute('aria-label', label);
+    support.title = label;
+    support.replaceChildren(supportIcon);
+    floatingSocials.append(support);
+  }
 
   floatingSocials.hidden = true;
   document.body.append(floatingSocials);
@@ -86,7 +158,7 @@ window.addEventListener('resize', () => {
   let footerVisible = false;
 
   function updateSocials() {
-    floatingSocials.hidden = footerVisible;;
+    floatingSocials.hidden = footerVisible;
   }
 
   const observer = new IntersectionObserver(entries => {
@@ -95,7 +167,7 @@ window.addEventListener('resize', () => {
     updateSocials();
   }, { threshold: [0, 1] });
 
-  observer.observe(footerSocials);
+  observer.observe(footerActions ?? footerSocials);
   mobile.addEventListener('change', updateSocials);
   updateSocials();
 })();
@@ -119,7 +191,9 @@ window.addEventListener('resize', () => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch('data/latest-youtube.json', {
+      const pages = /(^|\.)deadelustv\.pages\.dev$/.test(location.hostname);
+      const source = pages ? '/api/latest-youtube' : 'data/latest-youtube.json';
+      const response = await fetch(source, {
         cache: 'no-store',
         signal: controller.signal
       });
@@ -155,4 +229,3 @@ window.addEventListener('resize', () => {
   document.addEventListener('visibilitychange', refreshYoutube);
   window.addEventListener('hashchange', refreshYoutube);
 })();
-

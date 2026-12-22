@@ -124,6 +124,37 @@ test('consentement expiré : une nouvelle décision est demandée',()=>{
   assert.ok(find(env.body,n=>n.className?.startsWith('cookie-panel')));
   assert.equal(env.window.DEADELUSTV_CONSENT.hasTwitchConsent(),false);
 });
+test('Pages relaie le statut Twitch et distingue une panne du mode hors ligne', async t => {
+  const { onRequestGet } = await import('../functions/api/twitch-status.js');
+  let upstreamResponse;
+  const upstreamFetch = t.mock.method(globalThis, 'fetch', async () => upstreamResponse);
+
+  for (const live of [true, false]) {
+    upstreamResponse = Response.json({ live, extra: 'ignoré' });
+    const response = await onRequestGet();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('Content-Type'), /^application\/json/);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await response.json(), { live });
+  }
+
+  for (const failure of [
+    new Response('<html>Accueil</html>', { headers: { 'Content-Type': 'text/html' } }),
+    Response.json({ live: 'false' }),
+    new Response(null, { status: 502 })
+  ]) {
+    upstreamResponse = failure;
+    const response = await onRequestGet();
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'twitch_status_unavailable' });
+  }
+
+  const [url, options] = upstreamFetch.mock.calls[0].arguments;
+  assert.equal(url, 'https://www.deadelustv.com/api/twitch-status');
+  assert.equal(options.headers.Accept, 'application/json');
+  assert.equal(options.redirect, 'manual');
+});
+
 test('hors ligne : aucun SDK Twitch même avec accord',async()=>{
   const env=makeEnv({live:false});
   env.window.DEADELUSTV_CONSENT={hasTwitchConsent:()=>true};
@@ -134,6 +165,45 @@ test('hors ligne : aucun SDK Twitch même avec accord',async()=>{
   assert.equal(env.root.dataset.mode,'offline');
   assert.equal(env.head.children.length,0);
 });
+test('la vérification périodique garde le panneau visible jusqu’au direct confirmé', async () => {
+  const env = makeEnv();
+  const states = [];
+  Object.defineProperty(env.root.dataset, 'mode', {
+    get: () => states.at(-1),
+    set: mode => states.push(mode)
+  });
+  let poll;
+  env.sandbox.setTimeout = (callback, delay) => {
+    if (delay === 60000) poll = callback;
+    return 1;
+  };
+  env.window.DEADELUSTV_CONSENT = { hasTwitchConsent: () => true };
+  env.run('twitch-player.js');
+  env.window.DEADELUSTV_TWITCH.sync(env.root, { twitch: 'https://www.twitch.tv/deadelustv', channel: 'deadelustv' });
+  await flush();
+  assert.deepEqual(states, ['loading', 'offline']);
+  const neon = find(env.root, node => node.className === 'twitch-neon-message');
+  let reply;
+  env.sandbox.fetch = () => new Promise(resolve => { reply = resolve; });
+  for (const response of [
+    Response.json({ live: false }),
+    new Response(null, { status: 503 }),
+    Response.json({ live: true })
+  ]) {
+    assert.equal(typeof poll, 'function');
+    const check = poll;
+    poll = undefined;
+    check();
+    assert.deepEqual(states, ['loading', 'offline']);
+    assert.equal(neon.hidden, false);
+    assert.equal(env.head.children.length, 0);
+    reply(response);
+    await flush();
+  }
+  assert.deepEqual(states, ['loading', 'offline', 'live']);
+  assert.equal(env.head.children[0].src, 'https://player.twitch.tv/js/embed/v1.js');
+});
+
 test('en live sans accord : pas de SDK ni iframe, Twitch externe proposé',async()=>{
   const env=makeEnv({live:true});
   env.window.DEADELUSTV_CONSENT={hasTwitchConsent:()=>false};
@@ -175,8 +245,9 @@ test('révocation pendant la lecture : le lecteur est détruit',async()=>{
   assert.equal(env.root.dataset.mode,'live');
   approved=false;
   env.window.dispatchEvent({type:'deadelustv:consent-change',detail:{choice:'refuse'}});
-  await flush();
   assert.equal(destroyCount,1);
+  assert.equal(env.root.dataset.mode,'blocked');
+  await flush();
   assert.equal(env.root.dataset.mode,'blocked');
 });
 

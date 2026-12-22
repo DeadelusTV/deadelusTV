@@ -1,10 +1,11 @@
 // Exécute la logique réelle avec DOM et services simulés. OAuth réel séparé.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {accountElement,accountTimeout}=require('./helpers/account-dom.cjs');
 const source=fs.readFileSync('public/modules/crewmongus/crew-app.js','utf8');
 const authCode=source.slice(source.indexOf("  'use strict';"),source.indexOf('function syncEditorNavigation'));
 function setup(o={}){
  const nodes=new Map(),calls=[];
- class Element{constructor(){this.hidden=false;this.textContent='';this.listeners={};this.value='';}set innerHTML(v){this.html=v;for(const m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new Element());}get innerHTML(){return this.html;}addEventListener(n,f){this.listeners[n]=f;}}
+ class Element{constructor(){this.hidden=false;this.textContent='';this.listeners={};this.value='';this.parentNode={insertBefore(){}};}append(){}set innerHTML(v){this.html=v;for(const m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new Element());}get innerHTML(){return this.html;}addEventListener(n,f){this.listeners[n]=f;}}
  const node=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
  let session=o.legacy?{user:{id:'crew-old',email:'old@example.test'}}:null,common=o.common?{user:{id:'portal-user'}}:null;
  let finish;
@@ -19,7 +20,7 @@ function setup(o={}){
 }
 (async()=>{
  let t=setup();await t.api.refreshAdminAuth();assert.equal(t.api.editorCanWrite(),false);await t.api.handleTwitchLogin();assert.ok(t.calls.includes('commonLogin'));assert.equal(t.calls[0].auth.detectSessionInUrl,false);assert.equal(t.calls[0].auth.persistSession,false);
- t=setup({common:true,role:'helper'});await t.api.refreshAdminAuth();assert.equal(t.api.editorCanWrite(),true);assert.equal(t.api.adminCanWrite(),false);assert.ok(t.calls.includes('setSession'));assert.equal(t.node('admin-protected').hidden,false);
+ t=setup({common:true,role:'helper'});await t.api.refreshAdminAuth();assert.equal(t.api.editorCanWrite(),true);assert.equal(t.api.adminCanWrite(),false);assert.ok(t.calls.includes('setSession'));assert.equal(t.node('admin-protected').hidden,true);
  await t.api.handleAdminLogout();assert.ok(t.calls.includes('commonLogout'));assert.equal(t.api.editorCanWrite(),false);
  t=setup({common:true,role:'admin'});await t.api.refreshAdminAuth();assert.equal(t.api.adminCanWrite(),true);
  t=setup({common:true});await t.api.refreshAdminAuth();assert.equal(t.api.editorCanWrite(),false);assert.ok(!t.calls.includes('setSession'));
@@ -29,16 +30,16 @@ function setup(o={}){
  // Le menu compte vérifie les trois permissions indépendamment.
  const portal=fs.readFileSync('public/assets/site-auth.js','utf8');
  function menuSetup(role){
-  const elements=new Map(),node=id=>{if(!elements.has(id))elements.set(id,{hidden:true,textContent:'',listeners:{},setAttribute(){},addEventListener(n,f){this.listeners[n]=f;},contains(){return false;}});return elements.get(id);};
+  const elements=new Map(),node=id=>{if(!elements.has(id))elements.set(id,accountElement({hidden:true}));return elements.get(id);};
   const session={user:{id:'portal-user'},access_token:'PORTAL',provider_token:'TWITCH'};let login;
   const auth={auth:{onAuthStateChange(){},getSession:async()=>({data:{session}}),getUser:async()=>({data:{user:session.user}}),signInWithOAuth:async p=>{login=p;return {};}}};
   const window={location:{search:'',hash:'#accueil',origin:'https://preview.test',pathname:'/'},supabase:{createClient:()=>auth},dispatchEvent(){}};
-  const doc={getElementById:node,querySelector(){return null;},addEventListener(){}};
-  vm.runInNewContext(portal,{window,document:doc,URLSearchParams,AbortSignal,Date,fetch:async()=>new Response(JSON.stringify({role})),sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}},setTimeout,CustomEvent:class{}});
+  const doc={createElement:()=>accountElement(),getElementById:node,querySelector(){return null;},addEventListener(){}};
+  vm.runInNewContext(portal,{window,document:doc,URL,URLSearchParams,AbortSignal,Date,fetch:async()=>new Response(JSON.stringify({role})),sessionStorage:{getItem(){return null;},setItem(){},removeItem(){}},setTimeout:accountTimeout,clearTimeout,CustomEvent:class{}});
   return {api:window.DEADELUSTV_AUTH,node,auth,getLogin:()=>login};
  }
  for(const role of ['helper',null]){
-  const m=menuSetup(role);m.api.canManageNews=()=>true;
+  const m=menuSetup(role);
   m.auth.from=table=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{enabled:table==='phasmo_news_editors'}})};return q;};
   await m.api.refresh();assert.equal(m.node('site-account-crew-link').hidden,!role);assert.equal(m.node('site-account-news-link').hidden,false);assert.equal(m.node('site-account-journal-link').hidden,true);
   await m.api.signIn();assert.equal(m.getLogin().provider,'twitch');assert.match(m.getLogin().options.scopes,/user:read:moderated_channels/);assert.equal(m.getLogin().options.redirectTo,'https://preview.test/');

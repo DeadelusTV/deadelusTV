@@ -7,8 +7,8 @@
  const params=new URLSearchParams(location.search);
  if(params.get('viewer')!=='1'||params.get('publication')!=='preview')return;
  const element=document.getElementById('journal-publication-view-status');
- const base='https://eodtxlhnfzyapkyvvxdi.supabase.co';
- const key='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const base='https://supabase.deadelustv.com';
+ const key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  const show=message=>{if(element)element.textContent=message;};
  async function connect(){
   if(!window.supabase?.createClient){
@@ -29,7 +29,20 @@
    show('Vérification de la connexion administrateur…');
    const client=await connect();
    const {data,error}=await client.auth.getUser();
-   if(error||!data?.user)throw Error('Connecte-toi avec Twitch sur deadelustv.pages.dev, puis recharge cet aperçu.');
+   if(error&&error.name!=='AuthSessionMissingError')throw Error('Impossible de vérifier la session Twitch. Réessaie dans un instant.');
+   if(!data?.user||error){
+    if(!element)return;
+    const home=document.createElement('a');
+    home.href='/#phasmophobia';
+    home.target='_blank';
+    home.rel='noopener noreferrer';
+    home.style.color='inherit';
+    home.textContent='le portail V2';
+    const message=document.createElement('span');
+    message.append('Ouvre ',home,' dans un autre onglet. Dans « Compte », connecte-toi avec Twitch, puis recharge cet aperçu.');
+    element.replaceChildren(message);
+    return;
+   }
    const {data:role,error:accessError}=await client.from('phasmo_journal_admins')
     .select('enabled').eq('user_id',data.user.id).maybeSingle();
    if(accessError||role?.enabled!==true)throw Error('Cet aperçu est réservé aux administrateurs du carnet.');

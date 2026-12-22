@@ -78,8 +78,8 @@
      document.head.append(tag);
     });
    }
-   return window.supabase.createClient('https://eodtxlhnfzyapkyvvxdi.supabase.co',
-     'sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z',{
+   return window.supabase.createClient('https://supabase.deadelustv.com',
+     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ',{
      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
    });
   })().catch(error=>{clientPromise=null;throw error;});

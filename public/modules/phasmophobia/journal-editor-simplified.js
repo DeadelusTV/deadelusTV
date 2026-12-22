@@ -73,8 +73,8 @@
      document.head.append(tag);
     });
    }
-   return window.supabase.createClient('https://eodtxlhnfzyapkyvvxdi.supabase.co',
-    'sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z',{
+   return window.supabase.createClient('https://supabase.deadelustv.com',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ',{
     auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
    });
   })().catch(error=>{clientPromise=null;throw error;});
@@ -127,6 +127,8 @@
   history.value=options.some(o=>o.value===previous)?previous:'current';
  }
  async function refreshOfficial(){
+  // Sur Phasmo V2, seuls les contrôles de publication privée sont montés.
+  if(!publish||!unpublish)return;
   try{
    const latest=await request('status');
    official=latest;
@@ -168,7 +170,7 @@
   window.PHASMO_JOURNAL_REMOTE_SYNC?.invalidateLocalRevision?.();
   show('Copie locale effacée. Les sauvegardes et versions partagées restent intactes. Tu peux créer un nouveau brouillon ou en charger un depuis l’historique.');
  });});
- publish.addEventListener('click',()=>{void run(async()=>{
+ publish?.addEventListener('click',()=>{void run(async()=>{
   const check=await request('status');
   if(check.locked||check.reserved)
    throw Error('Publication publique verrouillée : aucune mise en ligne possible.');
@@ -178,13 +180,22 @@
   const {data:draft,error:draftError}=await client.from('phasmo_journal_preview_drafts')
     .select('revision').eq('stage','preview').single();
   if(draftError||!draft)throw Error('Enregistre d’abord le brouillon partagé.');
-  show('Préparation de la publication enregistrée…');
-  const {error:snapError}=await client.from('phasmo_journal_preview_publications')
-    .upsert({stage:'preview',source_revision:draft.revision},{onConflict:'stage'})
-    .select('source_revision').single();
-  if(snapError)throw Error('Création de l’aperçu privé refusée : '+snapError.message);
+  show('Vérification de la version privée du brouillon enregistré…');
+  const {data:existingPreview,error:previewError}=await client.from('phasmo_journal_preview_publications')
+    .select('source_revision,release_number').eq('stage','preview').maybeSingle();
+  if(previewError)throw Error('Lecture de la publication privée refusée : '+previewError.message);
+  // Une tentative précédente peut avoir préparé ce brouillon sans activer la version publique.
+  // Ne pas réécrire la même révision : le trigger SQL refuse volontairement cette opération.
+  if(existingPreview?.source_revision!==draft.revision){
+   const {error:snapError}=await client.from('phasmo_journal_preview_publications')
+     .upsert({stage:'preview',source_revision:draft.revision},{onConflict:'stage'})
+     .select('source_revision').single();
+   if(snapError)throw Error('Création de l’aperçu privé refusée : '+snapError.message);
+  }else{
+   show('Version privée n°'+existingPreview.release_number+' retrouvée. Reprise de la publication officielle…');
+  }
   const prepared=await request('prepare');
-  show('Vérification des images et polices avant publication…');
+  show('Transfert des images et activation publique en cours… Ne ferme pas cet onglet.');
   const result=await request('activate',{
    confirmation:'PUBLIER-OFFICIELLEMENT',rightsApproved:true,
    expected_revision:prepared.prepared.source_preview_revision,
@@ -193,7 +204,7 @@
   show('Carnet publié : version n°'+(result.published?.[0]?.release_number||'?')+'.');
   await refreshOfficial();
  });});
- unpublish.addEventListener('click',()=>{void run(async()=>{
+ unpublish?.addEventListener('click',()=>{void run(async()=>{
   const check=await request('status');
   if(check.official?.visibility!=='live')throw Error('Aucune publication en ligne à retirer.');
   const number=check.official.release_number;

@@ -1,7 +1,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'../public/modules/phasmophobia');
 class Node{
- constructor(tag='div'){this.tagName=tag;this.children=[];this.style={};this.dataset={};this.attributes={};this.listeners={};this.classList={add(){},toggle(){}};this.clientWidth=800;this.clientHeight=600;this.scrollLeft=this.scrollTop=0;this.value='';this.textContent='';if(tag==='img'){this.naturalWidth=1200;this.naturalHeight=800;}}
+ constructor(tag='div'){this.tagName=tag;this.children=[];this.style={};this.dataset={};this.attributes={};this.listeners={};this.clientWidth=800;this.clientHeight=600;this.scrollLeft=this.scrollTop=0;this.value='';this.textContent='';if(tag==='img'){this.naturalWidth=1200;this.naturalHeight=800;}
+  const classes=new Set();
+  this.classList={
+   add(...names){names.forEach(name=>classes.add(name));},
+   remove(...names){names.forEach(name=>classes.delete(name));},
+   contains(name){return classes.has(name);},
+   toggle(name,force=!classes.has(name)){if(force)classes.add(name);else classes.delete(name);return force;}
+  };
+ }
  append(...children){children.forEach(child=>{child.parentElement=this;this.children.push(child);});}
  replaceChildren(...children){this.children=[];this.append(...children);}
  querySelector(selector){return this.children.find(child=>child.tagName===selector)||null;}
@@ -42,7 +50,9 @@ for(let i=0;i<12;i++)button('Zoomer l’image').listeners.click();check(label.te
 button('Ajuster l’image').listeners.click();check(label.textContent==='100 %','Ajuster');
 dialog.listeners.keydown({...event,key:'+'});check(label.textContent==='150 %','Raccourci clavier');
 dialog.listeners.keydown({...event,key:'0'});check(label.textContent==='100 %','Réinitialisation clavier');
+viewport.classList.add('is-dragging','can-pan');
 button('Fermer l’image').listeners.click();check(!dialog.open&&opener.focused&&image.src==='','Fermeture libère l’image et rend le focus');
+check(!viewport.classList.contains('is-dragging')&&!viewport.classList.contains('can-pan'),'Fermeture réinitialise le déplacement');
 // Le véritable rendu du carnet doit activer ce comportement en lecture seulement.
 for(const file of ['journal-folders.js','journal-records.js','journal-pagination.js','journal-custom-lists.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
 const html=fs.readFileSync(path.join(root,'journal-editor.html'),'utf8');

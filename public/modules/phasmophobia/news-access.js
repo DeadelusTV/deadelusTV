@@ -1,6 +1,5 @@
-/* Raccourci privé des News Phasmo, branché sur l'authentification du portail.
- * Aucune permission n'est déduite de la modération ou du pseudo Twitch.
- * Les politiques RLS restent la seule autorité pour la publication.
+/* Raccourci privé des News Phasmo. Cache d'affichage commun au menu ;
+ * les autorisations de l'éditeur et les RLS restent vérifiées côté serveur.
  */
 (() => {
   'use strict';
@@ -11,30 +10,32 @@
   if (!root || !panel || !manage || !account) return;
 
   let requestId = 0;
+  const page = document.getElementById('page-phasmophobia');
+  const visible = () => root.open && !page?.hidden && document.visibilityState !== 'hidden';
+  function paint() {
+    const permissions = account.displayPermissions;
+    const allowed = visible() && permissions?.userId === account.userId && permissions?.news === true;
+    panel.hidden = !allowed;
+    manage.hidden = !allowed;
+  }
   async function refresh() {
     const request = ++requestId;
-    panel.hidden = true;
-    manage.hidden = true;
-    if (!root.open) return;
+    account.updateDisplayVisibility();
+    paint();
+    if (!visible()) return;
     try {
-      const client = await account.getClient();
-      const { data, error } = await client.auth.getUser();
-      if (request !== requestId || !root.open || error || !data?.user) return;
-      // Contrôle d'affichage seulement : l'éditeur et les tables appliquent leurs RLS.
-      const allowed = await account.canManageNews(client, data.user.id);
-      if (request !== requestId || !root.open) return;
-      panel.hidden = !allowed;
-      manage.hidden = !allowed;
+      await account.ensureDisplayPermissions();
+      if (request === requestId) paint();
     } catch {
       // Échec fermé : le menu Compte reste accessible, aucun accès privé affiché.
-      panel.hidden = true;
-      manage.hidden = true;
+      if (request === requestId) { panel.hidden = true; manage.hidden = true; }
     }
   }
-  root.addEventListener('toggle', () => { refresh(); });
-  window.addEventListener('deadelustv:auth-change', () => {
-    if (root.open) refresh();
-  });
-  if (root.open) refresh();
+  root.addEventListener('toggle', () => { void refresh(); });
+  window.addEventListener('deadelustv:auth-change', () => { ++requestId; paint(); });
+  window.addEventListener('deadelustv:permissions-change', paint);
+  document.addEventListener('visibilitychange', paint);
+  if (page) new MutationObserver(() => { void refresh(); }).observe(page, {attributes:true, attributeFilter:['hidden']});
+  if (visible()) void refresh();
 })();
 

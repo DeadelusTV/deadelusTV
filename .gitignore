@@ -5,3 +5,6 @@ __pycache__/
 .env.*
 !.env.example
 public/_mobile-check.html
+desktop.ini
+
+node_modules/

@@ -23,13 +23,18 @@
   const pendingImages=new Map(), failedImages=new Map();
   const isPrivateImage=value=>!!BACKEND?.validImageRef?.(value);
   const today = () => new Date().toISOString().slice(0,10);
-  let seq=0, drafts=[], selected=null, timer=null, savedRange=null;
+  let seq=0, drafts=[], selected=null, timer=null, savedRange=null, savedBackward=false;
 
   const el = (tag, css, content) => {
     const node=document.createElement(tag);
     if (css) node.className=css;
     if (content!==undefined) node.textContent=String(content);
     return node;
+  };
+  const editorLink = (link, href) => {
+    link.href=href;
+    link.rel='noopener noreferrer';
+    link.dataset.editorNavigation='';
   };
   const report = (value,bringIntoView=false) => {
     errorBox.textContent=value;
@@ -280,7 +285,7 @@
         if(tag==='a'){
           const href=url(mark.attrs?.href);
           if(!href)continue;
-          wrap.href=href;wrap.rel='noopener noreferrer';wrap.target='_blank';
+          editorLink(wrap,href);
         }
         wrap.append(node);node=wrap;
       }
@@ -314,8 +319,7 @@
     if(editing){
       const text=el('span','phasma-youtube-card-text','Vidéo YouTube · '+videoId);
       const link=el('a','phasma-youtube-card-link','Voir sur YouTube');
-      link.href='https://www.youtube.com/watch?v='+videoId;
-      link.target='_blank';link.rel='noopener noreferrer';
+      editorLink(link,'https://www.youtube.com/watch?v='+videoId);
       const remove=el('button','phasma-youtube-remove','Retirer la vidéo');
       remove.type='button';
       remove.addEventListener('click',event=>{
@@ -425,7 +429,7 @@
     try{
       localStorage.setItem(KEY,JSON.stringify({selectedId:selected,drafts:drafts.map(d=>({...d,doc:cleanDoc(d.doc,true)}))}));
       status.textContent='Texte enregistré localement · images du PC temporaires';
-    }catch{status.textContent='Stockage local impossible : exportez votre article.';}
+    }catch{status.textContent='Stockage local impossible : exportez votre article.';return false;}
     return true;
   }
   function changed(){
@@ -468,8 +472,7 @@
       wrapper.append(edit);
       if(item.status==='published'){
         const link=el('a','phasma-editor-published-link','Voir l’article');
-        link.href='../../index.html#phasmophobia/news/'+encodeURIComponent(item.slug);
-        link.target='_blank';link.rel='noopener noreferrer';
+        editorLink(link,'../../index.html#phasmophobia/news/'+encodeURIComponent(item.slug));
         wrapper.append(link);
         const off=el('button','phasma-editor-unpublish','Retirer de la démo');
         off.type='button';off.dataset.unpublishId=item.id;wrapper.append(off);
@@ -517,6 +520,7 @@
   function showDraft(id,save=true){
     if(timer)store();
     selected=id;const d=current();if(!d)return;
+    savedRange=null;savedBackward=false;
     buildDoc(root,d.doc);
     for(const input of document.querySelectorAll('#editor-form [data-field]'))input.value=d[input.dataset.field]||'';
     $('#editor-cover-upload').value='';
@@ -554,22 +558,53 @@
     if(source){
       const isKinetic=['kineticgames.co.uk','www.kineticgames.co.uk'].includes(new URL(source).hostname);
       const link=el('a','',isKinetic?'Lire l’article original chez Kinetic Games ↗':'Consulter la source ↗');
-      link.href=source;link.target='_blank';link.rel='noopener noreferrer';
+      editorLink(link,source);
       foot.append(link);
     }
   }
   function command(command,value){
-    root.focus({preventScroll:true});
-    try{
-      const ok=document.execCommand(command,false,value||undefined);
-      if(!ok)report('Commande non disponible dans ce navigateur : '+command+'.');
-      else report('');
-      changed();updateToolbar();
-    }catch(error){report('Mise en forme indisponible : '+String(error.message||error));}
+    const apply=()=>{
+      root.focus({preventScroll:true});
+      const backward=command!=='undo'&&command!=='redo'&&selectionBackward();
+      try{
+        const ok=document.execCommand(command,false,value||undefined);
+        if(!ok)report('Commande non disponible dans ce navigateur : '+command+'.');
+        else report('');
+        if(backward&&selectionInside()&&!window.getSelection().isCollapsed&&!selectionBackward()){
+          const range=window.getSelection().getRangeAt(0);
+          window.getSelection().setBaseAndExtent(range.endContainer,range.endOffset,range.startContainer,range.startOffset);
+        }
+        rememberSelection();changed();updateToolbar();
+      }catch(error){report('Mise en forme indisponible : '+String(error.message||error));}
+    };
+    if(command==='undo'||command==='redo')apply();
+    else preserveScroll(apply);
   }
   function selectionInside(){
     const selection=window.getSelection();
-    return selection?.rangeCount&&root.contains(selection.anchorNode);
+    return selection?.rangeCount&&root.contains(selection.anchorNode)&&root.contains(selection.focusNode);
+  }
+  function selectionBackward(){
+    const selection=window.getSelection();
+    if(!selection?.rangeCount||selection.isCollapsed)return false;
+    const range=selection.getRangeAt(0);
+    return selection.anchorNode===range.endContainer&&selection.anchorOffset===range.endOffset;
+  }
+  function rememberSelection(){
+    if(!selectionInside())return;
+    savedRange=window.getSelection().getRangeAt(0).cloneRange();
+    savedBackward=selectionBackward();
+  }
+  function preserveScroll(action){
+    const positions=[];
+    for(let node=root;node;node=node.parentElement)
+      positions.push({node,top:node.scrollTop,left:node.scrollLeft});
+    try{return action();}
+    finally{
+      // Neutraliser le défilement du focus et l'ancrage après un changement de hauteur.
+      for(const {node,top,left} of positions)
+        if(node.scrollTop!==top||node.scrollLeft!==left)node.scrollTo({top,left,behavior:'instant'});
+    }
   }
   function listLevel(item){
     let level=0;
@@ -733,22 +768,35 @@
     event.preventDefault();
     changeListLevel(event.shiftKey);
   });
-  root.addEventListener('input',changed);
+  root.addEventListener('input',()=>{rememberSelection();changed();updateToolbar();});
   root.addEventListener('keyup',updateToolbar);
   document.addEventListener('selectionchange',()=>{
     if(selectionInside()){
-      const selection=window.getSelection();
-      savedRange=selection.getRangeAt(0).cloneRange();
+      rememberSelection();
       updateToolbar();
     }
   });
   toolbar.addEventListener('mousedown',event=>{
+    rememberSelection();
     if(event.target.closest('button'))event.preventDefault();
+    const select=event.target.closest('select');
+    if(select)select.focus({preventScroll:true});
   });
   function restoreSelection(){
-    if(!savedRange||!root.contains(savedRange.startContainer))return;
-    const selection=window.getSelection();
-    selection.removeAllRanges();selection.addRange(savedRange);
+    if(!savedRange||!root.contains(savedRange.startContainer)||!root.contains(savedRange.endContainer))return;
+    preserveScroll(()=>{
+      root.focus({preventScroll:true});
+      const selection=window.getSelection();
+      // Réinstaller le même curseur efface les styles actifs pour la prochaine saisie.
+      const live=selection.rangeCount?selection.getRangeAt(0):null;
+      if(live&&live.startContainer===savedRange.startContainer&&live.startOffset===savedRange.startOffset&&
+        live.endContainer===savedRange.endContainer&&live.endOffset===savedRange.endOffset&&
+        (live.collapsed||selectionBackward()===savedBackward))return;
+      selection.setBaseAndExtent(savedBackward?savedRange.endContainer:savedRange.startContainer,
+        savedBackward?savedRange.endOffset:savedRange.startOffset,
+        savedBackward?savedRange.startContainer:savedRange.endContainer,
+        savedBackward?savedRange.startOffset:savedRange.endOffset);
+    });
   }
   toolbar.addEventListener('click',event=>{
     const button=event.target.closest('[data-format]');
@@ -776,7 +824,7 @@
       if(selection.isCollapsed){
         // Aucun texte sélectionné : créer directement un lien cliquable.
         const link=el('a','',href);
-        link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+        editorLink(link,href);
         const range=selection.getRangeAt(0);
         range.insertNode(link);
         range.setStartAfter(link);range.collapse(true);
@@ -1042,8 +1090,23 @@
     saveButton.disabled=true;
     try{await store();}finally{saveButton.disabled=false;}
   });
+  let leavingEditor=false;
+  document.addEventListener('click',async event=>{
+    const link=event.target.closest?.('a[data-editor-navigation]');
+    if(!link||root.contains(link)||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    if(leavingEditor)return;
+    leavingEditor=true;
+    const draft=current(), lastEdit=draft?.updatedAt;
+    try{
+      if(!await store()||current()!==draft||draft?.updatedAt!==lastEdit)return;
+      const navigation=link.cloneNode(false);
+      delete navigation.dataset.editorNavigation;
+      navigation.click();
+    }finally{leavingEditor=false;}
+  });
   window.addEventListener('pagehide',()=>{const d=current();if(d)d.doc=readEditor();if(timer)store();});
-  root.dataset.editorRelease='20261028.6';
+  root.dataset.editorRelease='20261209.1';
   root.setAttribute('contenteditable','true');
   root.setAttribute('spellcheck','true');
   root.setAttribute('role','textbox');

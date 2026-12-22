@@ -4,8 +4,8 @@
  * Le stockage local et les exports JSON continuent indépendamment.
  */
 (() => {
- const PROJECT='https://eodtxlhnfzyapkyvvxdi.supabase.co';
- const KEY='sb_publishable_HwLsESqtQglS7FoSTxBX-Q_GzxyLX_Z';
+ const PROJECT='https://supabase.deadelustv.com';
+ const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
  const TABLE='phasmo_journal_preview_drafts';
  const $=id=>document.getElementById(id);
  const status=$('journal-remote-status');

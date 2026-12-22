@@ -1,0 +1,30 @@
+name: Vérifier Phasmo V2 avec le portail TEST
+
+on:
+  pull_request:
+    branches: [developpement/phasmo-v2]
+  push:
+    branches: [developpement/phasmo-v2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phasmo-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 scripts/verify-static.py
+      - name: Vérifier le portail et la séparation des publications
+        run: npm run test:phasmo-v2
+      - name: Tester le compte, le Pass et le DCG
+        run: npm test
