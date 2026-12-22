@@ -143,8 +143,8 @@ test('un accusé incorrect ou un échec HTTP après POST ne lance ni rejeu ni re
 test('le filtre OVH ignore uniquement le lot Carnet et conserve le blocage de publication du portail TEST', () => {
   const normalize = (text) => text.replace(/\r\n/g, '\n');
   const workflow = normalize(readFileSync('.github/workflows/deploy-ovh.yml', 'utf8'));
-  // Dernière révision de tcg-attente avant la reprise de main, avec la retenue OVH.
-  const baseline = normalize(execFileSync('git', ['show', '3c0efe0c3ffb2209927602efaa2a965bc51f2c0d:.github/workflows/deploy-ovh.yml'], { encoding: 'utf8' }));
+  // Workflow OVH de main après la PR #169. Seule la retenue DCG doit différer sur TEST.
+  const baseline = normalize(execFileSync('git', ['show', 'a44bd23d621db102aa963c669ffb93333027ec8e:.github/workflows/deploy-ovh.yml'], { encoding: 'utf8' }));
   assert.match(workflow, /run: node scripts\/hold-dcg-portal-publication\.cjs --publication/);
   const filter = workflow.match(/    paths-ignore:\n(?:      - '[^'\n]+'\n)+/)[0];
   const ignored = filter.split('\n').slice(1, -1).map((line) => line.trim().slice(3, -1));
@@ -158,7 +158,15 @@ test('le filtre OVH ignore uniquement le lot Carnet et conserve le blocage de pu
   assert.equal(triggersOnPush(['public/index.html']), true);
   assert.equal(triggersOnPush([...ignored, 'public/modules/phasmophobia/journal-editor.html']), true);
   assert.equal(triggersOnPush(['.github/workflows/refresh-youtube.yml']), true);
-  assert.equal(workflow.replace(filter, ''), baseline);
+  const beforeBackup = '      - name: Tester les garde-fous des sauvegardes avant toute publication';
+  const hold = [
+    '      - name: Retenir le portail avant la bascule DCG coordonnée',
+    '        run: node scripts/hold-dcg-portal-publication.cjs --publication',
+    '',
+    beforeBackup,
+  ].join('\n');
+  assert.ok(baseline.includes(beforeBackup));
+  assert.equal(workflow, baseline.replace(beforeBackup, hold));
 });
 
 test('le workflow Edge utilise exclusivement un déclenchement manuel et un environnement dédié sérialisé', () => {
