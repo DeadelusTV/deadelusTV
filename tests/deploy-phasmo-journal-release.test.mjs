@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { deployRelease, selectRelease, verifySource } from '../scripts/deploy-phasmo-journal-release.mjs';
@@ -140,11 +140,11 @@ test('un accusé incorrect ou un échec HTTP après POST ne lance ni rejeu ni re
   }
 });
 
-test('le filtre OVH ignore uniquement ce lot et conserve le contenu du workflow précédent', () => {
-  const normalize = (text) => text.replace(/\r\n/g, '\n');
-  const workflow = normalize(readFileSync('.github/workflows/deploy-ovh.yml', 'utf8'));
-  const baseline = normalize(execFileSync('git', ['show', 'a289b94e:.github/workflows/deploy-ovh.yml'], { encoding: 'utf8' }));
-  const filter = workflow.match(/    paths-ignore:\n(?:      - '[^'\n]+'\n)+/)[0];
+const ovhWorkflow = readFileSync('.github/workflows/deploy-ovh.yml', 'utf8').replace(/\r\n/g, '\n');
+
+test('le filtre OVH ignore uniquement les six fichiers du lot Carnet', () => {
+  const filter = ovhWorkflow.match(/^    paths-ignore:\n(?:      - '[^'\n]+'\n)+/m)?.[0];
+  assert.ok(filter, 'Filtre paths-ignore du déploiement OVH absent ou mal formé');
   const ignored = filter.split('\n').slice(1, -1).map((line) => line.trim().slice(3, -1));
   assert.deepEqual(ignored, [
     '.github/workflows/deploy-ovh.yml', '.github/workflows/deploy-phasmo-journal-release.yml',
@@ -156,7 +156,14 @@ test('le filtre OVH ignore uniquement ce lot et conserve le contenu du workflow 
   assert.equal(triggersOnPush(['public/index.html']), true);
   assert.equal(triggersOnPush([...ignored, 'public/modules/phasmophobia/journal-editor.html']), true);
   assert.equal(triggersOnPush(['.github/workflows/refresh-youtube.yml']), true);
-  assert.equal(workflow.replace(filter, ''), baseline);
+});
+
+test('le workflow OVH de main reste conforme à la version validée après la PR #169', () => {
+  // Référence a44bd23d621db102aa963c669ffb93333027ec8e, fins de ligne LF.
+  // Une modification du déploiement exige de revoir le diff avant de changer cette empreinte.
+  const approved = 'dd96cd590eb8a579f03c0fe19d9505966bafc0c9460d8b90c3350c0ebc150c33';
+  assert.equal(createHash('sha256').update(ovhWorkflow).digest('hex'), approved,
+    'Le workflow OVH a changé depuis la PR #169. Vérifier les changements avant de les approuver.');
 });
 
 test('le workflow Edge utilise exclusivement un déclenchement manuel et un environnement dédié sérialisé', () => {
