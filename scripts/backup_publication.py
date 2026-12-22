@@ -192,7 +192,8 @@ def publication_backup(phase: str, operation: str, commit: str, ssh_config: Path
         work = Path(folder)
         archive = work / (tag + ".site.tar.gz")
         with archive.open("wb") as out:
-            run("ssh", "-F", str(ssh_config), "ovh-deadelustv", "python3", "-", "_capture", phase,
+            run("ssh", "-F", str(ssh_config), "ovh-deadelustv", "flock", "-w", "120", str(BASE),
+                "python3", "-", "_capture", phase,
                 operation, commit, input=Path(__file__).read_bytes(), stdout=out, timeout=600)
         metadata = verify_archive(archive)
         require(metadata["phase"] == phase and metadata["operation"] == operation
