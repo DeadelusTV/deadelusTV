@@ -1,3 +1,9 @@
+## Phasmo V2 et vérification horaire de YouTube — 22 décembre 2026
+
+V2 reprend la [mise à jour du portail TCG attente](https://github.com/DeadelusTV/deadelusTV/pull/170) au [commit c3be917](https://github.com/DeadelusTV/deadelusTV/commit/c3be917732fc36cb35ea820fdaac6d0111a805c9). Le site officiel a reçu ce mécanisme dans la [PR nº 169](https://github.com/DeadelusTV/deadelusTV/pull/169). Le VPS effectue une seule collecte horaire pour les trois sites. Les aperçus Cloudflare lisent les données du site officiel. L’installation et la surveillance restent réservées à `main`.
+
+Le test du déploiement OVH vérifie que la seule différence avec le fichier publié par la PR nº 169 est le blocage de la publication du portail TEST. La navigation, le canal de test des actualités, l’aperçu privé du carnet et le lecteur public restent inchangés. Le lien TikTok continue d’ouvrir le profil de DeadelusTV.
+
 ## Phasmo V2 et portail TCG attente — 22 décembre 2026
 
 **Intégration préparée sur `codex/aligner-phasmo-v2-tcg-attente`.** La base V2 [ae7fa14](https://github.com/DeadelusTV/deadelusTV/commit/ae7fa149dc50de2f0603e0c16c1bd41defc855cc) reprend les sources du [portail 46ee71c](https://github.com/DeadelusTV/deadelusTV/commit/46ee71c24afff252bc5849241850318f118607a0). Les PR #163 à #167 de TCG attente sont incluses. La branche cible est `developpement/phasmo-v2`.
@@ -83,7 +89,7 @@ Mise à jour : 31 octobre 2026. Les états ci-dessous sont ceux du site principa
 | --- | --- | --- |
 | Site principal sur OVH | Publié | Déployé depuis `main` ; conserver l'accueil et les corrections existantes. |
 | Accueil : Twitch, YouTube, TikTok et navigation | Publié | Le lecteur Twitch et son écran hors ligne néon restent sur le code officiel actuel ; TikTok est un lien illustratif. |
-| Dernière vidéo YouTube | Automatisé | Workflow indépendant toutes les 15 minutes prévues ; seules les métadonnées JSON sont transférées. |
+| Dernière vidéo YouTube | Automatisation horaire | [Installation et contrôle via GitHub](../README.md#exploitation-de-la-tâche-horaire). Après activation, le VPS vérifie à la minute 17. GitHub surveille le dernier succès et peut prendre le relais. TikTok reste en attente de configuration par Deadelus. |
 | Phasmophobia V2 : présentation, galerie Shorts, visuel de carnet | Publié | Version validée par Deadelus, intégration ciblée du 25/10/2026. |
 | News Phasmophobia et éditeur privé | **Terminé, validé — maintenance** | Validation officielle confirmée par Yekelle le 28/10/2026 après retour de Mattarix ; mise en page publique validée. Suite : bugs remontés ou suggestions d’amélioration.  Gestion des articles en français via Twitch OAuth + permissions RLS ; brouillons, images animées, YouTube/Shorts, aperçus, publication/retrait. [Documentation](phasmo-news-editor.md). |
 | Séparation éditoriale preview / production | **En place** | `phasmo_news_drafts` côté dev, `phasmo_news_drafts_production` côté main ; `phasmo_news_articles` filtré par `stage` et `status`. Aucun transfert de brouillons de test. |

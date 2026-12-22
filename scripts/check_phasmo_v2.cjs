@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
-const base='46ee71c24afff252bc5849241850318f118607a0';
+const base='c3be917732fc36cb35ea820fdaac6d0111a805c9';
 const ref='refs/remotes/origin/developpement/tcg-attente';
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
 const adapted=new Set(['public/index.html',...[
