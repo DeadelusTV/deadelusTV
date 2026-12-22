@@ -1,14 +1,26 @@
-name: Actualiser la derniere video YouTube
+name: Vidéos de l'accueil · YouTube et surveillance OVH
 
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    # Surveillance indépendante. Le VPS effectue la collecte à H+17.
+    - cron: '47 * * * *'
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Action sur le site principal
+        type: choice
+        default: status
+        required: true
+        options:
+          - status
+          - audit
+          - install
+          - github
+          - disable
 
 permissions:
   contents: read
 
-# Meme groupe que le deploiement : ne pas modifier une version en cours d'activation.
 concurrency:
   group: ovh-deadelustv-accueil
   cancel-in-progress: false
@@ -17,20 +29,20 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      MODE: ${{ github.event_name == 'schedule' && 'watch' || inputs.operation }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Recuperer les sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Lire main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - name: Lire la derniere video principale publiee
-        run: |
-          set -euo pipefail
-          python3 scripts/update-youtube.py --output "$RUNNER_TEMP/latest-youtube.json"
+      - name: Tester les vidéos hors réseau
+        run: python3 -B -m unittest discover -s tests -p 'test_home_videos.py'
 
       - name: Preparer la connexion SSH avec verification du serveur
         env:
@@ -69,7 +81,67 @@ jobs:
           EOF
           ssh -F "$ssh_dir/config" ovh-deadelustv 'test -L /var/www/deadelustv/accueil/current && test -w /var/www/deadelustv/accueil/current'
 
-      - name: Mettre a jour uniquement les metadonnees YouTube
+      - name: Vérifier ou installer le contrôle horaire
+        id: timer
+        run: |
+          set -euo pipefail
+          config="$RUNNER_TEMP/deadelustv-ssh/config"
+          remote=(ssh -F "$config" ovh-deadelustv)
+          case "$MODE" in
+            install)
+              release="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+              [[ "$release" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
+              dir="/var/www/deadelustv/accueil/.home-videos/$release"
+              "${remote[@]}" python3 -I -B - audit < scripts/home_videos.py
+              "${remote[@]}" bash -se -- "$dir" "$GITHUB_SHA" <<'REMOTE'
+          set -euo pipefail
+          base=/var/www/deadelustv/accueil
+          test "$(id -un)" = deploy-web
+          test ! -L "$base/.home-videos"
+          python3 -I -B - "$base/current/data/deployment-version.json" "$2" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              if json.load(f)["commit"] != sys.argv[2]:
+                  sys.exit("Le déploiement OVH doit correspondre à cette version de main.")
+          PY
+          umask 077
+          mkdir -p "$base/.home-videos"
+          mkdir "$1"
+          REMOTE
+              rsync -rtp --chmod=F600 -e "ssh -F $config" scripts/home_videos.py scripts/update-youtube.py "ovh-deadelustv:$dir/"
+              "${remote[@]}" python3 -I -B "$dir/home_videos.py" install
+              "${remote[@]}" python3 -I -B "$dir/home_videos.py" health
+              ;;
+            audit|disable)
+              "${remote[@]}" python3 -I -B - "$MODE" < scripts/home_videos.py
+              ;;
+            status)
+              "${remote[@]}" python3 -I -B - health < scripts/home_videos.py
+              ;;
+            github) echo 'fallback=true' >> "$GITHUB_OUTPUT" ;;
+            watch)
+              if "${remote[@]}" test -f /var/www/deadelustv/accueil/.home-videos/enabled; then
+                if ! "${remote[@]}" python3 -I -B - health < scripts/home_videos.py; then
+                  echo '::error::Le contrôle YouTube du VPS est en retard ou arrêté. Tentative de secours depuis GitHub.'
+                  echo 'alert=true' >> "$GITHUB_OUTPUT"
+                  echo 'fallback=true' >> "$GITHUB_OUTPUT"
+                fi
+              else
+                echo 'fallback=true' >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            *) exit 1 ;;
+          esac
+
+      - name: Lire YouTube depuis GitHub en secours ou sur demande
+        if: steps.timer.outputs.fallback == 'true'
+        run: |
+          set -euo pipefail
+          date +%s > "$RUNNER_TEMP/yt-start"
+          python3 scripts/update-youtube.py --output "$RUNNER_TEMP/latest-youtube.json"
+
+      - name: Mettre à jour uniquement les métadonnées YouTube
+        if: steps.timer.outputs.fallback == 'true'
         run: |
           set -euo pipefail
           refresh_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -80,11 +152,16 @@ jobs:
             "$RUNNER_TEMP/latest-youtube.json" \
             "ovh-deadelustv:/var/www/deadelustv/accueil/.youtube-$refresh_id.json"
 
-          ssh -F "$ssh_config" ovh-deadelustv bash -se -- "$refresh_id" <<'REMOTE'
+          ssh -F "$ssh_config" ovh-deadelustv bash -se -- "$refresh_id" "$(cat "$RUNNER_TEMP/yt-start")" <<'REMOTE'
           set -euo pipefail
           base=/var/www/deadelustv/accueil
           incoming="$base/.youtube-$1.json"
           trap 'rm -f "$incoming"' EXIT
+          exec 9<"$base"
+          flock -w 120 9
+          if [[ -s "$base/.home-videos/youtube.ok" ]] && (( $(cat "$base/.home-videos/youtube.ok") >= $2 )); then
+            exit 0
+          fi
           test -L "$base/current"
           test -s "$incoming"
           install -d -m 755 "$base/current/data"
@@ -94,6 +171,12 @@ jobs:
           fi
           REMOTE
           echo 'Metadonnees YouTube verifiees ; aucun redeploiement complet.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Signaler le retard même si le secours a réussi
+        if: always() && steps.timer.outputs.alert == 'true'
+        run: |
+          echo '::error::Vérifier la tâche horaire sur le VPS et son dernier succès.'
+          exit 1
 
       - name: Effacer la cle de publication du runner
         if: always()

@@ -61,6 +61,7 @@ jobs:
             public|.) ;;
             *) echo 'Dossier non autorise.' >&2; exit 1 ;;
           esac
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
           if python3 scripts/update-youtube.py --output "$SITE_DIR/data/latest-youtube.json"; then
             echo 'fresh=true' >> "$GITHUB_OUTPUT"
           else
@@ -214,16 +215,23 @@ jobs:
             "$RUNNER_TEMP/deadelustv-public/" \
             "ovh-deadelustv:/var/www/deadelustv/accueil/releases/$release_id/"
 
-          ssh -F "$ssh_config" ovh-deadelustv bash -se -- "$release_id" "$YOUTUBE_FRESH" "$PHASMO_FRESH" "$EXPECTED_OLD_RELEASE" <<'REMOTE'
+          ssh -F "$ssh_config" ovh-deadelustv bash -se -- "$release_id" "$YOUTUBE_FRESH" "$PHASMO_FRESH" "$EXPECTED_OLD_RELEASE" "${{ steps.youtube.outputs.started }}" <<'REMOTE'
           set -euo pipefail
           base=/var/www/deadelustv/accueil
           release="$base/releases/$1"
+          exec 9<"$base"
+          flock -w 120 9
           test -s "$release/index.html"
           # Ne pas remplacer une version differente de celle dont la copie a ete verifiee.
           [[ -L "$base/current" && "$(readlink -f "$base/current")" == "$base/releases/$4" ]] || {
             echo 'Version active modifiee depuis la sauvegarde : publication refusee.' >&2; exit 1;
           }
-          if [[ "$2" != 'true' && -s "$base/current/data/latest-youtube.json" ]]; then
+          # Préserver une collecte du VPS intervenue après celle du déploiement.
+          youtube_fresh="$2"
+          if [[ -s "$base/.home-videos/youtube.ok" ]] && (( $(cat "$base/.home-videos/youtube.ok") >= $5 )); then
+            youtube_fresh=false
+          fi
+          if [[ "$youtube_fresh" != 'true' && -s "$base/current/data/latest-youtube.json" ]]; then
             install -d -m 755 "$release/data"
             install -m 644 "$base/current/data/latest-youtube.json" "$release/data/latest-youtube.json"
           fi

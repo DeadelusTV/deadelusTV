@@ -2,7 +2,7 @@
 
 ## Tester Phasmophobia V2 sur le portail
 
-Cette branche reprend le portail de `developpement/tcg-attente` au [commit 46ee71c](https://github.com/DeadelusTV/deadelusTV/commit/46ee71c24afff252bc5849241850318f118607a0). Les actualités restent dans le canal `preview`. Le carnet propose une publication privée réservée aux administrateurs. Les essais utilisent les services du portail et ne constituent pas une base de données jetable.
+Cette branche reprend le portail de `developpement/tcg-attente` au [commit c3be917](https://github.com/DeadelusTV/deadelusTV/commit/c3be917732fc36cb35ea820fdaac6d0111a805c9). Les actualités restent dans le canal `preview`. Le carnet propose une publication privée réservée aux administrateurs. Les essais utilisent les services du portail et ne constituent pas une base de données jetable.
 
 Avant une séance de test, actualiser les références Git avec `git fetch origin`, puis lancer `npm run test:phasmo-v2` et `npm test` une fois les dépendances installées. En cas d’écart, examiner les fichiers signalés avant d’actualiser la référence dans `scripts/check_phasmo_v2.cjs`. Le contrôle compare les sources de l’interface et des fonctions aux fichiers de TCG attente. Il ne modifie aucun fichier. Les tests de rédaction et du carnet utilisent des données fictives.
 
@@ -59,7 +59,22 @@ Voir la [documentation technique du module](docs/phasmo-news-editor.md) et la [d
 
 - `scripts/update-youtube.py` consulte la page publique des vidéos YouTube (pas la playlist Phasmo), sans clé API.
 - `public/data/latest-youtube.json` fournit la vignette et le titre.
-- `.github/workflows/refresh-youtube.yml` vérifie aux minutes 7, 22, 37 et 52 de chaque heure (UTC), et publie le seul JSON via OVH. Le navigateur vérifie périodiquement ce fichier lorsque l'accueil est visible.
+- La tâche OVH vérifie la chaîne à la minute 17 de chaque heure après son activation. Elle ne modifie que `data/latest-youtube.json` si la vidéo ou ses métadonnées ont changé. Le navigateur relit ce fichier lorsque l’accueil est visible. TikTok renvoie toujours au profil de DeadelusTV en attendant la configuration de son accès.
+- GitHub Actions contrôle le dernier succès du VPS à la minute 47, dans la limite des délais de GitHub. Si le contrôle arrive après plus de 90 minutes sans succès, la tâche tente une collecte de secours et signale une erreur dans Actions. Le serveur inscrit également les échecs dans son journal. La date de modification du JSON ne permet pas de déduire la date du dernier contrôle.
+
+#### Exploitation de la tâche horaire
+
+Dans GitHub Actions, ouvrir [Vidéos de l’accueil](https://github.com/DeadelusTV/deadelusTV/actions/workflows/refresh-youtube.yml) sur `main`. Attendre le succès du déploiement OVH du même commit avant une installation. Les scripts sont copiés sous `/var/www/deadelustv/accueil/.home-videos/`, hors des versions publiques. Le compte `deploy-web` utilise sa propre crontab, sans privilège administrateur ni jeton GitHub sur le VPS.
+
+| Opération | Effet |
+| --- | --- |
+| `audit` | Vérifie les outils, le service cron, le planning et la version active, sans modifier la crontab. |
+| `install` | Installe les scripts du commit déployé. Lance un essai par le vrai planificateur et bascule à la minute 17 uniquement après une collecte réussie. En cas d’échec de cet essai, rétablit le planning précédent si personne ne l’a modifié. |
+| `status` | Contrôle le service, la présence de la tâche et l’âge du dernier succès. |
+| `github` | Force une collecte depuis GitHub, sans changer l’horodatage du contrôle VPS. |
+| `disable` | Retire uniquement la tâche gérée pour l’accueil. Les vérifications GitHub à la minute 47 reprennent la collecte en attendant une réinstallation. |
+
+Une nouvelle version du collecteur sur `main` doit être réinstallée avec `install` après son déploiement. En cas d’interruption durant l’essai, utiliser `audit`, puis `install` ou `disable`. L’essai expire au bout de trois minutes. Les sauvegardes, l’activation d’une version et l’écriture du fichier utilisent le même verrou. La playlist des Shorts Phasmophobia garde son calendrier distinct.
 
 ### 2. Galerie de tutoriels Phasmophobia
 
