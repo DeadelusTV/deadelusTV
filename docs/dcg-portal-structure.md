@@ -1,3 +1,13 @@
+## Adresse générique du jeu — 23 décembre 2026
+
+Quand le jeu ne reconnaît aucun compte local et que le joueur ne s’est pas déconnecté volontairement, il ouvre la [page de reprise](../public/dcg-session.html) dans le même onglet. Cette page ne charge pas l’accueil. Le mode d’ouverture initiale est distinct du renouvellement et réservé à la page principale. Il exige l’origine du jeu dans le référent et une seule référence aléatoire d’onglet. Si le navigateur masque le référent, la page propose les deux accès manuels. Aucune destination ni communauté ne peut être imposée par ce lien.
+
+Le [relais](../public/modules/dcg/portal-session.js) relit la session sous verrou, vérifie le compte auprès de Supabase Auth et appelle `tcg_my_dcg_spaces`. Une invitation seule ne suffit pas. Avec un seul DCG actif ou propriétaire, le jeu s’ouvre automatiquement. Avec plusieurs, le joueur choisit et le relais contrôle de nouveau le compte, la session et les appartenances. Une réponse tardive ou un droit retiré ne provoque aucune sélection de remplacement. Le code court éventuel est résolu pour le seul DCG retenu. La liaison et le POST du lot 05 sont ensuite créés comme pour une entrée par le portail.
+
+Sans session, le retour au jeu indépendant est unique. Une panne temporaire autorise deux nouvelles tentatives, le retour en ligne ou un clic. Le joueur peut aussi ouvrir une session indépendante. Seul l’accès temporaire passe dans le POST vers le Worker. Les protections du cookie restent inchangées.
+
+**Ordre de publication sur TEST.** Publier le portail sur `developpement/tcg-attente`, contrôler la page et le script servis, puis publier le jeu. Pour revenir en arrière, retirer d’abord la demande du jeu puis le mode d’ouverture initiale du portail, via GitHub. Les anciennes liaisons et les invitations ne dépendent pas de cette extension. [Tests du relais](../scripts/test_portal_session_resume.cjs).
+
 ## Continuité de la session Viewer — 22 décembre 2026
 
 Le portail garde la responsabilité du renouvellement Supabase. L’ouverture directe du lot 05 reste un POST vers le Worker dans le même onglet. Chaque sélection crée une liaison distincte, y compris si un onglet a été dupliqué. Le stockage de l’onglet contient seulement les identifiants de liaison, du compte, de la session et de la communauté avec son code éventuel.

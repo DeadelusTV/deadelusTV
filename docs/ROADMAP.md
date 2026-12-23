@@ -1,3 +1,7 @@
+## Réouverture depuis un favori du jeu — 23 décembre 2026
+
+Le [relais du portail TEST](dcg-portal-structure.md#adresse-générique-du-jeu--23-décembre-2026) retrouve le compte après fermeture du jeu. Il ouvre le seul DCG actif ou propose un choix entre les communautés autorisées. Les essais locaux avec comptes fictifs couvrent Chrome et Brave. Vérifier la réouverture et le renouvellement naturel avec un compte réel après publication.
+
 ## Continuité de session sur tous les DCG — 22 décembre 2026
 
 Le [relais de renouvellement](dcg-portal-structure.md#continuité-de-la-session-viewer--22-décembre-2026) conserve l’ouverture dans le même onglet. Il permet au jeu de reprendre après expiration avec le même compte et les mêmes droits. Tests locaux réussis avec deux communautés fictives. Recette prolongée avec une véritable session sur TEST en attente. La branche de publication est `developpement/tcg-attente`. Le site officiel reste indépendant.

@@ -232,27 +232,29 @@
    }).auth).catch(error=>{sdk=null;throw error;});
    return sdk;
   }
-  async function renew(b){
+  async function verifiedAccess(check){
    const auth=await getAuth();
-   function check(session){
-    if(binding()?.tab!==b.tab||session?.user?.id!==b.actor||!session.access_token||
-       session.access_token.length>3900||sessionId(session.access_token)!==b.sid)throw terminal();
-    return session;
-   }
    // getSession relit le stockage sous le verrou du SDK, y compris au réveil.
    let session=check(result(await auth.getSession())?.session);
    if(session.expires_at*1000<=Date.now()+60000)
     session=check(result(await auth.refreshSession())?.session);
    const user=result(await auth.getUser(session.access_token))?.user;
-   if(user?.id!==b.actor)throw terminal();
+   if(user?.id!==session.user.id)throw terminal();
    const last=check(result(await auth.getSession())?.session);
    if(last.access_token!==session.access_token||!(last.expires_at*1000>Date.now()+15000))
     throw Error('Accès en cours de remplacement.');
    return last.access_token;
   }
+  function locked(read){
+   if(!navigator.locks?.request)return read();
+   return navigator.locks.request('dcg:portal-renew',{signal:AbortSignal.timeout(15000)},read);
+  }
   function acquire(b){
-   if(!navigator.locks?.request)return renew(b);
-   return navigator.locks.request('dcg:portal-renew',{signal:AbortSignal.timeout(15000)},()=>renew(b));
+   return locked(()=>verifiedAccess(session=>{
+    if(binding()?.tab!==b.tab||session?.user?.id!==b.actor||!session.access_token||
+       session.access_token.length>3900||sessionId(session.access_token)!==b.sid)throw terminal();
+    return session;
+   }));
   }
   if(embedded){
    // Aucun accès à la liaison approuvée en stockage partitionné. Le jeu peut
@@ -276,6 +278,119 @@
   }
   const b=binding(),params=new URLSearchParams(location.hash.slice(1));
   const status=document.querySelector('[role=status]'),retry=document.querySelector('button'),back=document.querySelector('a');
+  // Adresse générique du jeu, uniquement en page principale. Aucune destination
+  // ni identité n'est fournie par le lien. Le choix reste sur le portail.
+  if(params.size===1&&uid(params.get('open'))&&!location.search){
+   const tab=params.get('open'),start=location.href;
+   const list=document.getElementById('spaces'),independent=document.getElementById('independent');
+   independent.href=game+'/#/boosters?independent='+tab;
+   independent.hidden=false;
+   if(!document.referrer.startsWith(game+'/')){
+    status.textContent='Ouvre ton DCG depuis le portail ou connecte-toi directement au jeu.';
+    back.hidden=false;
+    return;
+   }
+   let actor,sid,busy=false,done=false,attempt=0,timer,choice=null;
+   const current=()=>!done&&location.href===start;
+   function check(session){
+    if(!current()||!uid(session?.user?.id)||!session.access_token||session.access_token.length>3900)throw terminal();
+    let sessionKey;
+    try{sessionKey=sessionId(session.access_token);}catch{throw terminal();}
+    if(actor&&(actor!==session.user.id||sid!==sessionKey))throw terminal();
+    actor=session.user.id;sid=sessionKey;
+    return session;
+   }
+   async function read(access,name,input){
+    const response=await fetch(project+'/rest/v1/rpc/'+name,{
+     method:'POST',headers:{apikey:key,Authorization:'Bearer '+access,'Content-Type':'application/json'},
+     body:JSON.stringify(input),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)
+    });
+    if([400,401,403,422].includes(response.status))throw terminal();
+    if(!response.ok)throw Error('Communautés indisponibles.');
+    return response.json();
+   }
+   async function spaces(){
+    const access=await verifiedAccess(check);
+    const data=await read(access,'tcg_my_dcg_spaces',{});
+    if(data?.actor_id!==actor||!Array.isArray(data.items))throw terminal();
+    const items=data.items.filter(i=>uid(i?.dcg_id)&&['active','owner'].includes(i.membership));
+    const selected=choice?items.find(i=>i.dcg_id===choice):items.length===1?items[0]:null;
+    let code='';
+    if(selected){
+     const codes=await read(access,'tcg_dcg_route_codes',{p_dcg_ids:[selected.dcg_id]});
+     if(!Array.isArray(codes))throw terminal();
+     code=codeValue(codes.find(row=>row?.dcg_id===selected.dcg_id)?.code)||'';
+    }
+    const auth=await getAuth(),last=check(result(await auth.getSession())?.session);
+    if(last.access_token!==access||!(last.expires_at*1000>Date.now()+15000))throw Error('Accès remplacé.');
+    return {access,items,code};
+   }
+   function finish(message){
+    done=true;clearTimeout(timer);list.replaceChildren();list.hidden=retry.hidden=true;
+    status.textContent=message;back.hidden=false;
+   }
+   async function open(){
+    if(!current()||busy)return;
+    busy=true;clearTimeout(timer);
+    retry.hidden=back.hidden=list.hidden=true;list.replaceChildren();
+    status.textContent='Recherche de tes DCG…';
+    try{
+     if(!localStorage.getItem('sb-supabase-auth-token'))throw terminal();
+     const {access,items,code}=await locked(spaces);
+     if(!current())return;
+     if(!items.length||choice&&!items.some(i=>i.dcg_id===choice)){
+      finish(choice?'Tu n’as plus accès à ce DCG.':'Tu n’as pas encore de DCG actif.');
+      return;
+     }
+     if(!choice&&items.length>1){
+      status.textContent='Choisis le DCG à ouvrir';
+      for(const item of items){
+       const button=document.createElement('button');
+       button.type='button';button.textContent=item.display_name||'DCG '+(list.childElementCount+1);
+       button.onclick=()=>{
+        if(!button.isConnected||busy||done)return;
+        choice=item.dcg_id;attempt=0;void open();
+       };
+       list.append(button);
+      }
+      list.hidden=false;
+      return;
+     }
+     const dcg=choice||items[0].dcg_id;
+     sessionStorage.setItem('dcg:game-tab',JSON.stringify({tab,dcg,code,actor,sid}));
+     const form=gameForm(tab,dcg,code,access);
+     document.body.append(form);
+     try{
+      form.submit();done=true;
+      history.replaceState(null,'','/#tcg');
+     }finally{form.remove();}
+    }catch(error){
+     if(!current())return;
+     if(error.terminal){
+      if(actor){
+       finish('La session ou les droits ont changé. Retourne au portail pour vérifier ton compte.');
+       return;
+      }
+      done=true;location.replace(independent.href);return;
+     }
+     status.textContent='Connexion momentanément indisponible. Tu peux réessayer ou ouvrir le jeu séparément.';
+     retry.hidden=back.hidden=false;
+     if(attempt<2)timer=setTimeout(open,[2500,10000][attempt++]);
+    }finally{busy=false;}
+   }
+   retry.onclick=()=>{attempt=0;void open();};
+   for(const link of [back,independent])link.onclick=event=>{
+    if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){done=true;clearTimeout(timer);}
+   };
+   window.addEventListener('online',()=>{if(!retry.hidden)void open();});
+   window.addEventListener('storage',event=>{
+    if(!current()||event.key!==null&&event.key!=='sb-supabase-auth-token')return;
+    try{check(JSON.parse(event.newValue));}catch{finish('Compte modifié ou déconnecté. Retourne au portail pour continuer.');}
+   });
+   window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+   void open();
+   return;
+  }
   const route=canOpenRoute(params.get('route'))&&params.get('route')!=='rejoindre'?params.get('route'):'boosters';
   const matches=valid(b,params.get('binding'))&&params.get('dcg')===b.dcg;
   if(matches){
