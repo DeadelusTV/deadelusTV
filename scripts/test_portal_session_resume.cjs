@@ -234,3 +234,81 @@ test('erreur temporaire côté portail, un retour en ligne suffit sans répéter
  p.w.dispatchEvent(new p.w.Event('online'));p.w.dispatchEvent(new p.w.Event('online'));await tick();
  assert.equal(p.submissions.length,1);assert.equal(p.rotations,1);
 });
+
+function opening(t,options={}){
+ const dom=new JSDOM(read('public/dcg-session.html'),{
+  url:site+'/dcg-session#open='+ids.ownerA+(options.extra||''),referrer:options.foreignSite?'https://example.invalid/':game+'/',runScripts:'outside-only',
+  virtualConsole:new (require('jsdom').VirtualConsole)()
+ });
+ const w=dom.window;t.after(()=>w.close());
+ const state={w,actor:ids.shared,sid:ids.admin,posted:[],reads:0,items:[
+  {dcg_id:ids.a,display_name:'Alpha <img>',membership:'owner'},
+  {dcg_id:ids.b,display_name:'Beta',membership:options.single?'invited':'active'}
+ ]};
+ const session=()=>({user:{id:state.actor},expires_at:Math.floor(Date.now()/1000)+3600,
+  access_token:'e30.'+Buffer.from(JSON.stringify({sub:state.actor,session_id:state.sid})).toString('base64url')+'.fixture',
+  refresh_token:'portal-only'});
+ if(!options.guest)w.localStorage.setItem('sb-supabase-auth-token',JSON.stringify(session()));
+ w.supabase={createClient:()=>({auth:{
+  getSession:async()=>({data:{session:session()}}),
+  getUser:async()=>options.revoked?{error:{status:401}}:{data:{user:{id:state.actor}}}
+ }})};
+ w.fetch=async (url,init)=>{
+  assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');
+  assert.equal(init.headers.Authorization,'Bearer '+session().access_token);
+  if(url.endsWith('/tcg_my_dcg_spaces')){
+   state.reads++;
+   if(options.outage&&state.reads===1)return new Response(null,{status:503});
+   return Response.json({actor_id:options.foreign?ids.onlyA:state.actor,items:state.items});
+  }
+  assert.ok(url.endsWith('/tcg_dcg_route_codes'));
+  const [dcg_id]=JSON.parse(init.body).p_dcg_ids;
+  if(options.late)state.sid=ids.ownerB;
+  return Response.json([{dcg_id,code:dcg_id===ids.a?'k7m2p4':'n4z8q2'}]);
+ };
+ w.HTMLFormElement.prototype.submit=function(){
+  const data=new w.FormData(),event=new w.Event('formdata');
+  Object.defineProperty(event,'formData',{value:data});this.dispatchEvent(event);
+  state.posted.push({url:this.action,fields:Object.fromEntries(data)});
+ };
+ w.eval(source);
+ return state;
+}
+test('adresse générique, seul le DCG actif ou propriétaire est ouvert par POST',async t=>{
+ const p=opening(t,{single:true});await tick();
+ assert.equal(p.posted.length,1);
+ const [{url,fields}]=p.posted;
+ assert.equal(url,game+'/api/dcg/session');assert.equal(fields.tab,ids.ownerA);
+ assert.equal(fields.dcg,ids.a);assert.equal(fields.code,'k7m2p4');
+ assert.deepEqual(Object.keys(fields).sort(),['access','code','dcg','tab']);
+ assert.doesNotMatch(JSON.stringify([p.w.sessionStorage,p.w.location.href,p.w.document.body.innerHTML]),/fixture|portal-only/);
+});
+test('adresse générique, deux DCG, noms en texte et double clic sans double ouverture',async t=>{
+ const p=opening(t);await tick();
+ const list=p.w.document.querySelector('#spaces');
+ assert.equal(list.querySelector('img'),null);assert.equal(list.childElementCount,2);
+ const second=list.lastElementChild;second.click();second.click();await tick();
+ assert.equal(p.reads,2);assert.equal(p.posted.length,1);assert.equal(p.posted[0].fields.dcg,ids.b);
+});
+for(const mode of ['guest','foreign','foreignSite','revoked','late','extra','withdrawn','actor','sid','storage','none']){
+ test('adresse générique, aucun envoi si '+mode,async t=>{
+  const p=opening(t,{[mode]:true,extra:mode==='extra'?'&dcg='+ids.b:'',single:mode==='late'});
+  if(mode==='none')p.items=[];
+  await tick();
+  const button=p.w.document.querySelector('#spaces button');
+  if(mode==='withdrawn')p.items.shift();
+  if(mode==='actor')p.actor=ids.onlyA;
+  if(mode==='sid')p.sid=ids.ownerB;
+  if(mode==='storage')p.w.dispatchEvent(new p.w.StorageEvent('storage',{key:'sb-supabase-auth-token',newValue:null}));
+  if(['withdrawn','actor','sid','storage'].includes(mode)){assert.ok(button);button.click();await tick();}
+  assert.equal(p.posted.length,0);assert.equal(p.w.sessionStorage.getItem('dcg:game-tab'),null);
+  if(mode==='foreignSite')assert.equal(p.reads,0);
+  assert.equal(p.w.document.querySelector('#spaces').hidden,true);
+ });
+}
+test('adresse générique, le retour en ligne relance seulement le contrôle temporairement indisponible',async t=>{
+ const p=opening(t,{outage:true,single:true});await tick();
+ assert.equal(p.posted.length,0);assert.equal(p.w.document.querySelector('button').hidden,false);
+ p.w.dispatchEvent(new p.w.Event('online'));p.w.dispatchEvent(new p.w.Event('online'));await tick();
+ assert.equal(p.reads,2);assert.equal(p.posted.length,1);
+});

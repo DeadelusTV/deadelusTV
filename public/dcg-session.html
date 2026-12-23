@@ -8,13 +8,19 @@
 <style>
 html{color-scheme:dark;background:#100e18;color:#f8f6ff;font:1rem/1.5 system-ui}
 body{margin:0;min-height:100dvh;display:grid;place-items:center}
-main{width:min(28rem,85vw);text-align:center}
-button,a{display:inline-block;font:inherit;color:#fff;border:1px solid #82729e;background:#2c223f;padding:.65rem 1rem;border-radius:.7rem;cursor:pointer}
+main{width:min(28rem,85vw);text-align:center;padding:2rem 0}
+button,a{display:inline-block;font:inherit;color:#fff;border:1px solid #82729e;background:#2c223f;padding:.65rem 1rem;border-radius:.7rem;cursor:pointer;margin:.25rem;overflow-wrap:anywhere}
+button:hover,a:hover,button:focus-visible,a:focus-visible{border-color:#f9cd7e;color:#f9cd7e}
+#spaces button{width:100%;margin:.3rem 0;text-align:left}
+#spaces{margin:1rem 0}
+#independent{background:none;border:0;font-size:.9rem}
 [hidden]{display:none}
 </style>
-<script defer src="modules/dcg/portal-session.js?rev=dcg-renew-1"></script>
+<script defer src="modules/dcg/portal-session.js?rev=dcg-open-1"></script>
 </head>
 <body><main><p role="status">Reprise du DCG…</p>
 <button type="button" hidden>Réessayer</button>
-<a href="/#tcg" hidden>Retour au portail</a></main></body>
+<div id="spaces" role="group" aria-label="Choisir un DCG" hidden></div>
+<a href="/#tcg" hidden>Retour au portail</a>
+<a id="independent" hidden>Ouvrir le jeu avec un autre compte</a></main></body>
 </html>
