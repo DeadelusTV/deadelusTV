@@ -1,3 +1,7 @@
+## Badge Live du portail TEST — 26 décembre 2026
+
+Le [retrait de l’ancien relais](dcg-portal-structure.md#retrait-du-relais-du-badge-live--26-décembre-2026) est testé en local. Les 273 tests du portail réussissent, dont la vérification des badges sur deux DCG quand une des lectures échoue. La lecture par DCG et le lecteur Twitch du site restent indépendants. Publication et vérification sur TEST à venir.
+
 ## Réouverture depuis un favori du jeu — 23 décembre 2026
 
 Le [relais du portail TEST](dcg-portal-structure.md#adresse-générique-du-jeu--23-décembre-2026) retrouve le compte après fermeture du jeu. Il ouvre le seul DCG actif ou propose un choix entre les communautés autorisées. Les essais locaux avec comptes fictifs couvrent Chrome et Brave. Vérifier la réouverture et le renouvellement naturel avec un compte réel après publication.
