@@ -183,7 +183,7 @@ test('TEST builds allow Cloudflare while the explicit OVH command still fails', 
   assert.ok(workflow.indexOf('--publication') < workflow.indexOf('backup_publication.py --phase avant'));
 });
 
-test('Pages has neither a blocking Function nor a portal dependency installation hook', () => {
+test('Pages excludes the retired live relay, publication hold and dependency installation hooks', () => {
   const { existsSync } = require('node:fs');
   const path = require('node:path');
   const pkg = JSON.parse(read('package.json'));
@@ -191,10 +191,36 @@ test('Pages has neither a blocking Function nor a portal dependency installation
   assert.equal(Object.hasOwn(pkg.scripts, 'preinstall'), false);
   assert.equal(Object.hasOwn(lock.packages[''], 'hasInstallScript'), false);
   assert.deepEqual(pkg.devDependencies, lock.packages[''].devDependencies);
-  for (const file of ['functions/api/dcg-publication-hold.js', 'public/package.json', 'public/package-lock.json']) {
+  for (const file of ['functions/api/dcg-publication-hold.js', 'functions/api/dcg-live-status.js',
+    'public/package.json', 'public/package-lock.json']) {
     assert.equal(existsSync(path.join(__dirname, '..', file)), false, file);
   }
-  assert.equal(existsSync(path.join(__dirname, '../functions/api/dcg-live-status.js')), true);
+});
+
+test('a failed live lookup stays local to its DCG without calling the retired relay', async () => {
+  const reads = new Set();
+  const s = page({ rpc(name, args, normal) {
+    if (name === 'tcg_portal' && args.p_action === 'live') {
+      reads.add(args.p_payload.dcg_id);
+      if (args.p_payload.dcg_id === ids.a) return { data: null, error: { message: 'Unavailable' } };
+    }
+    return normal(name, args);
+  } });
+  try {
+    const fetch = s.w.fetch;
+    const legacyRequests = [];
+    s.w.fetch = (input, ...options) => {
+      const url = new URL(input.url ?? input, s.w.location.href);
+      if (url.pathname === '/api/dcg-live-status') legacyRequests.push(url.pathname);
+      return fetch(input, ...options);
+    };
+    const badge = id => s.d.querySelector(`[data-dcg="${id}"] [data-portal-live]`);
+    await until(() => badge(ids.b)?.hidden === false);
+    await tick();
+    assert.deepEqual(reads, new Set([ids.a, ids.b]));
+    assert.equal(badge(ids.a).hidden, true);
+    assert.deepEqual(legacyRequests, []);
+  } finally { s.close(); }
 });
 
 test('only the authorized game frame can save its current route and start an external approval',async()=>{

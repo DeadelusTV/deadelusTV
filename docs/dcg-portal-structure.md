@@ -1,3 +1,11 @@
+## Retrait du relais du badge Live — 26 décembre 2026
+
+Dans « Mes DCG », le portail demande le statut de chaque communauté à `tcg_portal` avec l’action `live` et son `dcg_id`. Si une lecture échoue, le badge de cette communauté reste masqué. Les autres communautés conservent leur propre statut.
+
+La branche de travail retire la fonction Pages `/api/dcg-live-status` décrite dans l’historique du 25 novembre. Le lecteur Twitch du site conserve sa propre adresse `/api/twitch-status`. Le retrait ne change ni les minuteurs du VPS ni les drops.
+
+En local, la comparaison des routes compilées avec Wrangler 4.151.3 confirme que seule l’ancienne adresse disparaît. Pour ce chemin inconnu, Pages sert l’accueil HTML avec un code HTTP 200, y compris avec le paramètre `broadcaster_id`. Après publication sur TEST, vérifier le contenu de la réponse (absence de données de statut), la lecture par DCG et le lecteur Twitch du site.
+
 ## Adresse générique du jeu — 23 décembre 2026
 
 Quand le jeu ne reconnaît aucun compte local et que le joueur ne s’est pas déconnecté volontairement, il ouvre la [page de reprise](../public/dcg-session.html) dans le même onglet. Cette page ne charge pas l’accueil. Le mode d’ouverture initiale est distinct du renouvellement et réservé à la page principale. Il exige l’origine du jeu dans le référent et une seule référence aléatoire d’onglet. Si le navigateur masque le référent, la page propose les deux accès manuels. Aucune destination ni communauté ne peut être imposée par ce lien.
@@ -171,6 +179,8 @@ Les compteurs sont relus dès réception d’un gain confirmé, au retour sur la
 Les crédits de niveau général ciblent uniquement les DCG présents dans le reçu serveur. L’icône se dédouble vers les compteurs concernés, puis les encarts brillent brièvement à la réception. Le Pass quotidien utilise la même distribution pour ses gains confirmés ; son service reste en préparation. Aucun vol pour les reçus rejoués, destinataires absents ou mouvement réduit. Dans le profil, l’affichage fixe des gains pendant 1,5 seconde est conservé. Les scénarios à deux destinataires sont vérifiés sur données fictives ; seul DeadelusTV est actuellement raccordé au portail. Aucune migration ni activation du Pass.
 
 ## Indicateur « En live » dans Mes DCG — 25 novembre 2026
+
+Cette section décrit la première version du badge, avant le passage à la lecture par DCG.
 
 Le portail affiche uniquement un petit point et le libellé rouge « En live », centrés sous la photo du streamer et au-dessus de la ligne des compteurs. Aucune mention hors direct ni en cas de statut indisponible. Le lien, les autres éléments et l'ordre des DCG restent inchangés. La mise en page et la couleur restent à vérifier sur l'aperçu, notamment sur mobile.
 

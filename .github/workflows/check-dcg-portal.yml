@@ -54,7 +54,7 @@ jobs:
           node --check public/modules/dcg/portal.js
           node --check public/modules/dcg/portal-stock.js
           node --check public/modules/dcg/portal-live.js
-          node --check functions/api/dcg-live-status.js
+          node --check functions/api/twitch-status.js
           node --check public/modules/dcg/dcg-xp-rewards.js
           node --check public/modules/dcg/profile.js
           node --check public/modules/dcg/profile-rewards.js
