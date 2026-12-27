@@ -428,7 +428,7 @@
       }
       const input = startInput(view, prepared.state);
       if (!input) {
-        status.textContent = 'Un abonnement est déjà associé à ce compte. Consulte son statut dans ton profil TCG.';
+        status.textContent = 'Un abonnement est déjà associé à ce compte. Consulte son statut dans ton profil DCG.';
         return;
       }
       if (!view.current()) return;

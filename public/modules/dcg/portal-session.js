@@ -38,11 +38,12 @@
  const routeCodes=new Map();
  let verifiedRoute=null,verifiedScope,saveRoute=()=>{};
  const codeValue=value=>inviteCode(value)?value.toLowerCase():null;
- const routes=new Set(['aide','actualites','gestion','admin-clips','admin-drops','boosters','catalogue','communes','echanges','laboratoire','marche','mes-cartes','preparer-tcg','profil','rejoindre','streamer','streamer-creation','streamer-cartes','streamer-viewers','validation-viewer']);
+ const routes=new Set(['aide','actualites','gestion','admin-clips','admin-drops','boosters','catalogue','constellation','communes','echanges','laboratoire','marche','mes-cartes','preparer-tcg','profil','rejoindre','streamer','streamer-creation','streamer-cartes','streamer-viewers','validation-viewer']);
  const canOpenRoute=route=>routes.has(route);
  const uuidFilters=new Map([['catalogue','collection'],['communes','booster'],['marche','enchere'],['echanges','offre'],['actualites','id']]);
  const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']],['profil',['carte','viewer']],['streamer',['commencer','1']]]);
  function routeFilters(route,params){
+  if(route==='constellation')route='catalogue';
   const source=new URLSearchParams(params), valid=new URLSearchParams();
   const uuidField=uuidFilters.get(route);
   if(uuidField&&source.getAll(uuidField).length===1&&uid(source.get(uuidField)))valid.set(uuidField,source.get(uuidField));

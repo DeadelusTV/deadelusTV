@@ -9,11 +9,15 @@ test('Contact is in the common footer and signed-in history and administration a
  assert.match(html,/id="site-account-news-link"/);assert.match(html,/id="site-account-journal-link"/);assert.match(html,/id="site-account-crew-link"/);
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
- assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=notifications-1"/);
+ assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=finitions-dcg-04"/);
  assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=[^"\s]+"[^>]+data-contact-host="site"/);
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
  assert.ok(read('public/assets/contact-centre.css').length>1000);
+ const source=read('public/assets/contact-centre.js');
+ assert.match(source,/name="message" aria-describedby="contact-message-help"/);
+ assert.match(source,/id="contact-message-help">Tu peux inclure dans ton message des liens vers des captures d’écran ou des vidéos/);
+ assert.match(source,/Le DCG → Autre/);
 });
 test('the contact module reuses existing auth without embedding privileged credentials or a second Supabase client',()=>{
  const source=read('public/assets/contact-centre.js');assert.doesNotMatch(source,/createClient\s*\(|sb_secret_|service_role/);
