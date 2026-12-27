@@ -24,7 +24,7 @@
 <script src="modules/phasmophobia/module.js?rev=liens-meme-onglet-1" defer></script>
 <script src="modules/phasmophobia/journal-bridge.js?v=20261115.2" defer></script>
 <script src="modules/phasmophobia/news.js?v=relief-news-1" defer></script>
-<script src="assets/site-auth.js?rev=compte-clic-1" defer></script>
+<script src="assets/site-auth.js?rev=verification-1" defer></script>
 <link rel="stylesheet" href="assets/daily-pass.css?v=pass-serie-1">
 
 <script src="modules/phasmophobia/news-access.js?rev=supabase-vps-1" defer></script>
@@ -58,9 +58,9 @@
 <script src="modules/dcg/portal-stock.js?rev=20261110-dcg-stocks-1" defer></script>
 <script src="modules/dcg/portal-live.js?rev=live-focus-1" defer></script>
 <script src="modules/dcg/common.js?rev=portail-viewer-2" defer></script>
-<script src="modules/dcg/portal.js?rev=stats-compte-1" defer></script>
+<script src="modules/dcg/portal.js?rev=verification-1" defer></script>
 <script src="assets/app.js?rev=relief-mes-dcg-1" defer></script>
-<script src="assets/contact-centre.js?rev=notifications-fondu-1" data-contact-host="site" data-contact-admin-page="admin/access-center.html" defer></script>
+<script src="assets/contact-centre.js?rev=verification-1" data-contact-host="site" data-contact-admin-page="admin/access-center.html" defer></script>
 <link rel="stylesheet" href="assets/paypal-support.css?rev=soutien-retour-1">
 <script defer src="assets/paypal-support.js?rev=soutien-retour-1"></script>
 </head>
@@ -143,9 +143,11 @@
         <button id="site-account-signin" class="site-account-action" type="button">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 4h7v16h-7M3 12h13m-5-5 5 5-5 5"/></svg> Connexion Twitch
         </button>
-        <button id="site-account-signout" class="site-account-action" type="button" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4H4v16h7M9 12h12m-5-5 5 5-5 5"/></svg> Se déconnecter
+        <button id="site-account-retry" class="site-account-action" type="button" hidden>Réessayer la vérification</button>
+        <button id="site-account-signout" class="site-account-action" type="button" hidden title="Les sessions indépendantes du jeu restent ouvertes">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4H4v16h7M9 12h12m-5-5 5 5-5 5"/></svg> Déconnecter cette session
         </button>
+        <button id="site-account-signout-all" class="site-account-action" type="button" hidden>Déconnecter partout</button>
       </div>
       <p id="site-account-note" class="site-account-note" role="status" hidden></p>
     </div>
