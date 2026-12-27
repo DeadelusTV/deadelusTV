@@ -1,3 +1,13 @@
+## Vérification du compte et déconnexion — 27 décembre 2026
+
+Le [compte du portail](../public/assets/site-auth.js) indique « Vérification en attente » si la lecture du compte échoue sur le réseau ou si le serveur répond 408, 429 ou 5xx. Les raccourcis protégés et les données de contact restent masqués. La vérification reprend après 2, 5 puis 15 secondes si la page est visible et en ligne. Elle peut aussi reprendre au retour sur la page, au retour du réseau ou par le bouton de vérification. La reprise ne rejoue aucune action de jeu. Une session absente, un refus définitif ou un autre compte invalident l’ancien affichage. Une invitation en attente de vérification garde son lien.
+
+« Déconnecter cette session » demande explicitement la portée locale à Supabase. Les onglets qui partagent cette session sont concernés. Les autres appareils et une connexion indépendante du jeu gardent leur propre session. « Déconnecter partout » requiert une confirmation et une nouvelle comparaison de la session avant la demande globale. Sur un ordinateur partagé, fermer aussi toute session indépendante ou utiliser la sortie globale. Les accès temporaires déjà émis peuvent rester valides jusqu’à leur échéance. Voir les [portées de déconnexion](https://supabase.com/docs/guides/auth/signout).
+
+Le 27 décembre, les erreurs de lecture du compte et les refus de renouvellement ont été observés à des heures différentes. Une déconnexion globale peut rendre un ancien jeton introuvable. Son rôle dans les incidents du live n’est pas établi. Aucun réglage Auth, jeton ou délai de validité modifié.
+
+Les [tests du compte](../scripts/test_site_auth_cache.cjs) couvrent notamment les erreurs temporaires, les refus définitifs, les retours tardifs, les limites de reprise, le changement de compte et les deux portées. Pour vérifier hors live, utiliser deux sessions de test indépendantes, fermer uniquement la première et observer le prochain renouvellement de la seconde. La publication sur TEST passe par la branche `developpement/tcg-attente`. En cas de retour arrière, annuler la PR du portail dans GitHub.
+
 ## Retrait du relais du badge Live — 26 décembre 2026
 
 Dans « Mes DCG », le portail demande le statut de chaque communauté à `tcg_portal` avec l’action `live` et son `dcg_id`. Si une lecture échoue, le badge de cette communauté reste masqué. Les autres communautés conservent leur propre statut.

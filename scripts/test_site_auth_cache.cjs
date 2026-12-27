@@ -207,6 +207,76 @@ for(const [service,kind] of [['phasmo_news_editors','news'],['phasmo_journal_edi
   });
 }
 
+for (const status of [500,503,408,429,0]) scenario('temporary identity error '+status+' suspends private links and recovers without logout',{rights:all,contact:true},async p=>{
+  await p.api.refresh();await tick();
+  const exits=[];p.w.addEventListener('deadelustv:auth-change',e=>{if(!e.detail.authenticated)exits.push(1);});
+  p.handlers.user=()=>({error:{status}});
+  await p.api.refresh();
+  assert.equal(p.api.verificationPending,true);
+  assert.equal(p.api.userId,null);
+  assert.match(p.$('site-account-status').textContent,/Vérification en attente/);
+  assert.equal(p.$('site-account-signin').hidden,true);
+  assert.equal(p.$('site-account-retry').hidden,false);
+  for(const k of ['news','journal','crew'])assert.equal(visible(p,k),false);
+  assert.equal(p.w.document.querySelector('[data-contact-mine-open]').hidden,true);
+  delete p.handlers.user;
+  await p.advance(2000);
+  assert.equal(p.api.verificationPending,false);
+  assert.equal(p.api.userId,'alice');
+  assert.ok(visible(p,'news'));
+  assert.equal(p.$('site-account-retry').hidden,true);
+  assert.deepEqual(exits,[]);
+});
+
+scenario('temporary error at startup has a bounded retry budget and manual recovery',{},async p=>{
+  p.handlers.user=async()=>{throw new TypeError('network')};
+  await p.api.refresh();await p.advance(90000);
+  assert.equal(count(p,'user'),4);
+  assert.equal(p.api.verificationPending,true);
+  delete p.handlers.user;p.$('site-account-retry').click();await tick();
+  assert.equal(p.api.userId,'alice');
+  await p.advance(60000);assert.equal(count(p,'user'),5);
+});
+
+scenario('pending identity cannot revive a previous account or a signed out session',{rights:all},async p=>{
+  await p.api.refresh();p.handlers.user=()=>({error:{status:500}});await p.api.refresh();
+  const stale=deferred();p.handlers.user=()=>stale.promise;
+  const retry=p.api.refresh();await tick();p.rights({});delete p.handlers.user;
+  p.change('bob');await p.advance(0);
+  stale.resolve({data:{user:{id:'alice'}}});await retry;
+  assert.equal(p.api.userId,'bob');assert.equal(visible(p,'news'),false);
+  p.handlers.user=()=>({error:{status:500}});await p.api.refresh();
+  await p.api.signOut();const n=count(p,'user');await p.advance(60000);
+  assert.equal(count(p,'user'),n);assert.equal(p.api.userId,null);assert.equal(p.api.verificationPending,false);
+});
+
+for (const [status,code] of [[401,'bad_jwt'],[403,'forbidden'],[400,'refresh_token_not_found']])
+scenario('definitive refusal '+status+' offers sign-in without a retry',{},async p=>{
+  await p.api.refresh();
+  p.handlers.user=()=>({error:{status,code}});await p.api.refresh();
+  await p.advance(30000);assert.equal(count(p,'user'),2);
+  assert.equal(p.api.verificationPending,false);assert.equal(p.api.userId,null);
+  assert.equal(p.$('site-account-signin').hidden,false);
+});
+
+for(const scope of ['local','global']) scenario('portal signout scope '+scope+' is explicit',{},async p=>{
+  await p.api.refresh();
+  const calls=[];p.client.auth.signOut=async options=>{calls.push(options.scope);return {error:null};};
+  p.w.confirm=()=>false;
+  const all=p.$('site-account-signout-all');assert.equal(all.hidden,false);
+  all.click();await tick();assert.deepEqual(calls,[]);assert.equal(p.api.userId,'alice');
+  p.w.confirm=()=>true;
+  (scope==='global'?all:p.$('site-account-signout')).click();await tick();
+  assert.deepEqual(calls,[scope]);assert.equal(p.api.userId,null);
+});
+
+scenario('a new account cannot inherit an old global signout confirmation',{},async p=>{
+  await p.api.refresh();p.w.confirm=()=>true;
+  const calls=[];p.client.auth.signOut=async options=>{calls.push(options.scope);return {error:null};};
+  p.silentChange('bob');await p.api.signOut('global');
+  assert.deepEqual(calls,[]);assert.equal(p.api.userId,'bob');
+});
+
 scenario('network outage after expiry invalidates identity and all display permissions',{rights:all,contact:true},async p=>{
   await p.api.refresh();await tick();p.openNews();await tick();
   p.handlers.user=async()=>{throw Error('offline');};await p.advance(60000);
