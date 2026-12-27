@@ -1,3 +1,7 @@
+## Compte du portail et déconnexion — 27 décembre 2026
+
+Le [contrôle de session](dcg-portal-structure.md#vérification-du-compte-et-déconnexion--27-décembre-2026) distingue une panne temporaire d’une session refusée. La déconnexion habituelle ferme la session courante. Une confirmation protège la fermeture sur tous les appareils. Essais locaux avec des comptes fictifs. L’origine des trois refus de renouvellement du 27 reste inconnue.
+
 ## Badge Live du portail TEST — 26 décembre 2026
 
 Le [retrait de l’ancien relais](dcg-portal-structure.md#retrait-du-relais-du-badge-live--26-décembre-2026) est testé en local. Les 273 tests du portail réussissent, dont la vérification des badges sur deux DCG quand une des lectures échoue. La lecture par DCG et le lecteur Twitch du site restent indépendants. Publication et vérification sur TEST à venir.

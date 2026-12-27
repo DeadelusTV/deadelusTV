@@ -140,6 +140,7 @@
  }
  function clearIdentity(){epoch++;accessRun++;panelRun++;actor=null;client=null;caps=null;identityReady=false;savedAdminState=null;if(embeddedRoot)embeddedRoot.replaceChildren();state=fresh();if(embeddedRoot&&!dialog.open)state.mode='admin';paintAccess();if(visible())paint();}
  async function sync(){
+  if(host==='site'&&window.DEADELUSTV_AUTH?.verificationPending){clearIdentity();return;}
   const n=++accessRun,e=epoch,priorActor=actor;
   try{
    const c=host==='site'?await window.DEADELUSTV_AUTH?.getClient():window.TCGAuth?.client;
@@ -247,6 +248,7 @@
  dialog.addEventListener('close',()=>{panelRun++;state.error='';if(embeddedRoot?.isConnected&&savedAdminState){state=savedAdminState;savedAdminState=null;paint();}if(trigger?.isConnected)trigger.focus();});
  document.addEventListener('click',e=>{const el=e.target.closest('[data-contact-open],[data-contact-mine-open],[data-contact-admin-open]');if(!el)return;e.preventDefault();open(el.hasAttribute('data-contact-admin-open')?'admin':el.hasAttribute('data-contact-mine-open')?'mine':'new',{area:el.dataset.contactArea,topic:el.dataset.contactTopic,deletion:el.hasAttribute('data-contact-deletion'),unread:el.hasAttribute('data-contact-unread-only'),updates:el.hasAttribute('data-contact-updates')});});
  window.addEventListener(host==='site'?'deadelustv:auth-change':'tcg:auth-change',()=>{clearIdentity();void sync();});
+ if(host==='site')window.addEventListener('deadelustv:verification-pending',clearIdentity);
  window.addEventListener('focus',()=>{if(actor)void sync();});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actor)void sync();});
  setInterval(()=>{if(actor&&!document.hidden)void sync();},45000);
  function route(){const h=location.hash.replace(/^#\/?/,'');if(h==='mes-demandes')open('mine');else if(h==='contact')open();else if(h==='administration')open('admin');}

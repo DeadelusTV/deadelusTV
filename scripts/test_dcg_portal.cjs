@@ -906,7 +906,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
- const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'dcg-renew-1','portal-client':'navigation-03','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'portail-viewer-2','portal-live':'live-focus-1',portal:'stats-compte-1'};
+ const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'dcg-renew-1','portal-client':'navigation-03','dcg-xp-pass':'deconnexion-dcg-1',profile:'supporter-scope-1',common:'portail-viewer-2','portal-live':'live-focus-1',portal:'verification-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -1144,12 +1144,28 @@ test('a delayed owner lookup cannot grant the owner action to the next Twitch ac
  } finally { s.close(); }
 });
 
+test('a verification outage on an invitation preserves its link without demanding Twitch login',async()=>{
+ const hash='#tcg/rejoindre/'+codes.a;
+ let recovered=false;
+ const s=page({hash,getUser:async()=>recovered
+  ?{data:{user:{id:ids.shared}},error:null}
+  :{data:{user:null},error:{status:500}}});
+ try{
+  const root=s.d.querySelector('#dcg-portal-root');
+  await until(()=>root.querySelector('[data-portal-verify]'));
+  assert.equal(root.querySelector('[data-portal-login]'),null);
+  assert.equal(s.w.location.hash,hash);assert.equal(s.signed,0);
+  recovered=true;root.querySelector('[data-portal-verify]').click();
+  await until(()=>s.navigations.length===1);assert.equal(s.signed,0);
+ }finally{s.close();}
+});
+
 test('a stale portal session asks to reconnect and preserves the invitation',async()=>{
  const hash='#tcg/rejoindre/'+codes.a;
  let verified=false;
  const s=page({hash,getUser:async()=>verified
   ?{data:{user:{id:ids.shared}},error:null}
-  :{data:{user:null},error:Error('Session expirée')}});
+  :{data:{user:null},error:Object.assign(Error('Session expirée'),{status:401})}});
  try{
   await until(()=>s.d.querySelector('#dcg-portal-root [data-portal-login]'));
   const root=s.d.querySelector('#dcg-portal-root');
@@ -1175,7 +1191,7 @@ test('an invitation continues only with the same verified viewer as on the porta
   const hash='#tcg/rejoindre/'+codes.a;
   const s=page({memberships:[],hash,getUser:async()=>viewer
    ?{data:{user:{id:viewer}},error:null}
-   :{data:{user:null},error:Error('Session expirée')}});
+   :{data:{user:null},error:Object.assign(Error('Session expirée'),{status:401})}});
   try{
    const root=s.d.querySelector('#dcg-portal-root');
    await until(()=>root.querySelector('[data-portal-invitation-continue]'));

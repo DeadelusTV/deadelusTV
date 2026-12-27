@@ -9,6 +9,8 @@
   const menu = document.getElementById('site-account-menu');
   const signin = document.getElementById('site-account-signin');
   const signout = document.getElementById('site-account-signout');
+  const signoutAll = document.getElementById('site-account-signout-all');
+  const retryCheck = document.getElementById('site-account-retry');
   const status = document.getElementById('site-account-status');
   const note = document.getElementById('site-account-note');
   const newsLink = document.getElementById('site-account-news-link');
@@ -22,6 +24,7 @@
   const RETURN_KEY = 'deadelustv.site.oauth-return.v1';
   let client = null, sdkPromise = null, clientPromise = null, requestNumber = 0;
   let lastIdentity = null;
+  let verificationPending = false, verificationTimer, verificationAttempt = 0;
   let providerToken = null, crewCache = null;
   const DISPLAY_TTL = 60000, CHECK_TIMEOUT = 15000;
   let authGeneration = 0, signingOut = false;
@@ -50,7 +53,15 @@
   function notifyPermissions() {
     window.dispatchEvent(new CustomEvent('deadelustv:permissions-change', {detail: displayPermissions()}));
   }
+  function stopVerification() {
+    clearTimeout(verificationTimer);
+    verificationAttempt = 0;
+    if (verificationPending) showNote('');
+    verificationPending = false;
+    if (retryCheck) retryCheck.hidden = true;
+  }
   function invalidateSession(forceAuthEvent = false) {
+    stopVerification();
     ++authGeneration; ++requestNumber;
     providerToken = null; sessionKey = null; sessionAccessToken = null; sessionExpires = Infinity;
     crewCache = null; crewFlights.clear(); display = null;
@@ -59,7 +70,7 @@
   }
   function captureSession(event, session) {
     if (event === 'SIGNED_OUT' || !usableSession(session)) {
-      if (sessionKey || lastIdentity || event === 'SIGNED_OUT') invalidateSession();
+      if (sessionKey || lastIdentity || verificationPending || event === 'SIGNED_OUT') invalidateSession();
       return null;
     }
     const key = sessionScope(session);
@@ -85,13 +96,14 @@
       timer = setTimeout(() => reject(new Error('verification_timeout')), Math.max(0, timeout));
     })]).finally(() => clearTimeout(timer));
   }
-  async function getCrewAccess({action='status', legacyToken=null, force=false}={}) {
+  async function getCrewAccess({action='status', legacyToken=null, force=false, expectedSession=null}={}) {
     if(signingOut && action!=='revoke')return {role:null};
     const startGeneration = authGeneration;
     const auth = await getClient();
     const {data,error} = await auth.auth.getSession();
     if(error)throw error;
     if(startGeneration!==authGeneration)throw new Error('session_changed');
+    if(expectedSession && sessionScope(data?.session)!==expectedSession)throw new Error('session_changed');
     const session=captureSession('READ', data?.session);
     if(!session)return {role:null};
     if(signingOut && action!=='revoke')return {role:null};
@@ -262,11 +274,49 @@
     status.textContent = 'Non connecté';
     signin.hidden = false;
     signout.hidden = true;
+    if (signoutAll) signoutAll.hidden = true;
     newsLink.hidden = true;
     journalLink.hidden = true;
     crewLink.hidden = true;
     renderTools(false);
     toggle.title = 'Compte · non connecté';
+  }
+  // Ne jamais annoncer une sortie sur un échec réseau. Les droits affichés
+  // et les résultats encore en vol sont suspendus jusqu'au contrôle suivant.
+  function pauseVerification() {
+    clearTimeout(verificationTimer);
+    ++authGeneration;
+    verificationPending = true;
+    crewCache = display = null;
+    crewFlights.clear();
+    clearTimeout(displayTimer); clearTimeout(crewTimer); clearTimeout(staleTimer);
+    resetAccountAvatar();
+    status.textContent = 'Vérification en attente';
+    toggle.title = 'Compte · vérification en attente';
+    signin.hidden = true;
+    signout.hidden = !sessionKey;
+    if (signoutAll) signoutAll.hidden = true;
+    if (retryCheck) retryCheck.hidden = false;
+    newsLink.hidden = journalLink.hidden = crewLink.hidden = true;
+    renderTools(false);
+    notifyPermissions();
+    window.dispatchEvent(new CustomEvent('deadelustv:verification-pending'));
+    const delay = [2000, 5000, 15000][verificationAttempt];
+    showNote(delay ? 'Connexion momentanément indisponible. Nouvelle vérification automatique.'
+      : 'Connexion indisponible. Réessaie quand le réseau est rétabli.');
+    if (delay && document.visibilityState !== 'hidden' && window.navigator?.onLine !== false) {
+      verificationAttempt++;
+      verificationTimer = setTimeout(resumeVerification, delay);
+    }
+  }
+  function resumeVerification() {
+    if (verificationPending && !signingOut && document.visibilityState !== 'hidden' && window.navigator?.onLine !== false)
+      void refresh();
+  }
+  function temporaryFailure(error) {
+    const status = Number(error?.status);
+    return error?.name !== 'AuthSessionMissingError' && error?.code !== 'session_not_found' &&
+      error?.code !== 'refresh_token_not_found' && (!status || status >= 500 || status === 408 || status === 429);
   }
   function notifyAuth(userId, force = false) {
     if (lastIdentity === userId && !force) return;
@@ -500,6 +550,7 @@
   function refresh() {
     if (signingOut) return Promise.resolve(displayPermissions());
     if (displayFlight?.generation === authGeneration) return displayFlight.promise;
+    clearTimeout(verificationTimer);
     const flight = {generation:authGeneration};
     displayFlight = flight;
     flight.promise = refreshDisplay(flight).finally(() => {
@@ -532,27 +583,34 @@
       // Si getSession découvre un autre compte, les anciennes réponses sont
       // invalidées avant de reprendre cette vérification dans sa nouvelle portée.
       request = requestNumber; flight.generation = authGeneration;
-      if (!session) { setAnonymous(); notifyAuth(null); return displayPermissions(); }
+      if (!session) { stopVerification(); setAnonymous(); notifyAuth(null); return displayPermissions(); }
       const {data, error} = await wait(auth.auth.getUser());
       if (!current()) return displayPermissions();
+      if (error && temporaryFailure(error)) {
+        pauseVerification();
+        return displayPermissions();
+      }
       if (error || !data?.user || data.user.id !== session.user.id) {
         invalidateSession();
-        if (error) showNote('Connexion indisponible pour le moment.');
+        if (error) showNote('Vérifie ton compte en te reconnectant à Twitch.');
         return displayPermissions();
       }
       const user = data.user;
+      const resumed = verificationPending;
+      stopVerification();
       const username = String(user.user_metadata?.preferred_username ||
         user.user_metadata?.user_name || user.user_metadata?.name || '').slice(0, 60);
       status.textContent = username ? 'Connecté · ' + username : 'Compte Twitch connecté';
       signin.hidden = true;
       signout.hidden = false;
+      if (signoutAll) signoutAll.hidden = false;
       paintAccountAvatar(toggle, user, username || 'Mon compte', 'site-account-avatar');
       toggle.classList.add('has-account-avatar');
       if (!display || display.scope !== sessionKey)
         display = {scope:sessionKey, userId:user.id, news:false, journal:false, crew:null, validUntil:{}, crewNeedsRefresh:false};
       display.expiresAt = Date.now() + DISPLAY_TTL;
       scheduleDisplayExpiry();
-      notifyAuth(user.id);
+      notifyAuth(user.id, resumed);
       const failures = [];
       async function check(name, operation, fallback, message) {
         let value;
@@ -574,10 +632,10 @@
       if (display.crew?.notice === 'twitch_reconnect_required' && !display.crew.role)
         failures.push('Reconnecte Twitch pour vérifier ton accès Crew.');
       showNote(failures.join(' '));
-    } catch {
+    } catch (error) {
       if (current()) {
-        invalidateSession();
-        showNote('Connexion indisponible pour le moment.');
+        if (temporaryFailure(error)) pauseVerification();
+        else invalidateSession();
       }
     }
     return displayPermissions();
@@ -616,15 +674,24 @@
       signin.disabled = false;
     }
   }
-  async function signOut() {
+  async function signOut(scope = 'local') {
+    if (signingOut) return;
+    const everywhere = scope === 'global', expectedSession = sessionKey;
+    if (everywhere && (!expectedSession || verificationPending || !lastIdentity)) return;
+    if (everywhere && !window.confirm('Déconnecter ce compte du portail et du jeu sur tous les navigateurs et appareils ?')) return;
     signout.disabled = true;
+    if (signoutAll) signoutAll.disabled = true;
     signingOut = true;
     invalidateSession(true);
     showNote('');
     try {
       const auth = await getClient();
-      try { await getCrewAccess({action:'revoke'}); } catch { /* Bail Crew borné à 5 minutes. */ }
-      const { error } = await auth.auth.signOut();
+      try { await getCrewAccess({action:'revoke',expectedSession}); } catch { /* Bail Crew borné à 5 minutes. */ }
+      if (expectedSession) {
+        const latest = await auth.auth.getSession();
+        if (latest.error || sessionScope(latest.data?.session) !== expectedSession) throw Error('session_changed');
+      }
+      const { error } = await auth.auth.signOut({scope: everywhere ? 'global' : 'local'});
       invalidateSession();
       if (error) throw error;
       setAnonymous();
@@ -635,6 +702,7 @@
       showNote('Déconnexion impossible. Réessaie.');
     } finally {
       signingOut=false;signout.disabled = false;
+      if (signoutAll) signoutAll.disabled = false;
     }
   }
 
@@ -692,7 +760,10 @@
     setOpen(false);
   });
   signin.addEventListener('click', () => void signIn());
-  signout.addEventListener('click', signOut);
+  signout.addEventListener('click', () => void signOut());
+  signoutAll?.addEventListener('click', () => void signOut('global'));
+  retryCheck?.addEventListener('click', () => { verificationAttempt = 0; void refresh(); });
+  window.addEventListener?.('online', resumeVerification);
   document.addEventListener('click', event => {
     if (!root.contains(event.target)) setOpen(false);
   });
@@ -708,6 +779,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (sessionKey && sessionExpires <= Date.now()) invalidateSession();
+    if (verificationPending) return resumeVerification();
     if (display) paintPermissions();
     scheduleDisplayExpiry();
     if (sessionKey && displayIsVisible()) void ensureDisplayPermissions();
@@ -720,7 +792,7 @@
   let savedSession = false;
   try { savedSession = Boolean(localStorage.getItem('sb-supabase-auth-token')); } catch { /* Stockage indisponible. */ }
   if (authQuery.get('crew_auth') !== '1' && (returning || authQuery.has('code') || savedSession)) refresh();
-  window.DEADELUSTV_AUTH = Object.freeze({ get userId() { return lastIdentity; }, get signingOut() { return signingOut; }, get displayPermissions() { return displayPermissions(); }, getClient, refresh, ensureDisplayPermissions, updateDisplayVisibility: scheduleDisplayExpiry, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
+  window.DEADELUSTV_AUTH = Object.freeze({ get userId() { return verificationPending ? null : lastIdentity; }, get verificationPending() { return verificationPending; }, get signingOut() { return signingOut; }, get displayPermissions() { return displayPermissions(); }, getClient, refresh, ensureDisplayPermissions, updateDisplayVisibility: scheduleDisplayExpiry, signIn, signOut, getCrewAccess, canManageNews, canManageJournal });
 })();
 
 

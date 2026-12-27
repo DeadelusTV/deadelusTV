@@ -314,6 +314,7 @@
     const owner=Boolean(view?.userId&&view.ownerSpace);
     const tag=resume||owner?'ACCÈS AU DCG':'INVITATION VIEWER',verb=resume||owner?'Ouvrir':'Rejoindre';
     if(view?.loading)return heading(tag,verb+' un DCG')+'<p role="status">'+(resume?'Vérification du lien…':'Vérification de l’invitation…')+'</p>';
+    if(view?.unverified)return heading(tag,verb+' un DCG')+'<p role="status">Vérification du compte momentanément indisponible.</p><button type="button" class="button-primary" data-portal-verify>Réessayer</button>';
     if(resume&&view?.loginRequired)return heading(tag,'Ouvrir un DCG')+'<button type="button" class="button-primary" data-portal-login>Connexion à Twitch</button>';
     if(!view?.data)return heading(tag,resume?'Lien indisponible':'Invitation indisponible')+'<p>'+(resume?'Ce lien ne correspond à aucun DCG disponible.':'Ce lien ne donne accès à aucune inscription.')+'</p><a class="button-outline" href="#tcg">Retour au portail</a>';
     const h=heading(tag,verb+' '+esc(view.data.display_name));
@@ -345,9 +346,14 @@
         data=matches.length===1?matches[0]:null;
       }
       if(!legacy&&(!uuid(data?.dcg_id)||typeof data.display_name!=='string'||typeof data.registration_open!=='boolean'||entry.dcg&&data.dcg_id!==entry.dcg))throw Error('Invitation invalide');
-      const session=await client.auth.getSession().catch(()=>null);
+      const session=await client.auth.getSession().catch(error=>({error}));
       const sessionUserId=session?.data?.session?.user?.id;
-      const verified=uuid(sessionUserId)&&!session.error?await client.auth.getUser().catch(()=>null):null;
+      const verified=uuid(sessionUserId)&&!session.error?await client.auth.getUser().catch(error=>({error})):null;
+      const failure=session?.error||verified?.error;
+      if(failure&&failure.name!=='AuthSessionMissingError'&&(!failure.status||failure.status>=500||[408,429].includes(failure.status))){
+        view.unverified=true;
+        throw Error('Vérification indisponible');
+      }
       const userId=verified&&!verified.error&&verified.data?.user?.id===sessionUserId?sessionUserId:null;
       if(run!==generation||!openingPage())return;
       // Appartenance vérifiée pour cet utilisateur, jamais déduite du lien.
@@ -509,7 +515,7 @@
     const status = root.querySelector('#dcg-rules-login-status');
     if (!status) return;
     status.toggleAttribute('data-connected', connected);
-    status.textContent = connected ? 'Connecté' : 'Non connecté';
+    status.textContent = window.DEADELUSTV_AUTH?.verificationPending ? 'Vérification en attente' : connected ? 'Connecté' : 'Non connecté';
   }
   async function readRulesLogin(run) {
     const auth = window.DEADELUSTV_AUTH;
@@ -698,7 +704,12 @@
       if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       event.preventDefault();void enterStreamer();
     }
-    if(event.target.closest('[data-portal-login]'))void window.DEADELUSTV_AUTH?.signIn();
+    if(event.target.closest('[data-portal-verify]'))reloadInvitation();
+    if(event.target.closest('[data-portal-login]')){
+      const auth=window.DEADELUSTV_AUTH;
+      if(auth?.verificationPending)void auth.refresh();
+      else void auth?.signIn();
+    }
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();
   });
@@ -708,6 +719,9 @@
     if (currentPage === 'accueil' || root.querySelector('[data-portal-search-dialog][open]')) {
       void loadDiscovery();
     }
+  });
+  window.addEventListener('deadelustv:verification-pending',()=>{
+    if(currentPage==='regles')paintRulesLogin(false);
   });
   window.addEventListener('deadelustv:auth-change',event=>{signedInHint=event.detail?.authenticated===true;
     if(currentPage==='regles'){
