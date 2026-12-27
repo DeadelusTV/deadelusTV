@@ -1,3 +1,35 @@
+## Portail DCG — finitions du lot 04 du 27 décembre 2026
+
+**Lot 04 validé par l’utilisatrice le 27 décembre 2026 avec la barre sociale compacte sur mobile. Intégration autorisée pour TEST.** L’accès streamer du Viewer connecté se trouve dans « Mon compte ». Le propriétaire retrouve la préparation depuis « Mes DCG » avant le lancement. L’accueil, les statistiques, l’XP et les collections distinguent les données absentes des erreurs. Le joueur peut reprendre sa recherche quand les inscriptions sont fermées. Les échanges nécessitent une carte disponible. Les portefeuilles restent séparés.
+
+Les titres du portail DCG perdent leur point final. Les textes du Pass, les exemplaires des constellations et l’aide pour les liens de capture ou de vidéo ont été revus. La FAQ et les encarts de soutien ne présentent plus une page de remerciements indisponible comme un avantage acquis. La phrase personnelle de Deadelus conserve sa formulation avec le sigle DCG. Les CGU et CGV restent confiées à Deadelus.
+
+Dans « Mon compte », la case « Autoriser les effets visuels de mon soutien » est cochée par défaut. Un joueur qui a choisi de masquer les effets retrouve la case décochée à la réouverture du profil. La commande de visibilité du relais et le correctif SQL qui lit ce choix sont préparés séparément dans TCG. Aucun paiement, abonnement, droit ni bonus modifié. Avant une éventuelle publication du portail, vérifier la compatibilité du relais et de la lecture côté jeu, ainsi que l’ouverture de `#/constellation` avec compatibilité `#/catalogue`.
+
+Les 301 tests du portail passent. Les essais Chrome avec profils fictifs couvrent les largeurs de 320 à 1 440 px et un zoom simulé. Sur le portail DCG, les cinq raccourcis tiennent désormais sur une ligne de 66 px jusqu’à 900 px de large, hors marge de sécurité du téléphone. La barre latérale sur ordinateur et les autres univers gardent leur présentation. Pas de modification de la frise, du retrait des récompenses, des statistiques ou des créations graphiques.
+
+**Préparation de TEST.** Simulation locale avec [la correction de vérification des sessions du portail nº 175](https://github.com/DeadelusTV/deadelusTV/pull/175) et [la déconnexion ciblée du jeu nº 530](https://github.com/DeadelusTV/TCG/pull/530). Après résolution dans les copies d’essai, 315 tests passent côté portail et 624 côté jeu. Le jeu conserve les 17 cas ignorés et les 5 échecs de fusion déjà observés. Les résolutions ont été reprises sur les branches dédiées. Préserver les travaux boutique sur `public/game.js` et `public/index.html`. La préférence de visibilité dépend du correctif SQL testé en local et du relais du jeu. L’utilisatrice a autorisé la publication via GitHub sur TEST ainsi que le seul correctif SQL de visibilité. Le site officiel reste hors périmètre.
+
+## Portail DCG — règles et FAQ du 27 décembre 2026
+
+**Lot 02 développé en local.** La première carte propose la connexion Twitch ou le retour à « Mes DCG » selon la session. Les quatre cartes après « Connexion » ouvrent la recherche de streamers. « Ta propre carte » mène au profil du membre dans le DCG choisi. Les nouveaux joueurs passent toujours par le règlement. Avant lancement, le Viewer peut ouvrir son profil et le propriétaire conserve la préparation du DCG.
+
+**Lot 03 développé en local pour les points validés.** La FAQ distingue les boosters automatiques, la présence Twitch et les drops manuels. Les quotas dépendent du DCG. Seul le Sub de la chaîne qui distribue le drop donne droit à son multiplicateur. Le soutien PayPal de 1 € par mois ou le Sub de DeadelusTV double les récompenses du Connexion Pass commun aux DCG éligibles, du jour 1 au jour 10, dans la limite de ×2. La journée commence à 2 h, heure de Paris. La carte Viewer reste facultative.
+
+La FAQ compte huit rubriques. Les explications validées sur les Alkahests et les collections communes précisent la dissolution définitive, le paiement avec un seul portefeuille et les échanges à rareté égale. Le prix de 100 Alkahests sert uniquement d’exemple. « Connexion Pass » ouvre le détail dans « Mon compte » et « Collections communes » ouvre la rubrique du portail dans le même onglet.
+
+Les 293 tests locaux passent. Contrôles dans Chrome avec des comptes fictifs, de 320 à 1 440 px. Les deux nouveaux liens et le retour à la FAQ ont été vérifiés à la souris et au clavier. Lots 02 et 03 validés par l’utilisatrice le 27 décembre 2026 sur les aperçus locaux. Prochaine étape, le lot 04 consacré aux finitions et à la cohérence du portail. La phrase sur les combats et les nouveautés est conservée. Aucun changement de paiement, de base de données ou de texte juridique. Aucun commit ni déploiement sur TEST.
+
+## Portail DCG — audit du 27 décembre 2026
+
+**Lot 01 terminé.** Les dix ressources contrôlées sur TEST correspondent à [la version 511c1a6](https://github.com/DeadelusTV/deadelusTV/commit/511c1a667ddf03e370a7df70818b2d9fc813b984). Les 246 tests ciblés réussissent. Les essais locaux dans Chrome à 320, 390, 768 et 1 440 px utilisent des comptes fictifs. L’audit ne modifie ni le portail ni les textes juridiques.
+
+- **Lot 02 à développer.** Relier les cinq cartes à la bonne étape selon le compte, les adhésions et le lancement. Avant lancement, le bouton « Ouvrir mon profil » d’un Viewer déjà inscrit demande les boosters. Préserver le règlement, les confirmations et la navigation dans le même onglet.
+- **Lot 03 à rédiger.** Distinguer les trois sources de boosters et le Connexion Pass. PayPal ne double pas les drops. Le quota de trois indiqué dans la FAQ est obsolète. Le [modèle de référence](https://github.com/DeadelusTV/TCG/blob/62bbbb29418fdfdcc3169d321711e315dbf0fb96/supabase/migrations/20261218225826_manual_drop_first_immediate.sql) reste configurable par DCG.
+- **Lot 04 à préparer.** Clarifier les états sans DCG, les erreurs de lecture, les échanges sans carte et les liens vers captures ou vidéos dans Contact. Coordonner avec TCG la compatibilité des adresses Catalogue et Constellation et le formulaire du jeu.
+
+Avant le soutien payant, faire valider les CGV et clarifier la visibilité du pseudo dans les remerciements, annoncée avec accord dans la fenêtre et par défaut dans la notice de confidentialité. Restent à vérifier en conditions réelles les nouvelles adhésions, les compteurs et les gains multi-DCG, les transitions du badge Live et les paiements.
+
 ## Compte du portail et déconnexion — 27 décembre 2026
 
 Le [contrôle de session](dcg-portal-structure.md#vérification-du-compte-et-déconnexion--27-décembre-2026) distingue une panne temporaire d’une session refusée. La déconnexion habituelle ferme la session courante. Une confirmation protège la fermeture sur tous les appareils. Essais locaux avec des comptes fictifs. L’origine des trois refus de renouvellement du 27 reste inconnue.

@@ -85,7 +85,7 @@
    if(name==='tcg_portal_discovery'){const r=await raw.rpc('tcg_portal_directory');if(r.error||!Array.isArray(r.data))throw r.error||Error('Annuaire indisponible');return{data:await directorySpaces(r.data,'rejoindre'),error:null};}
    if(name==='tcg_my_portal_stats')return own(async actor=>{const r=await raw.rpc('tcg_portal_stats');if(r.error||r.data?.actor_id!==actor)throw r.error||Error('Statistiques invalides');return r;});
    if(['dcg_my_xp','dcg_claim_general_xp','tcg_daily_pass_status'].includes(name)){
-    const all=await own(memberRows);if(!all.length)throw Error('Rejoins un DCG pour accéder à cette progression');
+    const all=await own(memberRows);if(!all.length)throw Object.assign(Error('Rejoins un DCG pour accéder à cette progression'),{code:'no_membership'});
     return{data:await portal(name==='dcg_my_xp'?'general_xp':name==='dcg_claim_general_xp'?'claim_general_xp':'pass_status',{dcg_id:all[0].dcg_id,...(name==='dcg_claim_general_xp'?{level:args.p_level}:{})}),error:null};
    }
    throw Error('Lecture centrale historique interdite');

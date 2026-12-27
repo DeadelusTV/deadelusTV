@@ -1,5 +1,49 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict');const{page,ids,codes,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 const formSubmit=(s,f)=>f.dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));
+
+test('empty, not launched and failed common wallets never leave an empty selector or a loading message',async()=>{
+ for(const scenario of ['empty','preparation','error']){
+  const s=page({hash:'#tcg/collections-communes',memberships:scenario==='empty'?[]:[{dcg_id:ids.a,display_name:'Test',broadcaster_id:'123',launched:false}],
+   rpc:(n,a,normal)=>scenario==='error'&&n==='tcg_common'?{error:Error('offline')}:normal(n,a)})
+  try{
+   await until(()=>s.d.querySelector('[data-common-purchase]'))
+   const root=s.d.querySelector('[data-common-root]')
+   assert.equal(root.querySelector('select[name="dcg"]'),null)
+   assert.doesNotMatch(root.textContent,/Lecture du solde|Les soldes des DCG restent séparés/)
+   assert.match(root.textContent,scenario==='empty'?/Rejoins un DCG/:scenario==='error'?/Impossible de charger/:/lancement/)
+   if(scenario==='error')assert.doesNotMatch(root.textContent,/Rejoins un DCG/)
+   if(scenario==='preparation')assert.ok(root.querySelector('[data-common-find]').disabled)
+  }finally{s.close()}
+ }
+})
+test('common trades exclude reserved copies, explain empty results and discard obsolete responses',async()=>{
+ const mine={id:ids.a,rarity:3,display:{name:'A',rarity_level:3}}
+ let release
+ const s=page({hash:'#tcg/collections-communes',rpc:async(n,a,normal)=>{
+  if(n==='tcg_common'&&a.p_action==='trade_options'){
+   if(a.p_payload.search==='old')await new Promise(r=>release=r)
+   return {data:{actor_id:ids.shared,items:a.p_payload.search==='zero'?[]:[{display_name:'fictif',display:{name:'B'}}]}}
+  }
+  const r=await normal(n,a)
+  if(n==='tcg_common'&&a.p_action==='state'){
+   r.data.copies=[mine,{...mine,id:ids.b}];r.data.trades=[{mine:ids.b,theirs:ids.admin}]
+  }
+  return r
+ }})
+ try{
+  await until(()=>s.d.querySelector('[data-common-find]'))
+  const form=s.d.querySelector('[data-common-trade]'),find=form.querySelector('[data-common-find]')
+  const type=v=>{form.elements.search.value=v;form.elements.search.dispatchEvent(new s.w.Event('input',{bubbles:true}))}
+  assert.equal(form.elements.mine.options.length,1)
+  type('a');assert.ok(find.disabled)
+  type('old');find.click();await until(()=>release)
+  type('zero');find.click();await until(()=>form.textContent.includes('Aucune carte disponible'))
+  release();await tick();assert.ok(form.elements.peer.disabled)
+  type('ok');find.click();await until(()=>!form.elements.peer.disabled)
+  type('new');assert.ok(form.elements.peer.disabled)
+ }finally{s.close()}
+})
+
 test('common booster links retain the booster with the wallet short code',async()=>{
  const s=page({hash:'#tcg/collections-communes',rpc:(name,args,normal)=>name==='tcg_common'&&args.p_action==='state'
   ?{data:{actor_id:ids.shared,boosters:[{wallet_dcg:ids.b,id:ids.ownerB}],copies:[],trades:[],ballots:[]},error:null}:normal(name,args)});

@@ -28,22 +28,36 @@
   const ordered = () => [...mySpaces].sort((a,b) => a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
   const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
   const searchStates=new WeakMap(),directoryStates=new WeakMap();
-  function searchResults(query=''){
+  function searchResults(query='',forCard=false){
     const term=normalize(query);
     const found=(discovery||[]).filter(space=>normalize(space.name).includes(term)).sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
-    const empty=discovery===null?discoveryStatus():'Aucun streamer ne correspond à ta recherche.';
-    return found.length?'<ul class="portal-streamer-results">'+found.map(space=>`<li><a class="portal-streamer-result" href="${esc(space.href)}" data-portal-search-result="${esc(space.id)}"><img src="${esc(space.avatar)}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer"><span>${esc(space.name)}</span><span aria-hidden="true">↗</span></a></li>`).join('')+'</ul>':'<p class="portal-search-empty" role="status">'+empty+'</p>';
+    const empty=!discovery?.length?discoveryStatus():'Aucun streamer ne correspond à ta recherche.';
+    return found.length?'<ul class="portal-streamer-results">'+found.map(space=>`<li><a class="portal-streamer-result" href="${esc(space.href)}${forCard?'/carte':''}" data-portal-search-result="${esc(space.id)}"><img src="${esc(space.avatar)}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer"><span>${esc(space.name)}${currentPage==='regles'&&space.launched===false?'<br><small>En préparation</small>':''}</span><span aria-hidden="true">↗</span></a></li>`).join('')+'</ul>':'<p class="portal-search-empty" role="status">'+empty+'</p>';
   }
-  const searchDialog=()=>`<dialog class="portal-streamer-search" data-portal-search-dialog aria-labelledby="dcg-search-title" aria-describedby="dcg-search-description"><div class="portal-streamer-search-heading"><h2 id="dcg-search-title">Rechercher un streamer</h2><button class="portal-streamer-search-close" type="button" data-portal-search-close aria-label="Fermer la recherche">×</button></div><p id="dcg-search-description">Retrouve les DCG de l’annuaire public dont les inscriptions sont ouvertes.</p><form class="portal-search" role="search" data-portal-search-form><label for="dcg-search">Nom du streamer</label><input id="dcg-search" type="search" maxlength="80" autocomplete="off" placeholder="Rechercher un streamer…" data-portal-search autofocus></form><div class="portal-streamer-search-results" data-portal-search-results aria-live="polite" aria-relevant="additions text">${searchResults()}</div></dialog>`;
-  function openSearch(trigger){const dialog=root.querySelector('[data-portal-search-dialog]');if(!dialog||dialog.open)return;searchStates.set(dialog,{trigger,restore:true});dialog.showModal();void loadDiscovery();const field=root.querySelector('[data-portal-search]');if(field){updateSearch(field);field.focus();}}
+  const searchDialog=()=>`<dialog class="portal-streamer-search" data-portal-search-dialog aria-labelledby="dcg-search-title" aria-describedby="dcg-search-description"><div class="portal-streamer-search-heading"><h2 id="dcg-search-title">Rechercher un streamer</h2><button class="portal-streamer-search-close" type="button" data-portal-search-close aria-label="Fermer la recherche">×</button></div><p id="dcg-search-description"></p><form class="portal-search" role="search" data-portal-search-form><label for="dcg-search">Nom du streamer</label><input id="dcg-search" type="search" maxlength="80" autocomplete="off" placeholder="Rechercher un streamer…" data-portal-search autofocus></form><div class="portal-streamer-search-results" data-portal-search-results aria-live="polite" aria-relevant="additions text">${searchResults()}</div></dialog>`;
+  function openSearch(trigger){
+    const dialog=root.querySelector('[data-portal-search-dialog]');
+    if(!dialog||dialog.open)return;
+    const forCard=trigger.dataset.portalRulesSearch==='carte';
+    searchStates.set(dialog,{trigger,restore:true,forCard});
+    dialog.querySelector('#dcg-search-description').textContent=forCard
+      ? 'Choisis le DCG de ta carte. Si tu n’en fais pas encore partie, tu pourras d’abord le rejoindre. Si ton DCG n’apparaît pas, retrouve-le dans « Mes DCG ».'
+      : 'Retrouve les DCG de l’annuaire public dont les inscriptions sont ouvertes.';
+    dialog.showModal();
+    void loadDiscovery();
+    const field=dialog.querySelector('[data-portal-search]');
+    updateSearch(field);
+    field.focus();
+  }
   function closeSearch(restore=true){const dialog=root.querySelector('[data-portal-search-dialog]');if(!dialog?.open)return;const saved=searchStates.get(dialog);if(saved)saved.restore=restore;dialog.close();}
   const stockMarkup=space=>'<div class="portal-space-stock" aria-live="polite"><span data-portal-stock-target="booster">Boosters : <strong data-portal-stock="booster">'+(space.launched?'…':'—')+'</strong></span><span data-portal-stock-target="alkahest">Alkahests : <strong data-portal-stock="alkahest">'+(space.launched?'…':'—')+'</strong></span></div>';
   function directory() {
     if(myLoading)return '<p class="portal-empty" role="status">Recherche de tes DCG…</p>';
-    if(!accountUser)return '<div class="portal-empty"><p>Connecte-toi avec Twitch pour retrouver les DCG où tu joues.</p><button class="button-outline" type="button" data-portal-login>Se Connecter via Twitch</button></div>';
-    if(myError)return '';
-    if(!mySpaces.length)return '<p class="portal-empty">Tu n’as pas encore rejoint de DCG. Découvre une communauté ci-dessous et rejoins celle qui te plaît.</p>';
-    return ordered().map(space => `<a class="portal-space" href="${esc(space.href)}" data-dcg="${esc(space.id)}"><div class="portal-space-face"><div class="portal-space-avatar"><img src="${esc(space.avatar)}" alt="" referrerpolicy="no-referrer" width="96" height="96"><span class="portal-space-live" data-portal-live="${esc(space.broadcasterId)}" hidden>En live</span></div><div class="portal-space-copy"><span class="portal-space-status">${esc(space.status||'')}</span><h3>${esc(space.name)}</h3><p>Ses cartes, ses moments, sa communauté.</p></div><div class="portal-space-level"${space.xpMarkup?'':' role="status" aria-label="'+esc(space.xpUnavailable?'Niveau momentanément indisponible':'Lecture de ton niveau')+'" aria-busy="'+!space.xpUnavailable+'"'}>${space.xpMarkup||'<span class="portal-space-level-placeholder" aria-hidden="true">'+(space.xpUnavailable?'—':'…')+'</span>'}</div>${stockMarkup(space)}</div></a>`).join('');
+    if(myError)return '<div class="portal-empty" role="status"><p>Impossible de charger tes DCG pour le moment.</p><button class="button-outline" type="button" data-spaces-retry>Réessayer</button></div>';
+    if(!accountUser)return '<div class="portal-empty"><p>Connecte-toi avec Twitch pour retrouver les DCG où tu joues.</p><button class="button-outline" type="button" data-portal-login>Se connecter avec Twitch</button></div>';
+    if(!mySpaces.length)return '<p class="portal-empty">Tu n’as encore aucun DCG à ton actif.</p>';
+    const destination=space=>space.launched?space.href:space.owner?window.DCGSession.href(null,'streamer',{commencer:'1'}):window.DCGSession.href(space.id,'profil',{dcgCode:space.dcgCode});
+    return ordered().map(space => `<a class="portal-space" href="${esc(destination(space))}" data-dcg="${esc(space.id)}"><div class="portal-space-face"><div class="portal-space-avatar"><img src="${esc(space.avatar)}" alt="" referrerpolicy="no-referrer" width="96" height="96"><span class="portal-space-live" data-portal-live="${esc(space.broadcasterId)}" hidden>En live</span></div><div class="portal-space-copy"><span class="portal-space-status">${esc(space.status||'')}</span><h3>${esc(space.name)}</h3><p>Ses cartes, ses moments, sa communauté.</p></div><div class="portal-space-level"${space.xpMarkup?'':' role="status" aria-label="'+esc(space.xpUnavailable?'Niveau momentanément indisponible':'Lecture de ton niveau')+'" aria-busy="'+!space.xpUnavailable+'"'}>${space.xpMarkup||'<span class="portal-space-level-placeholder" aria-hidden="true">'+(space.xpUnavailable?'—':'…')+'</span>'}</div>${stockMarkup(space)}</div></a>`).join('');
   }
   function discoveryUrl(value) {
     if (typeof value !== 'string' || !/^https:\/\//i.test(value)) return null;
@@ -54,7 +68,7 @@
   }
   function discoveryStatus() {
     if (discoveryRequest) return 'Chargement de l’annuaire…';
-    return discovery === null ? 'Annuaire momentanément indisponible.' : 'Aucune communauté disponible pour le moment.';
+    return discovery === null ? 'Annuaire momentanément indisponible. <button type="button" class="button-outline" data-directory-retry>Réessayer</button>' : 'Aucune communauté disponible pour le moment.';
   }
   function paintDiscovery() {
     const section = root.querySelector('#dcg-decouverte');
@@ -126,7 +140,7 @@
     <div>
       <span class="overline">DEADELUS CARD GAME</span>
       <h1><em>Collectionne les Communautés Twitch</em></h1>
-      <p>Rejoins les constellations de tes streamers préférés, et collectionne leurs cartes. Découvre des cartes exclusives au fil des événements et des nouvelles collections !</p>
+      <p>Rejoins les constellations de tes streamers préférés et collectionne leurs cartes. Découvre des cartes exclusives au fil des événements et des nouvelles collections !</p>
     </div>
     <div class="portal-roles">
       <button class="portal-role-card portal-role-streamer" type="button" data-portal-streamer hidden>
@@ -148,81 +162,164 @@
   </section>
     ${pass()}<section class="portal-directory" id="dcg-annuaire" aria-labelledby="dcg-directory-title"><div class="portal-section-top"><div><span class="overline">MES COMMUNAUTÉS</span><h2 id="dcg-directory-title">Mes DCG</h2><p>Retrouve les communautés où tu joues.</p></div>${directoryActions()}</div><div class="portal-spaces" data-portal-spaces>${directory()}</div></section>
     <section class="portal-discovery" id="dcg-decouverte" aria-labelledby="dcg-discovery-title">${discoveryContents()}</section>${searchDialog()}`;
-  const rules = () => `${heading('BIEN DÉMARRER', 'Les règles du jeu.')}
+  const rules = () => `${heading('BIEN DÉMARRER', 'Les règles du jeu')}
     <div class="portal-rules-grid">
-      <button type="button" class="portal-common portal-rules-card" data-portal-login
+      <button type="button" class="portal-common portal-rules-card" data-portal-login disabled
         aria-labelledby="dcg-rules-login-title" aria-describedby="dcg-rules-login-description dcg-rules-login-status">
         <svg class="portal-rule-art" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-twitch"/></svg>
-        <span class="portal-rules-title" id="dcg-rules-login-title">Connection</span>
-        <span class="portal-rules-description" id="dcg-rules-login-description">Connecte toi avec ton compte Twitch</span>
+        <span class="portal-rules-title" id="dcg-rules-login-title">Connexion</span>
+        <span class="portal-rules-description" id="dcg-rules-login-description">Vérification de ta connexion Twitch…</span>
         <span class="portal-rules-login-status" id="dcg-rules-login-status"></span>
       </button>
       <button type="button" class="portal-common portal-rules-card" data-portal-rules-search aria-haspopup="dialog">
         <img class="portal-rule-art" src="modules/dcg/assets/rules-avatar.svg" alt="">
-        <span class="portal-rules-title">Ton Streameur</span>
-        <span class="portal-rules-description">Recherche ton Streameur préféré</span>
+        <span class="portal-rules-title">Ton streamer</span>
+        <span class="portal-rules-description">Recherche ton streamer préféré.</span>
       </button>
-      <article class="portal-common portal-rules-card">
+      <button type="button" class="portal-common portal-rules-card" data-portal-rules-search="carte" aria-haspopup="dialog">
         <img class="portal-rule-art portal-rule-art-print" src="modules/dcg/assets/rules-card.svg" alt="">
         <span class="portal-rules-title">Ta propre carte</span>
-        <span class="portal-rules-description">Pour qu'elle apparaisse dans la collection de ton streameur</span>
-      </article>
-      <article class="portal-common portal-rules-card">
+        <span class="portal-rules-description">Retrouve ta carte Viewer ou crée-la dans ton profil. Elle est facultative.</span>
+      </button>
+      <button type="button" class="portal-common portal-rules-card" data-portal-rules-search aria-haspopup="dialog">
         <img class="portal-rule-art portal-rule-art-print" src="modules/dcg/assets/rules-booster.svg" alt="">
         <span class="portal-rules-title">Commence à jouer</span>
-        <span class="portal-rules-description">Ouvre tes premiers Booster et collectionne les cartes de la communauté</span>
-      </article>
-      <article class="portal-common portal-rules-card">
+        <span class="portal-rules-description">Choisis un DCG. Dès son lancement, ouvre tes premiers boosters.</span>
+      </button>
+      <button type="button" class="portal-common portal-rules-card" data-portal-rules-search aria-haspopup="dialog">
         <span class="portal-common-art" aria-hidden="true">∞</span>
-        <span class="portal-rules-title">Rejoins d'autres communautés</span>
-        <span class="portal-rules-description">Recommence avec tous les Streameurs que tu suis</span>
-      </article>
+        <span class="portal-rules-title">Rejoins d’autres communautés</span>
+        <span class="portal-rules-description">Découvre les DCG d’autres streamers.</span>
+      </button>
     </div>
     <section class="portal-faq" aria-labelledby="dcg-faq-title">
-      <h2 id="dcg-faq-title">Comment ça marche</h2>
+      <h2 id="dcg-faq-title">Comment ça marche ?</h2>
       <details>
-        <summary>Le Connexion Pass</summary>
-        <p>Connecte-toi chaque jour sur le site pour récupérer ta récompense du Connexion Pass. Si tu oublies de la réclamer, ta connexion du jour suffit à te la réserver.</p>
-        <p>Toutes tes récompenses quotidiennes sont doublées si tu t’abonnes à la chaîne Twitch de <a class="text-link" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer" aria-label="DeadelusTV sur Twitch (nouvel onglet)">DeadelusTV</a> ou si tu soutiens le site à hauteur de 1 € par mois via <button type="button" class="text-link" data-paypal-support-open aria-haspopup="dialog" aria-controls="paypal-support-dialog">PayPal</button>.</p>
-      </details>
-      <details>
-        <summary>Comment jouer</summary>
-        <p>Rejoins les communautés de tes streameurs préférés et participe à leur aventure.</p>
-        <p>Crée <button type="button" class="text-link" data-portal-rules-search aria-haspopup="dialog">ta propre carte</button> à collectionner. Récupère aussi les cartes des Viewers, des modos et des clips, ainsi que les cartes exclusives de tes communautés préférées.</p>
-        <p>Obtiens des boosters en visitant régulièrement les DCG de tes streameurs et en participant à leurs lives.</p>
-        <p>Fusionne tes cartes pour augmenter leur rareté.</p>
-        <p>Fais des échanges avec les autres membres de ta communauté pour compléter ta collection.</p>
+        <summary>Comment jouer ?</summary>
+        <p>Choisis un streamer et rejoins son DCG. Une fois le jeu lancé, ouvre tes boosters pour collectionner les cartes des Viewers, des modos et des clips, ainsi que les cartes exclusives de la communauté.</p>
+        <p>La création de <button type="button" class="text-link" data-portal-rules-search="carte" aria-haspopup="dialog">ta propre carte</button> est facultative. Tu peux jouer sans carte Viewer ou la créer plus tard dans ton profil si les inscriptions sont ouvertes et que tu suis la chaîne.</p>
+        <p>Tu peux échanger des cartes avec les autres joueurs de la communauté et fusionner certains exemplaires pour augmenter leur rareté.</p>
         <small>Bientôt, les collections uniques, les combats et bien d’autres nouveautés.</small>
       </details>
       <details>
-        <summary>Les drops</summary>
-        <p>Si tu as rejoint un DCG, ta présence dans le chat Twitch du streameur te permet de gagner des boosters de live. La limite de ta réserve est affichée dans le jeu.</p>
-        <p>Ton streameur peut aussi déclencher des drops manuels d’un booster pendant son live. Par défaut, il peut en distribuer jusqu’à trois par live. Si tu es abonné à sa chaîne, chaque drop manuel te rapporte le double selon les réglages du DCG.</p>
+        <summary>Le Connexion Pass</summary>
+        <p>Le Connexion Pass est commun à tous tes DCG éligibles. Chaque journée commence à 2 h, heure de Paris.</p>
+        <p>Connecte-toi au site chaque jour pour réserver ta récompense. Si tu oublies de la réclamer, tu peux la récupérer plus tard dans <a class="text-link" href="#tcg/mon-compte">Mon compte</a>.</p>
+        <p>Tes récompenses sont doublées du jour 1 au jour 10 si tu soutiens le site à hauteur de 1 € par mois via <button type="button" class="text-link" data-paypal-support-open aria-haspopup="dialog" aria-controls="paypal-support-dialog">PayPal</button> ou si tu es abonné à la chaîne Twitch de <a class="text-link" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer" aria-label="DeadelusTV sur Twitch (nouvel onglet)">DeadelusTV</a>.</p>
+        <p>Tu n’as pas besoin de rejoindre le DCG de DeadelusTV pour profiter du bonus dans tes autres DCG éligibles. Même si tu cumules les deux soutiens, le bonus reste limité à ×2.</p>
+      </details>
+      <details>
+        <summary>Les boosters automatiques</summary>
+        <p>Une fois le DCG lancé, ta réserve de boosters automatiques se recharge même quand tu es hors ligne, tant que tu suis la chaîne et que tu as accès au jeu.</p>
+        <p>Quand la réserve est pleine, le compte à rebours s’arrête. Ouvre un booster pour libérer une place et relancer le compteur.</p>
+        <p>Tu peux consulter le délai de recharge et la capacité de ta réserve dans « Mes boosters ».</p>
+      </details>
+      <details>
+        <summary>Les boosters de présence Twitch</summary>
+        <p>Si tu as rejoint le DCG, que tu suis la chaîne et que tu as accès au jeu, ta présence dans le chat Twitch te rapporte des boosters de live. Seul le temps confirmé par Twitch compte, même si tu fermes le site.</p>
+        <p>Tu gagnes un booster chaque fois que tu atteins la durée fixée pour ce DCG. Quand ta réserve de live est pleine, ouvre un booster de live pour reprendre le cumul.</p>
+      </details>
+      <details>
+        <summary>Les drops manuels</summary>
+        <p>Un drop manuel est une distribution de boosters déclenchée par le streamer pendant son live. Pour en profiter, tu dois avoir rejoint son DCG, avoir accès au jeu, suivre sa chaîne et être présent dans le chat.</p>
+        <p>Le nombre de drops par live et le délai entre deux distributions dépendent des réglages du DCG.</p>
+        <p>Seul un abonnement Twitch à la chaîne qui distribue le drop te donne droit au multiplicateur Sub prévu par ce DCG. Le soutien via PayPal ne double pas les drops.</p>
+      </details>
+      <details>
+        <summary>Les Alkahests</summary>
+        <p>Les Alkahests sont la monnaie du jeu. Ils te permettent notamment d’acheter des boosters, de participer aux enchères et d’effectuer certaines améliorations de tes cartes dans le Laboratoire.</p>
+        <p><strong>Comment en obtenir ?</strong></p>
+        <ul>
+          <li>En récupérant les récompenses de ton <a class="text-link" href="#tcg/mon-compte">Connexion Pass</a>.</li>
+          <li>En dissolvant les cartes dont tu n’as plus besoin dans le Laboratoire.</li>
+          <li>En vendant certaines de tes cartes à d’autres joueurs.</li>
+          <li>En progressant dans ton Pass XP général.</li>
+        </ul>
+        <p><strong>Attention, dissoudre une carte la détruit définitivement</strong> en échange d’Alkahests. Pense à vérifier tes doubles avant de transformer ta carte préférée en poussière cosmique !</p>
+        <p><strong>Chaque DCG possède son propre portefeuille d’Alkahests.</strong> Tu ne peux pas transférer les Alkahests gagnés dans une communauté vers une autre.</p>
+      </details>
+      <details>
+        <summary>Les collections communes</summary>
+        <p>En plus des collections propres à chaque streamer, tu peux découvrir des collections partagées entre plusieurs communautés. Quel que soit le DCG dans lequel tu joues, tu complètes une seule et même collection sur ton compte.</p>
+        <p>Le mot « commune » signifie ici que la collection est partagée. La rareté « Commun » désigne le premier niveau de rareté d’une carte. Une carte d’une collection commune peut donc être légendaire !</p>
+        <p><strong>Comment obtenir ces cartes ?</strong></p>
+        <p>Rends-toi dans l’onglet <a class="text-link" href="#tcg/collections-communes">Collections communes</a> du portail, choisis la collection qui t’intéresse et sélectionne le DCG avec lequel tu souhaites payer tes boosters en Alkahests.</p>
+        <p><strong>Prenons un exemple.</strong> Tu possèdes 150 Alkahests chez un streamer et 80 chez un autre. Si un booster commun coûte 100 Alkahests, tu peux l’acheter avec ton premier portefeuille. Il te restera 50 Alkahests dans le premier et 80 dans le second. Tu ne peux pas additionner tes deux soldes pour effectuer un achat.</p>
+        <p>Les cartes obtenues rejoignent ta collection commune personnelle, quel que soit le portefeuille utilisé.</p>
+        <p><strong>Et les échanges ?</strong></p>
+        <p>Tu peux échanger tes cartes communes avec d’autres joueurs, même s’ils jouent dans des communautés différentes. Les deux cartes doivent appartenir à des collections communes et être de même rareté.</p>
+        <p>Les cartes des collections communes ne peuvent pas être revendues, mises aux enchères, fusionnées ou améliorées.</p>
       </details>
       <details>
         <summary>Bonus et soutien</summary>
         <p>Tu peux soutenir le site via PayPal ou avec un abonnement à la chaîne Twitch de DeadelusTV.</p>
-        <p>J’ai pris la décision de faire ce TCG lié aux communautés Twitch après qu’un de leurs représentants est devenu full payant.</p>
+        <p>J’ai pris la décision de faire ce DCG lié aux communautés Twitch après qu’un de leurs représentants est devenu full payant.</p>
         <p>Cependant, prendre un serveur, une base de données, etc., ça me coûte aussi beaucoup d’argent. Il existe donc deux moyens de me soutenir afin d’être sûre que le DCG puisse durer (car nous avons plein d’idées pour le rendre encore plus attrayant).</p>
         <ul>
-          <li>Un abonnement de 1 € via PayPal : Contre cet euro, vous obtenez :
+          <li>Un abonnement de 1 € par mois via PayPal donne droit aux avantages suivants
             <ul>
               <li>Mes remerciements pour m’aider à financer cette aventure</li>
               <li>Toutes les récompenses quotidiennes du Connexion Pass doublées du jour 1 au jour 10</li>
-              <li>À venir – le doublement des boosters reçus lors des drops manuels</li>
-              <li>Un contour de PP doré sur le site</li>
-              <li>Un design particulier sur le pseudo de votre carte (visible par tous)</li>
-              <li>Votre nom sur la page des Remerciements du site (visible par tous)</li>
+              <li>Un liseré doré autour de l’avatar du compte</li>
+              <li>Une mise en valeur du pseudo sur la carte Viewer lorsque son identité est visible</li>
             </ul>
+            <p>Tu peux masquer ces effets dans <a class="text-link" href="#tcg/mon-compte">Mon compte</a>, sous « Visibilité de mon soutien ». Tes récompenses restent les mêmes.</p>
           </li>
-          <li>L’abonnement à ma chaîne : Le fait d’être abonné à la chaîne d’un streameur vous octroie un double drop pendant les lives. Être abonné à <a class="text-link" href="https://www.twitch.tv/deadelustv">MA chaîne Twitch</a> vous donne bien sûr ce même bonus sur les drops de ma chaîne, ainsi que toutes les contreparties de l’abonnement PayPal (le but n’étant pas que ceux qui me soutiennent déjà sur Twitch aient à payer 2 fois. En revanche, si vous le voulez et que vous pouvez me le permettre, le double soutien est possible et sera toujours le bienvenu, mais il n’accordera aucun bonus supplémentaire).</li>
+          <li>L’abonnement à <a class="text-link" href="https://www.twitch.tv/deadelustv">MA chaîne Twitch</a> vous donne le bonus Sub sur les drops de ma chaîne selon les réglages de mon DCG, ainsi que toutes les contreparties de l’abonnement PayPal (le but n’étant pas que ceux qui me soutiennent déjà sur Twitch aient à payer 2 fois. En revanche, si vous le voulez et que vous pouvez me le permettre, le double soutien est possible et sera toujours le bienvenu, mais il n’accordera aucun bonus supplémentaire).</li>
         </ul>
       </details>
     </section>${searchDialog()}`;
   const profileNav = () => '<nav class="portal-profile-tabs" aria-label="Rubriques du profil"><a href="#tcg/mon-compte"'+(accountSection==='accueil'?' aria-current="page"':'')+'>Accueil</a><a href="#tcg/mon-compte/constellations"'+(accountSection!=='accueil'?' aria-current="page"':'')+'>Mes constellations</a></nav>'+(accountSection==='accueil'?'':'<nav class="portal-profile-views" aria-label="Affichage des constellations"><a href="#tcg/mon-compte/constellations"'+(accountSection==='constellations'?' aria-current="page"':'')+'>Par constellation</a><a href="#tcg/mon-compte/cartes"'+(accountSection==='cartes'?' aria-current="page"':'')+'>Toutes mes cartes</a></nav>');
+  const accountTools=()=>`<section class="portal-account-tools" aria-label="Options du compte">
+    <div><h2>Espace streamer</h2><p>Tu diffuses sur Twitch ? Retrouve ton espace pour créer ou gérer ton DCG.</p>
+      <button class="button-outline" type="button" data-portal-streamer>Accéder à mon espace streamer</button>
+      <p data-portal-streamer-status role="status" hidden></p>
+    </div>
+    <details data-support-visibility>
+      <summary>Visibilité de mon soutien</summary>
+      <p id="support-appearance-info">Ce choix concerne le liseré de ton avatar et la mise en valeur du pseudo de ta carte Viewer dans tes DCG. Il ne change ni ton abonnement ni tes récompenses.</p>
+      <label hidden><input type="checkbox" aria-describedby="support-appearance-info" checked disabled> Autoriser les effets visuels de mon soutien</label>
+      <p role="status"></p><button class="button-outline" type="button" hidden>Relire ma préférence</button>
+    </details>
+  </section>`;
+  function mountVisibility(panel,owner){
+    const checkbox=panel.querySelector('input'),status=panel.querySelector('[role="status"]'),retry=panel.querySelector('button');
+    const endpoint=document.getElementById('paypal-support-dialog')?.dataset.paypalSupportEndpoint;
+    const current=()=>panel.isConnected&&accountUser?.id===owner&&window.DEADELUSTV_AUTH?.userId===owner;
+    let version=null,busy=false;
+    async function sync(save=false){
+      if(!current()||busy||save&&version===null)return;
+      busy=true;checkbox.disabled=true;retry.hidden=true;
+      status.textContent=save?'Enregistrement…':'Lecture de ta préférence…';
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+      try{
+        if(!endpoint)throw Error('Missing endpoint');
+        const client=await window.DEADELUSTV_AUTH.getClient();
+        if(!current())return;
+        // La lecture simple du profil ne doit pas préparer un paiement.
+        const input=save?{action:'visibility',visible:checkbox.checked,version}:{action:'state',afterApproval:true};
+        const {state}=await window.DEADELUSTV_PAYPAL_MONTHLY.request({client,owner,current,endpoint,controller},input);
+        if(!current())return;
+        const pref=state.visibility;
+        if(typeof pref?.visible!=='boolean'||!Number.isSafeInteger(pref.version)||pref.version<0||
+           (save&&(pref.visible!==input.visible||pref.version<=version)))throw Error('Unconfirmed preference');
+        // La version zéro signifie qu’aucun choix n’est enregistré. Le jeu garde alors ses règles habituelles.
+        version=pref.version;checkbox.checked=version===0||pref.visible;checkbox.disabled=false;checkbox.parentElement.hidden=false;
+        status.textContent=save?'Préférence enregistrée.':version===0?'La case est cochée par défaut. Décoche-la pour masquer les effets.':'';
+        if(save)void window.TCGSupport?.refresh();
+      }catch{
+        if(!current())return;
+        version=null;checkbox.parentElement.hidden=true;retry.hidden=false;
+        status.textContent=save?'Modification non confirmée. Relis ta préférence avant de réessayer.':'Préférence momentanément indisponible.';
+      }finally{clearTimeout(timer);busy=false;}
+    }
+    panel.addEventListener('toggle',()=>{if(panel.open)void sync();});
+    checkbox.addEventListener('change',()=>void sync(true));
+    retry.addEventListener('click',()=>void sync());
+  }
   function account() {
     const meta=accountUser?.user_metadata||{},name=meta.preferred_username||meta.user_name||meta.display_name||'Collectionneur';
-    const intro=accountSection==='accueil'?'<h1 class="bread portal-account-heading">ESPACE PERSONNEL</h1>':heading('ESPACE PERSONNEL','Mon compte.',accountUser?'Bienvenue '+esc(String(name).slice(0,60))+'.':'Ton profil et tes constellations.');
+    const intro=accountSection==='accueil'?'<h1 class="bread portal-account-heading">ESPACE PERSONNEL</h1>':heading('ESPACE PERSONNEL','Mon compte',accountUser?'Bienvenue '+esc(String(name).slice(0,60))+'.':'Ton profil et tes constellations.');
     const navigation=profileNav();
     if(accountLoading)return intro+navigation+'<p class="portal-availability" role="status">Recherche de ta connexion Twitch…</p>';
     if(accountError)return intro+navigation+'<section class="panel portal-message"><h2>Connexion momentanément indisponible</h2><p>Réessaie pour retrouver ton compte Twitch.</p><button class="button-primary" data-portal-account-retry>Réessayer</button></section>';
@@ -272,7 +369,7 @@
       const {data,error} = await client.rpc('tcg_my_portal_stats');
       if (!current()) return;
       if (error) throw error;
-      host.innerHTML = profileStatCards(data)+'<p class="portal-empty">Suivi des crédits et ouvertures depuis le '+esc(new Date(data.stats_since).toLocaleDateString('fr-FR'))+'.</p>';
+      host.innerHTML = profileStatCards(data)+'<p class="portal-stat-note">Une carte différente correspond à un modèle découvert. Si tu as trois fois la même carte, cela fait un modèle et trois exemplaires.</p><p class="portal-empty">Suivi des crédits et ouvertures depuis le '+esc(new Date(data.stats_since).toLocaleDateString('fr-FR'))+'.</p>';
       syncProfileStreak(host,userId,profileStreaks.get(host));
     } catch {
       if (current()) host.innerHTML = '<p role="status">Tes statistiques sont momentanément indisponibles.</p><button class="button-outline" type="button" data-portal-stats-retry>Réessayer</button>';
@@ -282,10 +379,15 @@
   }
   const common=()=>'<section data-common-root></section>';
   function routeInvitation(parts){
-    const [,first,second]=parts;
-    if(parts.length===2&&codeValue(first))return {code:codeValue(first)};
+    const [,first,second,third]=parts;
+    // Le choix de la carte survit au retour Twitch. Il ne vaut jamais adhésion.
+    if(first==='chaine'&&/^[0-9]{1,32}$/.test(second)&&(parts.length===3||parts.length===4&&third==='carte')){
+      return {channel:second,forCard:third==='carte'};
+    }
+    if(codeValue(first)&&(parts.length===2||parts.length===3&&second==='carte')){
+      return {code:codeValue(first),forCard:second==='carte'};
+    }
     if(parts.length===3&&uuid(first)&&uuid(second))return {dcg:first.toLowerCase(),token:second.toLowerCase()};
-    if(parts.length===3&&first==='chaine'&&/^[0-9]{1,32}$/.test(second))return {channel:second};
     return null;
   }
   function routeDestination(parts){
@@ -318,14 +420,17 @@
     if(resume&&view?.loginRequired)return heading(tag,'Ouvrir un DCG')+'<button type="button" class="button-primary" data-portal-login>Connexion à Twitch</button>';
     if(!view?.data)return heading(tag,resume?'Lien indisponible':'Invitation indisponible')+'<p>'+(resume?'Ce lien ne correspond à aucun DCG disponible.':'Ce lien ne donne accès à aucune inscription.')+'</p><a class="button-outline" href="#tcg">Retour au portail</a>';
     const h=heading(tag,verb+' '+esc(view.data.display_name));
-    if(!resume&&!owner&&!view.member&&!view.data.registration_open)return h+'<p>Les inscriptions de ce DCG sont fermées.</p>';
+    if(!resume&&!owner&&!view.member&&!view.data.registration_open)return h+'<p>Les inscriptions de ce DCG sont fermées.</p><button class="button-outline" type="button" data-portal-search-open aria-haspopup="dialog">Rechercher un autre streamer</button>'+searchDialog();
     let action;
     if(!view.userId){
       action=(resume?'':'<p>Connecte-toi pour lire le règlement et rejoindre ce DCG.</p>')+
         '<button type="button" class="button-primary portal-invitation-action" data-portal-login>Connexion à Twitch</button>';
     }else if(owner||resume||view.member||view.joined){
       const label=owner?'Ouvrir mon DCG':resume?'Continuer vers le DCG':'Ouvrir mon profil';
-      action='<button type="button" class="button-primary'+(owner?' portal-invitation-action':'')+'" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
+      const notice=!resume&&!owner&&view.member?.launched===false
+        ? '<p>Ce DCG est en préparation. Tu peux déjà ouvrir ton profil. Les boosters seront disponibles au lancement.</p>'
+        : '';
+      action=notice+'<button type="button" class="button-primary'+(owner?' portal-invitation-action':'')+'" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>'+label+'</button>';
     }else{
       action=viewerRules+'<button type="button" class="button-primary portal-invitation-action" data-portal-invitation-continue'+(view.opening?' disabled':'')+'>Accepter</button>';
     }
@@ -405,9 +510,10 @@
       if(view.ownerSpace&&view.ownerSpace.launched!==true){
         await window.DCGSession.openGame(null,'streamer',{commencer:'1',expectedViewerId:viewerId});
       }else if(entry.route||view.member){
-        await window.DCGSession.openGame(view.data.dcg_id,entry.route||'boosters',{
+        const route=entry.route||(entry.forCard||!view.member.launched?'profil':'boosters');
+        await window.DCGSession.openGame(view.data.dcg_id,route,{
           ...entry.options,dcgCode,expectedViewerId:viewerId,replaceEntry:automatic,
-          direct:view.member?.launched===true&&(!entry.route||entry.route==='boosters')
+          direct:view.member?.launched===true&&route==='boosters'
         });
       }else{
         const beforeOpen=view.joined?undefined:async()=>{
@@ -486,6 +592,10 @@
     const stats=profileHome&&accountUser?'<section data-portal-stats aria-label="Statistiques du compte" aria-live="polite" aria-busy="true"><p>Chargement de tes statistiques…</p></section>':'';
     const restoreHeadingFocus=profileHome&&document.activeElement===root.querySelector('h1');
     root.innerHTML=nav()+'<div class="dcg-portal-view">'+(renderers[currentPage]||home)()+(profileHome?pass()+stats:'')+'</div>';
+    if(profileHome&&accountUser){
+      root.querySelector('.dcg-portal-view').insertAdjacentHTML('beforeend',accountTools());
+      mountVisibility(root.querySelector('[data-support-visibility]'),accountUser.id);
+    }
     if(currentPage==='collections-communes')window.DCGCommon?.mount(root.querySelector('[data-common-root]'));
     mountGeneralXP();
     const title=root.querySelector('h1');if(title){title.id='tcg-title';title.tabIndex=-1;if(restoreHeadingFocus)title.focus({preventScroll:true});}
@@ -504,8 +614,9 @@
       const client=await window.DCGPortal.client();
       const result=await client.auth.getUser();
       if(run!==generation||currentPage!=='mon-compte')return;
-      if(result.error)throw result.error;
-      accountUser=result.data?.user||null;accountLoading=false;accountError=false;paint();
+      if(result.error&&result.error.name!=='AuthSessionMissingError')throw result.error;
+      accountUser=result.error?null:result.data?.user||null;
+      accountLoading=false;accountError=false;paint();
     }catch{
       if(run!==generation||currentPage!=='mon-compte')return;
       accountUser=null;accountLoading=false;accountError=true;paint();
@@ -514,6 +625,11 @@
   function paintRulesLogin(connected) {
     const status = root.querySelector('#dcg-rules-login-status');
     if (!status) return;
+    status.closest('button').disabled = false;
+    root.querySelector('#dcg-rules-login-description').textContent = window.DEADELUSTV_AUTH?.verificationPending
+      ? 'Réessaie de vérifier ta connexion Twitch.' : connected
+      ? 'Retrouve tes communautés dans Mes DCG.'
+      : 'Connecte-toi avec ton compte Twitch.';
     status.toggleAttribute('data-connected', connected);
     status.textContent = window.DEADELUSTV_AUTH?.verificationPending ? 'Vérification en attente' : connected ? 'Connecté' : 'Non connecté';
   }
@@ -565,6 +681,11 @@
     let node=root.querySelector('[data-portal-streamer]');
     const status=root.querySelector('[data-portal-streamer-status]');
     if(!node||!status)return;
+    if(currentPage==='mon-compte'){
+      node.disabled=streamerOpening;
+      status.hidden=!streamerError;status.textContent=streamerError;
+      return;
+    }
     const space=launchedStreamerSpace();
     if(Boolean(space)!==node.matches('a')){
       const next=document.createElement(space?'a':'button');
@@ -578,7 +699,10 @@
     const label=node.querySelector('[data-portal-streamer-label]');
     if(space)label.textContent='Mon DCG';
     else label.textContent=streamerUntil>Date.now()&&isSignedIn()?'Continuer en Streamer':'Je suis Streamer';
-    node.hidden=rolesUnresolved();
+    const preparing=mySpaces.some(s=>s.owner===true&&s.launched===false);
+    if(preparing&&!space)label.textContent='Reprendre la préparation';
+    node.hidden=rolesUnresolved()||(isSignedIn()&&!space&&!preparing&&streamerUntil<=Date.now());
+    node.parentElement.hidden=node.hidden;
     root.querySelector('[data-portal-viewer]').hidden=hideViewerRole();
     status.hidden=!streamerError;status.textContent=streamerError;
   }
@@ -589,7 +713,7 @@
       if(isSignedIn()){
         const dcg=launchedStreamerSpace();
         if(dcg)await window.DCGSession.openGame(dcg.id,'boosters',{dcgCode:dcg.dcgCode,expectedViewerId:accountUser.id,direct:true});
-        else await window.DCGSession.openGame(null,'streamer',{commencer:'1'});
+        else await window.DCGSession.openGame(null,'streamer',{commencer:'1',expectedViewerId:accountUser.id});
         rememberStreamer(0);
       }else if(!await window.DCGSession.openStreamerLogin()){
         rememberStreamer(Date.now()+15*60*1000);
@@ -681,7 +805,11 @@
     if(myLoading)void readMySpaces(run);
   }
   function cancel(){if(location.hash!=='#tcg/jeu')document.documentElement.removeAttribute('data-dcg-opening');window.DCGCommon?.unmount();clearLive();clearStocks();clearPassGain();window.DCGProfile?.unmount();window.DCGDailyPass?.unmount();xpWidget?.destroy();xpWidget=null;xpHost=null;xpUser=null;closeSearch(false);generation++;currentPage=null;invitation=null;accountUser=null;mySpaces=[];myLoading=false;myError=false;accountLoading=false;accountError=false;root.replaceChildren();}
-  function updateSearch(field){const results=root.querySelector('[data-portal-search-results]');if(results)results.innerHTML=searchResults(field.value);}
+  function updateSearch(field){
+    const dialog=field.closest('[data-portal-search-dialog]');
+    const forCard=searchStates.get(dialog)?.forCard;
+    dialog.querySelector('[data-portal-search-results]').innerHTML=searchResults(field.value,forCard);
+  }
   root.addEventListener('input',event=>{if(event.target.matches('[data-portal-search]'))updateSearch(event.target);});
   root.addEventListener('submit',event=>{if(event.target.matches('[data-portal-search-form]')){event.preventDefault();updateSearch(event.target.querySelector('input'));}});
   root.addEventListener('keydown',event=>{if(event.key==='Escape'&&root.querySelector('[data-portal-search-dialog]')?.open){event.preventDefault();event.stopPropagation();closeSearch();}});
@@ -699,16 +827,24 @@
     if(event.target.closest('[data-portal-search-result]'))closeSearch(false);
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
     if(event.target.closest('[data-portal-invitation-continue]'))void openInvitation();
+    if(event.target.closest('[data-spaces-retry]')&&!myLoading){
+      myLoading=true;myError=false;paintMySpaces();void readMySpaces(++generation);
+    }
+    if(event.target.closest('[data-directory-retry]'))void loadDiscovery();
     if(event.target.closest('[data-portal-viewer]'))void enterViewer();
     if(event.target.closest('[data-portal-streamer]')){
       if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       event.preventDefault();void enterStreamer();
     }
     if(event.target.closest('[data-portal-verify]'))reloadInvitation();
-    if(event.target.closest('[data-portal-login]')){
+    const login=event.target.closest('[data-portal-login]');
+    if(login&&!login.disabled){
       const auth=window.DEADELUSTV_AUTH;
       if(auth?.verificationPending)void auth.refresh();
-      else void auth?.signIn();
+      else if(currentPage==='regles'&&auth?.userId){
+        rememberViewer(Date.now()+15*60*1000);
+        location.hash='#tcg';
+      }else void auth?.signIn();
     }
     if(event.target.closest('[data-portal-account-retry]'))render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);
     if(event.target.closest('[data-portal-stats-retry]'))void loadProfileStats();

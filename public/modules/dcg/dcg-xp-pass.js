@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   function mount(host,{client,userId,isCurrent,scope='streamer',onReward=()=>{},onConfirmed=()=>{},rewardTargets=null,compact=false,detailsHost=null,showReadRetry=true,rewardPresentation='flight'}){
-    let active=true,version=0,state=null,previousState=null,busy=false,error='',message='',retryLevel=null,stopAnimation=()=>{},stopReward=()=>{};
+    let noMembership=false,active=true,version=0,state=null,previousState=null,busy=false,error='',message='',retryLevel=null,stopAnimation=()=>{},stopReward=()=>{};
     const valid=()=>active&&host.isConnected&&isCurrent()&&!!userId;
     const stateRpc=scope==='general'?'dcg_my_xp':'tcg_my_xp';
     const claimRpc=scope==='general'?'dcg_claim_general_xp':'tcg_claim_xp';
@@ -22,7 +22,7 @@
         (p.pending?'<p class="dcg-xp-details__available">'+p.pending+' niveau'+(p.pending>1?'x':'')+' à récupérer.</p><button type="button" class="button-primary" data-xp-claim="'+scope+'"'+(busy?' disabled':'')+'>'+(busy?'Récupération…':'Récupérer le niveau '+p.next+' · '+reward)+'</button>':'');
     }
     function appendNote(className,text,role){
-      for(const target of [host,detailsHost].filter(Boolean)){
+      for(const target of [detailsHost||host]){
         const note=document.createElement('p');note.className=className;note.textContent=text;if(role)note.setAttribute('role',role);target.append(note);
       }
     }
@@ -31,6 +31,11 @@
       stopAnimation();
       host.replaceChildren();
       detailsHost?.replaceChildren();
+      if(detailsHost)host.hidden=!state;
+      if(noMembership){
+        if(detailsHost)appendNote('dcg-xp-pass__note','Rejoins un DCG pour commencer ta progression XP.','status');
+        return;
+      }
       if(state){
         host.insertAdjacentHTML('beforeend',window.DCGXP.markup(state,{label:scope==='general'?'Niveau général':'Niveau de ce DCG',scope,interactive:true,busy,previousState,compact}));
         if(detailsHost){detailsHost.insertAdjacentHTML('beforeend',details());window.DCGHeader?.refreshBrand();}
@@ -45,7 +50,7 @@
       if(error){
         appendNote('dcg-xp-pass__error',error,'alert');
         if(showReadRetry||retryLevel){
-          for(const target of [host,detailsHost].filter(Boolean)){
+          for(const target of [detailsHost||host]){
             const retry=document.createElement('button');retry.type='button';retry.className='button-outline';retry.dataset.xpRetry='';retry.disabled=busy;retry.textContent=retryLevel?'Vérifier la récompense':compact&&target===host?'Réessayer XP':'Réessayer';target.append(retry);
           }
         }
@@ -55,8 +60,8 @@
     async function reload(){
       if(!valid()||busy||retryLevel)return;
       const run=++version;
-      try{const r=await client.rpc(stateRpc);if(!valid()||run!==version)return;if(r.error)throw r.error;const next=safeState(r.data);previousState=state;state=next;error='';}
-      catch{if(!valid()||run!==version)return;state=null;error='Ta progression est momentanément indisponible.';}
+      try{const r=await client.rpc(stateRpc);if(!valid()||run!==version)return;if(r.error)throw r.error;const next=safeState(r.data);previousState=state;state=next;noMembership=false;error='';}
+      catch(e){if(!valid()||run!==version)return;state=null;noMembership=e?.code==='no_membership';error='Ta progression est momentanément indisponible.';}
       paint();
     }
     async function claim(){

@@ -38,7 +38,7 @@
   justify-content:center;
   gap:1px;
   min-height:96px;
-  padding:4px 5px 4px 12px;
+  padding:12px 16px 12px 78px;
   border:1px solid #887146;
   border-radius:16px;
   background:radial-gradient(ellipse at 75% 15%,#a0875638,transparent 80%),#181719;
@@ -46,7 +46,8 @@
   text-align:center;
   font:600 clamp(24px,2.2vw,32px)/1.15 Georgia,serif;
 }
-#page-tcg .portal-role-card > span{position:relative;white-space:nowrap;}
+#page-tcg .portal-role-card > span{position:relative;max-width:100%;text-wrap:balance;overflow-wrap:anywhere;}
+@media (max-width:360px){#page-tcg .portal-role-card{font-size:21px}}
 #page-tcg .portal-role-card[hidden]{display:none;}
 #page-tcg [data-portal-viewer]{cursor:pointer;}
 #page-tcg :is([data-portal-search-open],.portal-directory [data-portal-login]){
@@ -438,3 +439,29 @@ body > .dcg-game-frame{
   border:0;
   background:#08090d;
 }
+
+/* Une ligne de raccourcis sur le portail, avec ou sans le bouton de soutien. */
+@media (max-width:900px){
+  :root:has(#page-tcg:not([hidden])){
+    --floating-socials-height:calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+  body:has(#page-tcg:not([hidden])) .socials.floating-socials{
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+  }
+  body:has(#page-tcg:not([hidden])) .floating-socials .floating-support{grid-column:auto}
+}
+
+#page-tcg .portal-roles[hidden]{display:none}
+#page-tcg .portal-hero:has(.portal-roles[hidden]){grid-template-columns:1fr}
+#page-tcg .portal-hero:has(.portal-roles[hidden])>div:first-child{max-width:900px}
+#page-tcg .portal-hero:has(.portal-roles[hidden]) p{max-width:720px}
+#page-tcg .portal-empty button,#page-tcg [data-directory-retry]{margin:8px 0}
+#page-tcg :is(button,a,summary):focus-visible{outline:2px solid var(--gold-light);outline-offset:3px}
+
+#page-tcg [data-common-root] .portal-common h2{margin-top:0}
+#page-tcg [data-common-root] .portal-common{min-height:0}
+#page-tcg [data-common-root] :disabled{cursor:not-allowed;opacity:.65}
+#page-tcg [data-common-root] :is(button,input,select){max-width:100%;overflow-wrap:anywhere}
+#page-tcg [data-common-root] [role=status]{line-height:1.55}

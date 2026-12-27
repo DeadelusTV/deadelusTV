@@ -315,12 +315,12 @@
       restoreFocus(); syncVisibility(); return;
     }
     root.innerHTML = '<section class="daily-pass daily-pass--visual pass-frame" aria-label="Pass de connexion quotidienne"><div class="pass-surface">'+
-      '<header class="daily-pass-heading"><div><h2 class="pass-heading">CONNEXION PASS</h2><p class="pass-subtitle">Votre rendez-vous quotidien</p></div><span class="daily-pass-state">'+escape(title)+'</span></header>'+
+      '<header class="daily-pass-heading"><div><h2 class="pass-heading">CONNEXION PASS</h2><p class="pass-subtitle">Ton rendez-vous quotidien</p></div><span class="daily-pass-state">'+escape(title)+'</span></header>'+
       progression+
       '<ol class="daily-pass-rewards" aria-label="Récompenses de chaque jour">'+rewardList+'</ol>'+
       allButton+
       ((data?.supporter_bonus || data?.donor_bonus)?.enabled && (data.supporter_bonus || data.donor_bonus).active && owner && !preparation ? '<p class="daily-pass-supporter">Bonus soutien actif · Toutes les récompenses quotidiennes du Connexion Pass sont doublées du jour 1 au jour 10.</p>' : '')+
-      (data?.supporter_bonus?.subscriber_enabled && !data.supporter_bonus.active && owner && !preparation ? '<p class="daily-pass-supporter">Après vérification de ton abonnement Twitch à DeadelusTV, toutes les récompenses quotidiennes du Connexion Pass sont doublées du jour 1 au jour 10.</p>' : '')+
+      (data?.supporter_bonus?.subscriber_enabled && !data.supporter_bonus.active && owner && !preparation ? '<p class="daily-pass-supporter">Un abonnement Twitch à DeadelusTV ou un soutien de 1 € par mois via PayPal double tes récompenses du jour 1 au jour 10. Même en cumulant les deux, le bonus reste limité à ×2.</p>' : '')+
       backlog+
       '<p class="daily-pass-feedback" role="status" aria-live="polite">'+escape(message)+'</p></div></section>';
     restoreFocus();

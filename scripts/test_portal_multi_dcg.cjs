@@ -71,8 +71,12 @@ test('05 — une seconde sélection annule un premier clic encore en attente',as
 test('Streamer button uses the portal session without preselecting a community', async () => {
   const s = page();
   try {
+    await until(()=>s.d.querySelector('[data-dcg]'));
+    assert.equal(s.d.querySelector('[data-portal-streamer]').hidden,true);
+    await s.go('#tcg/mon-compte');
+    await until(()=>s.d.querySelector('[data-portal-streamer]'));
     const button = s.d.querySelector('[data-portal-streamer]');
-    await until(()=>!button.hidden);
+    assert.equal(button.hidden,false);
     assert.equal(button.tagName, 'BUTTON');
     button.click();
     await tick();
@@ -95,7 +99,7 @@ test('only the owner of a launched DCG gets Mon DCG and opens its boosters',asyn
   try{
    await until(()=>s.d.querySelector('[data-dcg]'));
    const label=s.d.querySelector('[data-portal-streamer-label]');
-   assert.equal(label.textContent,launched?'Mon DCG':'Je suis Streamer');
+   assert.equal(label.textContent,launched?'Mon DCG':'Reprendre la préparation');
    label.click();
    await until(()=>launched?s.navigations.length===1:s.frames[0]?.location.href.includes('#/'));
    assert.equal(s.frames.length,launched?0:1);
