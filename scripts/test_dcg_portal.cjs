@@ -48,6 +48,19 @@ test('closed registration returns to the searchable directory and failed reads c
   assert.ok(!s.calls.some(c=>c.name.includes('join')))
  }finally{s.close()}
 })
+test('an absent Twitch session prompts sign-in on the account page, a verification outage offers a retry',async()=>{
+ for(const [name,status,missing] of [['AuthSessionMissingError',400,true],['AuthRetryableFetchError',503,false]]){
+  const s=page({hash:'#tcg/mon-compte',user:null,getUser:async()=>({data:{user:null},error:{name,status}})})
+  try{
+   const root=s.d.querySelector('#dcg-portal-root')
+   await until(()=>root.querySelector('[data-portal-login],[data-portal-account-retry]'))
+   assert.equal(Boolean(root.querySelector('[data-portal-login]')),missing)
+   assert.equal(Boolean(root.querySelector('[data-portal-account-retry]')),!missing)
+   assert.equal(root.querySelector('[data-support-visibility]'),null)
+   assert.equal(s.signed,0)
+  }finally{s.close()}
+ }
+})
 test('support display is read only on demand and a stale or unconfirmed update is never presented as saved',async()=>{
  const s=page({hash:'#tcg/mon-compte'})
  try{
@@ -1200,7 +1213,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'finitions-dcg-04'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'dcg-compte-visiteur-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);

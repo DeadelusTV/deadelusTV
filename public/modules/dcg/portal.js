@@ -614,8 +614,9 @@
       const client=await window.DCGPortal.client();
       const result=await client.auth.getUser();
       if(run!==generation||currentPage!=='mon-compte')return;
-      if(result.error)throw result.error;
-      accountUser=result.data?.user||null;accountLoading=false;accountError=false;paint();
+      if(result.error&&result.error.name!=='AuthSessionMissingError')throw result.error;
+      accountUser=result.error?null:result.data?.user||null;
+      accountLoading=false;accountError=false;paint();
     }catch{
       if(run!==generation||currentPage!=='mon-compte')return;
       accountUser=null;accountLoading=false;accountError=true;paint();
