@@ -36,6 +36,67 @@ async function notifications(t, {user='viewer', staff=false, notice=false, count
  return {...p,root,button:p.$('site-notifications-toggle'),panel:p.$('site-notifications-panel'),
   count:root.querySelector('[data-site-count]'),find:selector=>root.querySelector(selector)};
 }
+async function individual(t,options,rows){
+ const p=await notifications(t,options);
+ p.handlers.site_notifications=({args,user})=>{
+  assert.equal(args.p_actor,user);
+  if(args.p_action==='delete')rows=rows.filter(n=>n.key!==args.p_key);
+  if(args.p_action==='read')rows.find(n=>n.key===args.p_key).unread=false;
+  return {data:{actor:user,items:structuredClone(rows),unread:rows.filter(n=>n.unread).length,page:0,more:false}};
+ };
+ await p.w.SiteContact.refresh();await tick();p.button.click();
+ return p;
+}
+test('read and direct delete act on a single reply, without opening a ticket or closing the bell',async t=>{
+ const rows=[1,2].map(n=>({key:'mine:'+n,kind:'mine',ticket:'ticket'+n,number:String(n),unread:true}));
+ const p=await individual(t,{counts:{my_unread:2}},rows);
+ assert.equal(p.root.querySelectorAll('[data-notice="mine"]').length,2);
+ p.find('[data-action="read"][data-key="mine:2"]').click();await tick();
+ assert.equal(p.count.textContent,'1');assert.equal(p.find('[data-action="read"][data-key="mine:2"]'),null);
+ p.find('[data-action="delete"][data-key="mine:1"]').click();await tick();
+ assert.equal(rows[0].unread,true);assert.ok(p.count.hidden);
+ assert.ok(!p.panel.hidden);assert.ok(!p.w.document.querySelector('.contact-dialog').open);
+ assert.ok(!p.calls.some(c=>c.name==='site_support_my_detail'||c.name==='site_support_my_requests'));
+ await p.w.SiteContact.refresh();await tick();
+ assert.equal(p.find('[data-key="mine:1"]'),null);
+ p.find('[data-action="delete"][data-key="mine:2"]').click();await tick();
+ assert.match(p.panel.textContent,/Aucune nouvelle/);
+});
+test('support actions never close a ticket or turn the generic notice into a link',async t=>{
+ const rows=[{kind:'signal',key:'signal:opaque',unread:true},
+  {kind:'incoming',key:'incoming:2:0',ticket:'a',number:'2',unread:true},
+  {kind:'updates',key:'updates:4',ticket:'b',number:'3',unread:true}];
+ const p=await individual(t,{staff:true,notice:true,counts:{new_count:1,updates_count:1}},rows);
+ assert.equal(p.find('.notice-required').closest('a,button,[tabindex]'),null);
+ assert.equal(p.find('.notice-required').textContent,'Une intervention est requise.');
+ p.find('[data-action="delete"][data-key="signal:opaque"]').click();await tick();
+ assert.equal(p.find('.notice-required'),null);
+ p.find('[data-action="read"][data-key="incoming:2:0"]').click();await tick();
+ assert.equal(p.count.textContent,'1');
+ assert.equal(p.$('site-account-menu').querySelector('[data-account-pending]').textContent,'2');
+ assert.ok(!p.calls.some(c=>c.name.startsWith('site_support_admin_')));
+ p.handlers.site_support_access=()=>({data:{staff:false}});
+ await p.w.SiteContact.refresh();await tick();
+ assert.equal(p.find('[data-action]'),null);
+});
+test('opening an individual site reply requests only its own conversation',async t=>{
+ const p=await individual(t,{counts:{my_unread:1}},[{key:'mine:8',kind:'mine',ticket:'specific',number:'4',unread:true}]);
+ p.handlers.site_support_my_detail=({args})=>({data:{id:args.p_id,number:4,area:'site',topic:'suggestion',status:'new',conversation:{items:[]}}});
+ p.find('[data-notice="mine"]').click();await tick();
+ assert.equal(p.calls.find(c=>c.name==='site_support_my_detail').args.p_id,'specific');
+ assert.ok(p.panel.hidden&&p.w.document.querySelector('.contact-dialog').open);
+});
+test('a failed write keeps the alert, and a delayed write cannot follow another session',async t=>{
+ const p=await individual(t,{counts:{my_unread:1}},[{key:'mine:8',kind:'mine',ticket:'specific',number:'4',unread:true}]);
+ p.handlers.site_notifications=()=>({error:{message:'private'}});
+ p.find('[data-action="delete"]').click();await tick();
+ assert.match(p.panel.textContent,/non confirmée/);assert.doesNotMatch(p.panel.textContent,/private/);
+ const wait=deferred();p.handlers.site_notifications=()=>wait.promise;
+ p.find('[data-action="delete"]').click();assert.ok(p.find('[data-action="read"]').disabled);
+ p.change(null);await p.advance(0);
+ wait.resolve({data:{actor:'viewer',items:[],unread:0,page:0}});await tick();
+ assert.ok(p.root.hidden);assert.equal(p.find('[data-action]'),null);
+});
 test('the site bell is hidden to guests and uses only personal replies for players',async t=>{
  const p=await notifications(t,{user:null,counts:{new_count:3,my_unread:1}});
  assert.ok(p.root.hidden);

@@ -14,6 +14,7 @@
  const key=()=>crypto.randomUUID();
  const dialog=document.createElement('dialog');dialog.className='contact-dialog';dialog.setAttribute('aria-labelledby','contact-title');document.body.append(dialog);
  const account=document.getElementById('site-account');
+ let inbox=null,bellRun=0,bellBusy=false,bellError='',legacyBell=false;
  const bell=host==='site'&&account?createBell():null;
  function createBell(){
   const root=document.createElement('div');
@@ -69,38 +70,103 @@
    });
   }
   root.querySelector('[data-site-close]').onclick=()=>close(true);
-  root.querySelector('[data-site-refresh]').onclick=()=>void sync();
+  root.querySelector('[data-site-refresh]').onclick=()=>{bellError='';void sync();};
   items.addEventListener('click',event=>{
-   const action=event.target.closest('button')?.dataset.notice;
+   const button=event.target.closest('button');
+   if(!button||button.disabled||bellBusy)return;
+   if(button.dataset.page)return void loadBell('list',null,Number(button.dataset.page));
+   const row=inbox?.items.find(n=>n.key===button.dataset.key);
+   if(button.dataset.action){
+    if(row)void loadBell(button.dataset.action,row.key);
+    return;
+   }
+   const action=button.dataset.notice;
    if(!action)return;
    close(true);
-   open(action==='mine'?'mine':'admin',{unread:action==='mine',updates:action==='updates'});
+   open(action==='mine'?'mine':'admin',{unread:action==='mine',updates:action==='updates',ticket:row?.ticket});
   });
-  document.addEventListener('click',event=>{if(!root.contains(event.target))close();});
+  document.addEventListener('click',event=>{if(!event.composedPath().includes(root))close();});
   document.addEventListener('focusin',event=>{if(!root.contains(event.target))close();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape')close(true);});
   window.addEventListener('hashchange',()=>close());
   const count=value=>Number.isSafeInteger(value)&&value>0?value:0;
+  function noticeRow(n){
+   const key=esc(n.key),number=esc(n.number);
+   const label=n.kind==='signal'?'Une intervention est requise.':
+    n.kind==='mine'?'Réponse à ta demande n°'+number:
+    n.kind==='incoming'?'Nouvelle demande n°'+number:'Réponse du joueur · Demande n°'+number;
+   const title=n.kind==='signal'?'<p class="notice-required">'+label+'</p>':
+    '<button type="button" data-notice="'+esc(n.kind)+'" data-key="'+key+'">'+label+'</button>';
+   return '<div class="notice-row'+(n.unread?' unread':'')+'">'+title+
+    '<div class="notice-actions" role="group" aria-label="'+label+'">'+
+    (n.unread?'<button type="button" data-action="read" data-key="'+key+'">Marquer comme lue</button>':'')+
+    '<button type="button" data-action="delete" data-key="'+key+'">Supprimer</button></div></div>';
+  }
   let previous='';
   return function renderBell(){
    root.hidden=!actor;
-   if(!actor){close();panel.hidden=true;}
+   if(!actor){close();panel.hidden=true;bellRun++;inbox=null;bellBusy=false;bellError='';legacyBell=false;}
    const personal=count(caps?.my_unread);
    const incoming=caps?.staff?count(caps.new_count):0;
    const replies=caps?.staff?count(caps.updates_count):0;
-   const total=personal+incoming+replies+Number(intervention===true);
+   const aggregate=personal+incoming+replies+Number(intervention===true);
+   // Éviter de faire réapparaître les alertes supprimées pendant la connexion.
+   const total=inbox?count(inbox.unread):legacyBell?aggregate:0;
    badge.hidden=!total;
    badge.textContent=total>99?'99+':total?String(total):'';
    toggle.setAttribute('aria-label',total?'Notifications · '+total:'Notifications');
    const rows=[];
-   if(intervention===true)rows.push('<p class="notice-required">Une intervention est requise.</p>');
-   if(personal)rows.push('<button type="button" data-notice="mine">'+personal+(personal===1?' réponse à tes demandes':' réponses à tes demandes')+'</button>');
-   if(incoming)rows.push('<button type="button" data-notice="incoming">'+incoming+(incoming===1?' nouvelle demande reçue':' nouvelles demandes reçues')+'</button>');
-   if(replies)rows.push('<button type="button" data-notice="updates">'+replies+(replies===1?' réponse de joueur':' réponses de joueurs')+'</button>');
+   if(inbox){
+    rows.push(...inbox.items.map(noticeRow));
+    if(inbox.page>0)rows.push('<button type="button" data-page="'+(inbox.page-1)+'">Précédentes</button>');
+    if(inbox.more)rows.push('<button type="button" data-page="'+(inbox.page+1)+'">Suivantes</button>');
+   }else if(legacyBell){
+    // Rester utilisable pendant une mise à jour décalée de la base et du site.
+    if(intervention===true)rows.push('<p class="notice-required">Une intervention est requise.</p>');
+    if(personal)rows.push('<button type="button" data-notice="mine">'+personal+(personal===1?' réponse à tes demandes':' réponses à tes demandes')+'</button>');
+    if(incoming)rows.push('<button type="button" data-notice="incoming">'+incoming+(incoming===1?' nouvelle demande reçue':' nouvelles demandes reçues')+'</button>');
+    if(replies)rows.push('<button type="button" data-notice="updates">'+replies+(replies===1?' réponse de joueur':' réponses de joueurs')+'</button>');
+   }
+   if(bellError)rows.unshift('<p role="alert">'+esc(bellError)+'</p>');
    if(unavailable)rows.push('<p>Vérification incomplète. Réessaie dans un instant.</p>');
-   const html=!actor?'':rows.join('')||(intervention===null?'<p>Vérification en cours…</p>':'<p>Aucune nouvelle notification.</p>');
+   const waiting=intervention===null||(!legacyBell&&!inbox&&aggregate>0);
+   const html=!actor?'':rows.join('')||(waiting?'<p>Vérification en cours…</p>':'<p>Aucune nouvelle notification.</p>');
    if(previous!==html){previous=html;items.innerHTML=html;}
+   items.querySelectorAll('button').forEach(b=>b.disabled=bellBusy);
+   root.querySelector('[data-site-refresh]').disabled=bellBusy;
   };
+ }
+ async function loadBell(action='list',key=null,page=inbox?.page||0){
+  if(!actor||!bell||bellBusy)return;
+  const u=actor,e=epoch,c=client,run=++bellRun;
+  const valid=()=>run===bellRun&&e===epoch&&u===actor;
+  const writing=action!=='list';
+  const panel=writing?document.getElementById('site-notifications-panel'):null;
+  const restore=writing&&panel.contains(document.activeElement);
+  const index=inbox?.items.findIndex(n=>n.key===key);
+  if(writing){bellBusy=true;bellError='';bell();}
+  try{
+   const result=await timed(c.rpc('site_notifications',{p_actor:u,p_action:action,p_key:key,p_page:page,p_signal:intervention===true}));
+   if(!valid())return;
+   if(!writing&&result.error?.code==='PGRST202'){inbox=null;legacyBell=true;bellError='';return;}
+   const d=result.data;
+   if(result.error||!Array.isArray(d?.items)||d.actor!==u||!Number.isSafeInteger(d.page))throw Error();
+   const session=await timed(c.auth.getSession());
+   if(!valid())return;
+   if(session.error||session.data?.session?.user?.id!==u){clearIdentity();return;}
+   if(d.items.some(n=>n.kind==='signal'&&intervention!==true||n.kind!=='mine'&&!caps?.staff))throw Error();
+   inbox=d;bellError='';legacyBell=false;
+  }catch{
+   if(valid())bellError=writing?'Action non confirmée. Actualise les notifications.':'Notifications indisponibles. Réessaie dans un instant.';
+  }finally{
+   if(valid()){
+    bellBusy=false;bell();
+    if(restore&&!panel.hidden&&!panel.inert&&document.activeElement===document.body){
+     const rows=panel.querySelectorAll('.notice-row');
+     (rows[Math.min(index,rows.length-1)]?.querySelector('button')||panel.querySelector('[data-site-refresh]')).focus();
+    }
+   }
+  }
  }
  // Only a server-confirmed boolean may produce the generic notice.
  let intervention=false,unavailable=false;
@@ -120,7 +186,10 @@
    intervention=false;
    unavailable=true;
   }
+  if(!intervention&&inbox?.items.some(i=>i.kind==='signal'))inbox=null;
   bell();
+  if(intervention||caps.my_unread||caps.new_count||caps.updates_count)void loadBell();
+  else{inbox=null;bell();}
  }
  let actor=null,client=null,caps=null,epoch=0,accessRun=0,panelRun=0,trigger=null,identityReady=false;
  const fresh=()=>({mode:'new',requesterType:'viewer',area:host==='site'?'site':'tcg',topic:'',body:'',requestKey:null,busy:false,error:'',notice:'',list:null,detail:null,reply:'',replyKey:null,note:'',nextStatus:'new',awaiting:false,resolve:false,search:'',members:null,choices:{},unreadOnly:false,updatesOnly:false});
@@ -133,7 +202,10 @@
  function paintAccess(){
   document.querySelectorAll('[data-contact-admin-open]').forEach(el=>el.hidden=!caps?.staff);
   document.querySelectorAll('[data-contact-mine-open]').forEach(el=>{el.hidden=!actor;const badge=el.querySelector('[data-contact-unread]');if(badge){badge.textContent=String(caps?.my_unread||0);badge.hidden=!caps?.my_unread;}});
-  if(!actor||!caps?.staff)intervention=false;
+  if(!actor||!caps?.staff){
+   intervention=false;
+   if(inbox?.items.some(i=>i.kind!=='mine'))inbox=null;
+  }
   if(!actor)unavailable=false;
   bell?.();
   if(!caps?.staff){savedAdminState=null;if(embeddedRoot)embeddedRoot.replaceChildren();}
@@ -163,17 +235,20 @@
    const before=caps?.staff;
    caps=result.data;
    unavailable=false;
+   if(before&&!caps.staff)inbox=null;
+   if(!bellBusy)bellRun++;
    if(bell&&caps?.staff===true){
     if(!before)intervention=null;
     void checkIntervention(c,n,u);
-   }
+   }else if(bell&&caps?.my_unread)void loadBell();
+   else inbox=null;
    paintAccess();const live=surface().querySelector('[data-contact-live]');if(live)live.hidden=!(state.mode==='admin'?caps.updates_count:caps.my_unread);
    if(visible()&&before&&!caps?.staff&&isAdmin()){panelRun++;state.detail=null;state.list=null;state.members=null;state.error='Votre accès à l’administration a été retiré.';paint();}
    else if(visible()&&priorActor!==actor){paint();if(state.mode!=='new'&&!state.busy)void loadList();}
    else if(visible()&&isAdmin()&&!before&&caps?.staff){paint();if(!state.busy&&!state.list&&!state.detail)void loadList();}
    else if(visible()&&state.mode!=='new'&&!state.busy&&!(state.mode==='permissions'?state.members:state.list||state.detail)){paint();void loadList();}
   }catch(error){if(n!==accessRun)return;
-   intervention=false;unavailable=true;bell?.();
+   intervention=false;unavailable=true;inbox=null;bell?.();
    identityReady=true;if(visible()&&!actor){state.error='Connexion momentanément indisponible. Réessaie.';paint();}}
  }
  function top(){if(embeddedRoot&&isAdmin())return '<h2 id="contact-inline-title">Demandes</h2>';const admin=isAdmin();return '<div class="contact-heading"><div><span class="contact-overline">'+(admin?'ADMINISTRATION DU SITE':'CONTACT & SUIVI')+'</span><h2 id="contact-title">'+(admin?'Demandes et permissions':state.mode==='mine'?'Mes demandes':'Contacter l’équipe')+'</h2></div><button class="contact-close" type="button" data-contact-close aria-label="Fermer" '+(state.busy?'disabled':'')+'>×</button></div>'+
@@ -204,15 +279,19 @@
   pane.querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=state.busy);
  }
  function open(mode='new',options={}){if(state.busy)return;
-  if(isAdmin(mode)&&adminPage&&!embeddedRoot){const url=new URL(adminPage,location.href);if(!['https:','http:'].includes(url.protocol))return;url.hash=mode==='permissions'?'acces':options.updates?'demandes-reponses':'demandes';location.assign(url.href);return;}
+  if(isAdmin(mode)&&adminPage&&!embeddedRoot){const url=new URL(adminPage,location.href);if(!['https:','http:'].includes(url.protocol))return;url.hash=mode==='permissions'?'acces':(options.updates?'demandes-reponses':'demandes')+(options.ticket?'/'+encodeURIComponent(options.ticket):'');location.assign(url.href);return;}
   if(embeddedRoot&&isAdmin()&&!isAdmin(mode)){savedAdminState=state;state=fresh();}
  trigger=document.activeElement;state.error='';state.notice='';state.mode=mode;state.detail=null;state.list=null;state.members=null;state.nextStatus='new';panelRun++;
   if(options.area&&topics[options.area]){state.area=options.area;state.topic=options.topic||'';}if(options.deletion){state.area='tcg';state.topic='other';state.body='Je souhaite demander la suppression de ma carte Viewer et de ses exemplaires. Je souhaite conserver mon compte joueur.';state.requestKey=null;}
   state.unreadOnly=!!options.unread;state.updatesOnly=!!options.updates;
-  if(!(embeddedRoot&&isAdmin())&&!dialog.open)dialog.showModal();paint();if(actor&&mode!=='new')void loadList();else void sync();
+  if(!(embeddedRoot&&isAdmin())&&!dialog.open)dialog.showModal();paint();
+  if(actor&&options.ticket)void loadTicket(options.ticket);
+  else if(actor&&mode!=='new')void loadList();else void sync();
  }
  async function work(fn){if(state.busy)return;const n=++panelRun,e=epoch;state.busy=true;state.error='';state.notice='';window.dispatchEvent(new Event('site:support-busy-change'));paint();try{await fn(()=>n===panelRun&&e===epoch);}catch(error){if(n===panelRun&&e===epoch&&error?.message!=='session_changed')state.error=error?.message||'Action indisponible. Réessaie.';}finally{if(n===panelRun&&e===epoch){state.busy=false;window.dispatchEvent(new Event('site:support-busy-change'));paint();}}}
- async function loadList(append=false){if(!actor)return;await work(async valid=>{
+ async function loadList(append=false){if(!actor)return;
+  if(state.mode==='admin'&&state.ticket){const id=state.ticket;state.ticket=null;return loadTicket(id);}
+  await work(async valid=>{
   let result;if(state.mode==='permissions')result=await rpc('site_support_admin_members',{p_search:state.search});
   else result=await rpc(state.mode==='admin'?'site_support_admin_list':'site_support_my_requests',state.mode==='admin'?{p_status:state.nextStatus,p_before:append?state.list?.next_before:null,p_updates:state.updatesOnly}:{p_before:append?state.list?.next_before:null,p_unread:state.unreadOnly});
   if(!valid())return;if(state.mode==='permissions')state.members=result;else{if(append)result.items=[...(state.list?.items||[]),...result.items];state.list=result;}
@@ -254,7 +333,7 @@
  setInterval(()=>{if(actor&&!document.hidden)void sync();},45000);
  function route(){const h=location.hash.replace(/^#\/?/,'');if(h==='mes-demandes')open('mine');else if(h==='contact')open();else if(h==='administration')open('admin');}
  window.addEventListener('hashchange',route);window.SiteContact={open:options=>open('new',options),openMine:()=>open('mine'),openAdmin:()=>open('admin'),refresh:sync,get busy(){return state.busy;},
- mountAdmin(root,options={}){if(state.busy||dialog.open)return false;embeddedRoot=root;root.classList.add('contact-dialog','contact-inline');root.setAttribute('role','region');root.setAttribute('aria-labelledby','contact-inline-title');bind(root);if(!isAdmin())state=savedAdminState||{...fresh(),mode:'admin'};savedAdminState=null;if(options.updatesOnly){state.updatesOnly=true;state.list=null;state.detail=null;}paint();if(actor&&!state.list&&!state.detail)void loadList();else if(!actor)void sync();return true;},
+ mountAdmin(root,options={}){if(state.busy||dialog.open)return false;embeddedRoot=root;root.classList.add('contact-dialog','contact-inline');root.setAttribute('role','region');root.setAttribute('aria-labelledby','contact-inline-title');bind(root);if(!isAdmin())state=savedAdminState||{...fresh(),mode:'admin'};savedAdminState=null;if(options.updatesOnly||options.ticket){state.updatesOnly=!!options.updatesOnly;state.ticket=options.ticket;state.list=null;state.detail=null;}paint();if(actor&&!state.list&&!state.detail)void loadList();else if(!actor)void sync();return true;},
  unmountAdmin(){if(state.busy)return false;if(embeddedRoot){if(isAdmin())savedAdminState=state;embeddedRoot.replaceChildren();embeddedRoot=null;if(isAdmin())state=fresh();panelRun++;}return true;}};
  let restored=false;try{const saved=sessionStorage.getItem('site:contact:return');if(saved){sessionStorage.removeItem('site:contact:return');const previous=JSON.parse(saved);if(previous.at<=Date.now()&&Date.now()-previous.at<15*60*1000){open(previous.mode==='mine'?'mine':'new');restored=true;}}}catch{}
  if(!restored){route();let saved=false;try{saved=localStorage.getItem('sb-supabase-auth-token')!==null;}catch{}if(window.TCGAuth?.user||saved)void sync();}

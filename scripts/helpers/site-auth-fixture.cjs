@@ -43,7 +43,8 @@ function fixture({user='alice', rights={}, origin='http://localhost:4173', searc
     return {select(){return this;},eq(key,value){this.user=value;return this;},maybeSingle(){
     return call(table,()=>({data:{enabled:permissions[table]===true},error:null}),{user:this.user});
   }};},
-  rpc:name=>call(name,()=>({data:name==='tcg_is_admin'?permissions.admin===true:{staff:permissions.staff===true,permissions:false,my_unread:2,new_count:1,updates_count:0},error:null}))};
+  rpc:(name,args)=>call(name,()=>name==='site_notifications'?{error:{code:'PGRST202'}}:
+      {data:name==='tcg_is_admin'?permissions.admin===true:{staff:permissions.staff===true,permissions:false,my_unread:2,new_count:1,updates_count:0},error:null},args)};
   const projectUrl=authSource.match(/\bconst PROJECT_URL = '([^']+)';/)?.[1];
   const crewUrl=authSource.match(/\bfetch\('([^']+\/functions\/v1\/crew-twitch-access)'/)?.[1];
   if(!projectUrl||!crewUrl)throw Error('Missing configuration in site-auth fixture');

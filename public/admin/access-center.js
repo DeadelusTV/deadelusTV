@@ -22,10 +22,10 @@
   }catch(error){if(n!==checkRun||error.message==='session_changed')return;if(error.code==='42501'){wipe();gate('Votre accès à ce panneau n’est plus actif.');}else if(!caps)gate('Vérification indisponible. Réessayez.');else notice(error.message||'Chargement indisponible.',true);}
  }
  function show(){ $('#access-gate').hidden=true;$('#access-panel').hidden=false;$$('[data-tab]').forEach(b=>b.hidden=b.dataset.tab!=='demandes'&&!caps.permissions);$('#request-count').textContent=(caps.new_count||0)+(caps.updates_count||0)||'';if(!caps.permissions){registry=null;$('#rights-tables').replaceChildren();$('#catalog-tree').replaceChildren();$('#people-results').replaceChildren();$('#panel-stats').replaceChildren();}if(registry)renderRegistry();choose(route(),false);}
- function route(){const h=location.hash.slice(1);return ['acces','configuration','demandes','demandes-reponses'].includes(h)?h:caps?.permissions?'acces':'demandes';}
+ function route(){const h=location.hash.slice(1);return /^(?:demandes|demandes-reponses)\/[0-9a-f-]{36}$/.test(h)||['acces','configuration','demandes','demandes-reponses'].includes(h)?h:caps?.permissions?'acces':'demandes';}
  function choose(next,update=true){if(locked()){notice('Attendez la fin de l’enregistrement en cours.',true);return false;}if(!caps)return false;if(!caps.permissions&&!next.startsWith('demandes'))next='demandes';if(tab===next)return true;
    if(tab.startsWith('demandes')&&!window.SiteContact.unmountAdmin())return false;
-   if(next.startsWith('demandes')&&!window.SiteContact.mountAdmin($('#requests-root'),{updatesOnly:next==='demandes-reponses'}))return false;
+   if(next.startsWith('demandes')&&!window.SiteContact.mountAdmin($('#requests-root'),{updatesOnly:next.startsWith('demandes-reponses'),ticket:next.split('/')[1]}))return false;
    tab=next;$('#rights').hidden=next!=='acces';$('#catalog').hidden=next!=='configuration';$('#requests').hidden=!next.startsWith('demandes');$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===(next.startsWith('demandes')?'demandes':next))));if(update)history.replaceState(null,'','#'+next);disabled();return true;
  }
  function renderTables(){if(!registry)return;const term=$('#person-filter').value.toLocaleLowerCase('fr'),people=registry.people.filter(p=>p.name.toLocaleLowerCase('fr').includes(term));
