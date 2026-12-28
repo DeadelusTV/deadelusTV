@@ -82,6 +82,7 @@ function route(focus=false){
   const name=isCrew?'crewmongus':isCampaign?'pavillon-noir':isPhasmoNews?'phasmophobia':isDcg?'tcg':Object.hasOwn(routeTitles,legalRoute)?legalRoute:'accueil';
   const navName=isCampaign&&!isCrew?'jeux-de-role':name;
   $$('[data-page]').forEach(section=>section.hidden=section.dataset.page!==name);
+  if(name==='phasmophobia') $('#page-phasmophobia').dispatchEvent(new Event('deadelustv:phasmophobia'));
   // Le bandeau Discord reste inchangé pour les pages existantes.
 const communityBanners = $$('[data-community-banner]');
 communityBanners.forEach(banner => {

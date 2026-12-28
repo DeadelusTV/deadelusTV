@@ -37,7 +37,7 @@
       const panel = document.createElement('div');
       panel.className = 'twitch-offline-panel';
       const image = document.createElement('img');
-      image.src = 'assets/twitch-offline.jpg';
+      this.offlineImage = image;
       image.alt = '';
       image.width = 853;
       image.height = 480;
@@ -331,6 +331,7 @@
       const float = window.DEADELUSTV_TWITCH_FLOAT;
       // La section Accueil peut etre masquee mais le lecteur rester flottant.
       const visible = float ? float.isHomeVisible() : !this.root.closest('[data-page]').hidden;
+      if (visible && !this.offlineImage.src) this.offlineImage.src = 'assets/twitch-offline.jpg';
       const persist = !visible && float?.shouldPersist(this);
       float?.refresh();
       const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
