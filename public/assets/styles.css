@@ -373,28 +373,23 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
   background-position: center;
 }
 
-/* Le fondu laisse apparaître les étoiles derrière la bannière. */
+/* Nouveau setup dans le bandeau de bienvenue */
 .welcome-art {
   background-image: url('setup-deadelustv.png');
   background-size: contain;
   background-position: left center;
   background-color: transparent;
   opacity: 1;
-  /* Caler le bord bas du masque sur l’image, même quand sa largeur la limite. */
-  aspect-ratio: 3 / 1;
-  max-height: 100%;
-  margin-block: auto;
-  --welcome-mask:
-    linear-gradient(to right, transparent 3%, rgb(0 0 0 / 20%) 18%, #000 42%),
-    linear-gradient(to top, transparent 1%, rgb(0 0 0 / 75%) 11%, #000 20%);
-  -webkit-mask-image: var(--welcome-mask);
-  -webkit-mask-composite: source-in;
-  mask-image: var(--welcome-mask);
-  mask-composite: intersect;
+  mask-image: none;
+  -webkit-mask-image: none;
 }
 
 .welcome-art::after {
-  content: none;
+  background: linear-gradient(
+    90deg,
+    var(--bg) 0%,
+    transparent 45%
+  );
 }
 
 /* Sur mobile, placer l’image sous le texte de bienvenue */
@@ -403,6 +398,7 @@ dialog{color:var(--text);background:#19191a;border:1px solid #59513e;border-radi
     position: relative;
     inset: auto;
     width: 100%;
+    aspect-ratio: 3 / 1;
     order: 1;
     z-index: 0;
   }
