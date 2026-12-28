@@ -43,7 +43,7 @@
       });
       await script('vendor/supabase.js');
       const sdk=window.supabase;
-      await script('crew-app.js?rev=supabase-vps-1');
+      await script('crew-app.js?rev=sortie-locale-1');
       root.replaceChildren(fragment.content);
       api=window.DEADELUSTV_CREW_FACTORY(root,sdk,view=>{
         const hash='#crewmongus/'+view;

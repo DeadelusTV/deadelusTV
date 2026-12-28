@@ -147,7 +147,7 @@ async function handleLegacyLogin(){
     showCrewView('admin',true);
   }
   if(!editorCanWrite()){
-    await supabaseClient.auth.signOut();
+    await supabaseClient.auth.signOut({scope:'local'});
     authUser=null;authRole=null;renderAdminAccess();syncEditorNavigation();
     const s=crewById("admin-auth-status");
     if(s)s.textContent="Ce compte n’a pas de rôle Admin ou Helper.";
@@ -174,7 +174,7 @@ async function handlePasswordLink(){
 async function handleAdminLogout(){
   ++authRequest;
   clearTimeout(crewAuthTimer);
-  if(portalCrewSession)await window.DEADELUSTV_AUTH?.signOut();
+  if(portalCrewSession)await window.DEADELUSTV_AUTH?.signOut('local');
   portalCrewSession=false;
   const {error}=await supabaseClient.auth.signOut({scope:"local"});
   if(error){

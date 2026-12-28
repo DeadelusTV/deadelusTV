@@ -15,6 +15,7 @@
 }
 .site-account-menu {
   position: absolute; top: calc(100% + 12px); right: 0; width: min(280px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px); overflow-y: auto;
   background: #1a1a1b; color: #f5e9d8; border: 1px solid #65523a;
   box-shadow: 0 16px 45px #000b; border-radius: 10px; padding: 16px;
   font: 13px/1.5 Arial, sans-serif;
@@ -30,6 +31,8 @@
 }
 .site-account-action:hover, .site-account-link:hover { background: #4c3d2c; color: #fff4e4; }
 .site-account-action:disabled { opacity: .55; cursor: wait; }
+#site-account-signout-all { margin-top: 9px; }
+#site-account-signout-all:not(:hover) { background: transparent; border-color: #65523a; }
 .site-account-link { margin-bottom: 9px; }
 .site-account-note { color: #e4b6a2; margin: 10px 0 0; font-size: 11px; }
 @media (max-width: 900px) {

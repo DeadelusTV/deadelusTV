@@ -197,7 +197,7 @@
   logout.addEventListener('click',async()=>{
     if(!client)return;
     logout.disabled=true;
-    try{await client.auth.signOut();}finally{window.location.reload();}
+    try{await client.auth.signOut({scope:'local'});}finally{window.location.reload();}
   });
   if(!window.supabase?.createClient){
     update('Bibliothèque Supabase indisponible. Rechargez la page.',{retry:true});

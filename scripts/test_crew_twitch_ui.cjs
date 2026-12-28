@@ -10,12 +10,14 @@ function setup(o={}){
  let session=o.legacy?{user:{id:'crew-old',email:'old@example.test'}}:null,common=o.common?{user:{id:'portal-user'}}:null;
  let finish;
  const client={from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:o.legacy?{role:'admin'}:null})};return q;},
- auth:{getSession:async()=>({data:{session}}),setSession:async s=>{calls.push('setSession');session={...s,user:{id:'crew-mapped',user_metadata:{}}};return {data:{session}};},signOut:async()=>{session=null;calls.push('crewLogout');return {};}}};
+ auth:{getSession:async()=>({data:{session}}),setSession:async s=>{calls.push('setSession');session={...s,user:{id:'crew-mapped',user_metadata:{}}};return {data:{session}};},
+ signInWithPassword:async()=>({data:{session:{user:{id:'no-role'}}}}),
+ signOut:async options=>{assert.equal(options?.scope,'local');session=null;calls.push('crewLogout');return {};}}};
  const portal={getClient:async()=>({auth:{getSession:async()=>({data:{session:common}})}}),
  getCrewAccess:async args=>{calls.push(args);if(o.delay)await new Promise(r=>finish=r);if(o.failure)throw Error('down');return {role:o.role||null,session:o.role?{access_token:'CREW',refresh_token:'REFRESH'}:null,expires_at:new Date(Date.now()+300000).toISOString()};},
- signIn:async()=>calls.push('commonLogin'),signOut:async()=>{common=null;calls.push('commonLogout');},refresh:async()=>{}};
+ signIn:async()=>calls.push('commonLogin'),signOut:async scope=>{assert.equal(scope,'local');common=null;calls.push('commonLogout');},refresh:async()=>{}};
  const context={root:{querySelector:s=>node(s.slice(1))},CSS:{escape:x=>x},sdk:{createClient(url,key,options){calls.push(options);return client;}},window:{location:{hash:'',search:'',origin:'https://preview.test',pathname:'/'},DEADELUSTV_AUTH:portal},URLSearchParams,setTimeout:()=>1,clearTimeout(){},Date,history:{replaceState(){}},latestMonth:()=>'',esc:x=>String(x),clearProtectedImportLogs(){},loadLoggerImportsFromSupabase:async()=>{},renderAdmin(){},syncEditorNavigation(){}};
- vm.createContext(context);vm.runInContext(authCode+'\nwindow.test={refreshAdminAuth,handleTwitchLogin,handleAdminLogout,editorCanWrite,adminCanWrite};',context);
+ vm.createContext(context);vm.runInContext(authCode+'\nwindow.test={refreshAdminAuth,handleTwitchLogin,handleAdminLogout,handleLegacyLogin,editorCanWrite,adminCanWrite};',context);
  return {api:context.window.test,node,calls,finish:()=>finish()};
 }
 (async()=>{
@@ -44,6 +46,9 @@ function setup(o={}){
   await m.api.refresh();assert.equal(m.node('site-account-crew-link').hidden,!role);assert.equal(m.node('site-account-news-link').hidden,false);assert.equal(m.node('site-account-journal-link').hidden,true);
   await m.api.signIn();assert.equal(m.getLogin().provider,'twitch');assert.match(m.getLogin().options.scopes,/user:read:moderated_channels/);assert.equal(m.getLogin().options.redirectTo,'https://preview.test/');
  }
- console.log('10 scénarios UI réussis : connexion commune, menu, droits séparés, transition, déconnexion et concurrence.');
+ t=setup();t.node('admin-login-email').value='fixture@example.invalid';t.node('admin-login-password').value='fiction';
+ await t.api.handleLegacyLogin();assert.ok(t.calls.includes('crewLogout'));assert.ok(!t.calls.includes('commonLogout'));
+ assert.equal(t.api.editorCanWrite(),false);
+ console.log('Scénarios Crew réussis, y compris les déconnexions locales et le refus sans rôle.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

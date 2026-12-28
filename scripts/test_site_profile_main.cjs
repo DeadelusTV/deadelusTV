@@ -6,6 +6,44 @@ function scenario(name,options,run){test(name,async()=>{const p=fixture(options)
 const visible=(p,kind)=>!p.$('site-account-'+kind+'-link').hidden;
 const count=(p,name)=>p.calls.filter(c=>c.name===name).length;
 
+for(const [button,confirm,scope] of [
+  ['site-account-signout',false,'local'],
+  ['site-account-signout-all',false,null],
+  ['site-account-signout-all',true,'global']
+]) scenario('sortie du compte commun : '+(scope||'annulation'),{rights:all},async p=>{
+  const calls=[];let prompts=0;
+  const original=p.client.auth.signOut;
+  p.client.auth.signOut=async options=>{calls.push(options?.scope);return original();};
+  p.w.confirm=()=>{prompts++;return confirm;};
+  assert(p.$(button).hidden);
+  await p.api.refresh();
+  assert(!p.$(button).hidden);
+  p.$(button).click();await tick();
+  assert.equal(prompts,button.endsWith('-all')?1:0);
+  assert.deepEqual(calls,scope?[scope]:[]);
+  assert.equal(count(p,'crew:revoke'),scope?1:0);
+  assert.equal(p.api.userId,scope?null:'alice');
+  for(const id of ['site-account-signout','site-account-signout-all'])assert.equal(p.$(id).hidden,!!scope);
+});
+
+for(const next of ['alice','bob']) scenario('sortie annulée si la session change pendant la révocation Crew : '+next,{},async p=>{
+  await p.api.refresh();
+  let calls=0;
+  const wait=deferred();
+  p.w.confirm=()=>true;
+  p.client.auth.signOut=async()=>{calls++;return {};};
+  p.handlers['crew:revoke']=()=>wait.promise;
+  const pending=p.api.signOut('global');await tick();
+  assert.equal(count(p,'crew:revoke'),1);
+  await p.api.signOut();
+  p.change(next);
+  wait.resolve({role:null});await pending;await tick();
+  assert.equal(calls,0);
+  assert.equal(count(p,'crew:revoke'),1);
+  assert.equal(p.api.userId,next);
+  assert.equal(p.$('site-account-signout-all').disabled,false);
+});
+
 for(const blockedStorage of [false,true]) scenario('anonymous remains lazy; blocked storage='+blockedStorage,{user:null,blockedStorage},async p=>{
   await tick();assert.equal(p.created,0);assert.equal(p.calls.length,0);
   p.click();await tick();assert.equal(p.created,1);assert.equal(p.permissionsCount(),0);
