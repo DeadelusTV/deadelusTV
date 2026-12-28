@@ -3,9 +3,10 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const countdown = byId('countdown'), message = byId('message'), phase = byId('phase');
-  const initialMessage = message.textContent, initialPhase = phase.textContent;
-  const cells = [...countdown.querySelectorAll('strong')];
-  const date = countdown.querySelector('time');
+  const initialPhase = phase.textContent;
+  const numbers = countdown.querySelector('.numbers'), zero = byId('zero'), live = byId('live');
+  const cells = [...numbers.querySelectorAll('strong')];
+  const dateLine = countdown.querySelector('.date'), date = dateLine.querySelector('time');
   const format = new Intl.DateTimeFormat('fr-FR', {
     timeZone:'Europe/Paris', weekday:'long', day:'numeric', month:'long', year:'numeric',
     hour:'2-digit', minute:'2-digit'
@@ -26,11 +27,13 @@
     const state = remaining === null ? 'waiting' : remaining > 0 ? 'counting' : 'reveal';
     if (shownPhase !== state) {
       shownPhase = state;
-      countdown.hidden = state !== 'counting';
-      phase.textContent = state === 'reveal' ? 'Place à la révélation' : initialPhase;
-      message.textContent = state === 'reveal'
-        ? 'Le décompte est terminé. Le portail s’ouvrira ici quand Deadelus donnera le signal en direct.'
-        : initialMessage;
+      const finished = state === 'reveal';
+      countdown.hidden = state === 'waiting';
+      numbers.hidden = dateLine.hidden = finished;
+      zero.hidden = !finished;
+      message.hidden = finished;
+      phase.textContent = finished ? 'Place à la révélation' : initialPhase;
+      live.textContent = finished ? 'Retrouve l’ouverture officielle en live !' : '';
     }
     if (state !== 'counting') return;
     const seconds = Math.ceil(remaining / 1000);
