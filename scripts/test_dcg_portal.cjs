@@ -117,12 +117,29 @@ test('a saved opt-out takes precedence over the checked default when reopening t
   assert.deepEqual(calls,[{action:'state',afterApproval:true}])
  }finally{s.close()}
 })
+test('both constellation views keep the greeting and account navigation without a second account title',async()=>{
+ const s=page({hash:'#tcg/mon-compte'})
+ try{
+  const root=s.d.querySelector('#dcg-portal-root')
+  await until(()=>root.querySelector('[data-support-visibility]'))
+  for(const view of ['constellations','cartes']){
+   root.querySelector('a[href="#tcg/mon-compte/'+view+'"]').click()
+   await until(()=>root.querySelector('#dcg-profile-root')&&root.querySelector('.portal-profile-views [aria-current]')?.hash==='#tcg/mon-compte/'+view)
+   assert.equal(root.querySelectorAll('h1').length,1)
+   assert.equal(root.querySelector('#tcg-title.portal-account-heading').textContent,'ESPACE PERSONNEL')
+   assert.match(root.textContent,/Bienvenue Compte fictif\./)
+   assert.equal(root.querySelector('.dcg-portal-nav a[href="#tcg/mon-compte"]').textContent,'Mon compte')
+   assert.equal(root.querySelectorAll('.portal-profile-tabs a').length,2)
+   assert.equal(root.querySelectorAll('.portal-profile-views a').length,2)
+  }
+ }finally{s.close()}
+})
 test('new constellation links keep possession filters, existing catalogue bookmarks remain supported',async()=>{
  const s=page({hash:'#tcg/mon-compte/constellations'})
  try{
   await until(()=>s.d.querySelector('a[href*="#/constellation?"]'))
   assert.equal(s.d.querySelector('a[href*="#/catalogue?"]'),null)
-  assert.equal(s.d.querySelector('#tcg-title').textContent,'Mon compte')
+  assert.equal(s.d.querySelector('#tcg-title').textContent,'ESPACE PERSONNEL')
   for(const name of ['catalogue','constellation']){
    const href=s.w.DCGSession.href(ids.a,name,{dcgCode:codes.a,collection:ids.b,possession:'owned',secret:'ignored'})
    assert.equal(new URL(href).hash,'#/'+name+'?chaine='+codes.a+'&collection='+ids.b+'&possession=owned')
@@ -1213,7 +1230,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'dcg-compte-visiteur-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'dcg-constellations-titre-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);

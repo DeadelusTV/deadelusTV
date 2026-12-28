@@ -319,7 +319,8 @@
   }
   function account() {
     const meta=accountUser?.user_metadata||{},name=meta.preferred_username||meta.user_name||meta.display_name||'Collectionneur';
-    const intro=accountSection==='accueil'?'<h1 class="bread portal-account-heading">ESPACE PERSONNEL</h1>':heading('ESPACE PERSONNEL','Mon compte',accountUser?'Bienvenue '+esc(String(name).slice(0,60))+'.':'Ton profil et tes constellations.');
+    const title='<h1 class="bread portal-account-heading">ESPACE PERSONNEL</h1>';
+    const intro=accountSection==='accueil'?title:title+'<p>'+(accountUser?'Bienvenue '+esc(String(name).slice(0,60))+'.':'Ton profil et tes constellations.')+'</p>';
     const navigation=profileNav();
     if(accountLoading)return intro+navigation+'<p class="portal-availability" role="status">Recherche de ta connexion Twitch…</p>';
     if(accountError)return intro+navigation+'<section class="panel portal-message"><h2>Connexion momentanément indisponible</h2><p>Réessaie pour retrouver ton compte Twitch.</p><button class="button-primary" data-portal-account-retry>Réessayer</button></section>';
