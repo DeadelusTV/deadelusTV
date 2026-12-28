@@ -1247,7 +1247,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'dcg-galerie-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'premiere-inscription-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -1364,11 +1364,69 @@ test('Viewer returns to the directory even if membership retrieval fails',async(
  }
 });
 
+// Le VPS refuse la lecture privée avant la première adhésion, même quand
+// l'invitation est ouverte et que la session Twitch est valide.
+const firstViewerError={code:'42501',message:'Compte de recette Viewer non admis'};
+function firstViewerRpc(name,args,normal){
+ if(name==='tcg_portal'&&args.p_action==='memberships')return {data:null,error:firstViewerError};
+ return normal(name,args);
+}
+
+test('a first Viewer sees an empty directory of their own DCGs instead of a failed lookup',async()=>{
+ const s=page({rpc:firstViewerRpc});
+ try{
+  await tick();
+  assert.match(s.d.querySelector('[data-portal-spaces]').textContent,/aucun DCG à ton actif/);
+  assert.ok(s.d.querySelector('[data-portal-search-open]'));
+  assert.equal(s.signedRequests.length,0);
+ }finally{s.close();}
+});
+
+test('a first Viewer can join from the directory or a legacy invitation only after accepting',async()=>{
+ for(const [path,join] of [['chaine/11001','tcg_portal'],[ids.a+'/'+ids.ownerA,'tcg_dcg_join']]){
+  const s=page({hash:'#tcg/rejoindre/'+path,rpc:(name,args,normal)=>{
+   if(name==='tcg_dcg_invitation')return {data:rows[0],error:null};
+   if(name==='tcg_dcg_route_codes')return {data:[],error:null};
+   if(name==='tcg_portal'&&args.p_action==='join'){
+    assert.equal(args.p_payload.dcg_id,ids.a);
+    return {data:{actor_id:ids.shared,data:{actor_id:ids.shared,dcg_id:ids.a,membership:'active'}},error:null};
+   }
+   return firstViewerRpc(name,args,normal);
+  }});
+  try{
+   await tick();
+   const accept=s.d.querySelector('[data-portal-invitation-continue]');
+   assert.equal(accept?.textContent,'Accepter',path);
+   assert.equal(s.signedRequests.length,0);
+   assert.equal(s.frames.length,0);
+   accept.click();
+   await until(()=>s.frames[0]?.location.href.includes('#/profil'));
+   assert.deepEqual(s.signedRequests.map(call=>call.name),[join]);
+  }finally{s.close();}
+ }
+});
+
+test('the first Viewer exception never opens a private route or ignores other membership errors',async()=>{
+ for(const [path,error] of [
+  ['ouvrir/'+codes.a+'/boosters',firstViewerError],
+  ['rejoindre/'+codes.a,{...firstViewerError,message:'Valid Auth session required'}],
+  ['rejoindre/'+codes.a,{...firstViewerError,code:'P0001'}]
+ ]){
+  const s=page({hash:'#tcg/'+path,rpc:(name,args,normal)=>args.p_action==='memberships'?{data:null,error}:normal(name,args)});
+  try{
+   await tick();
+   assert.match(s.d.querySelector('#dcg-portal-root h1').textContent,/indisponible/);
+   assert.equal(s.d.querySelector('[data-portal-invitation-continue]'),null);
+   assert.equal(s.signedRequests.length+s.frames.length+s.navigations.length,0);
+  }finally{s.close();}
+ }
+});
+
 test('the invitation displays static rules after Twitch login and opens the card editor with only a join request',async()=>{
  let completeJoin;
  const s=page({memberships:[],hash:'#tcg/rejoindre/K7m2P4',user:null,rpc:(name,args,normal)=>{
   if(name==='tcg_dcg_join_by_code')return new Promise(resolve=>{completeJoin=()=>resolve(normal(name,args));});
-  if(name!=='tcg_dcg_invitation_by_code')return normal(name,args);
+  if(name!=='tcg_dcg_invitation_by_code')return firstViewerRpc(name,args,normal);
   assert.equal(args.p_code,'k7m2p4');
   return {data:{dcg_id:ids.a,display_name:'Étoile & Boréal',registration_open:true,launched:false},error:null};
  }});

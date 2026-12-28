@@ -39,7 +39,15 @@
   }
   async function portal(action,payload={}){return own(actor=>portalData(actor,action,payload));}
   async function memberRows(actor){
-   const r=await portalData(actor,'memberships',{});
+   let r;
+   try{
+    r=await portalData(actor,'memberships',{});
+   }catch(error){
+    // Sur TEST, la liste privée exige déjà une adhésion. Un nouveau Viewer
+    // peut lire l'invitation publique, mais seul le serveur valide son inscription.
+    if(error?.code==='42501'&&error.message==='Compte de recette Viewer non admis')return [];
+    throw error;
+   }
    if(!Array.isArray(r?.items)||r.items.some(row=>!id(row?.dcg_id)))throw Error('Appartenances indisponibles');
    return r.items;
   }

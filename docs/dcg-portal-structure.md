@@ -1,3 +1,9 @@
+## Première inscription Viewer sur TEST
+
+Avant la première adhésion, un compte Twitch vérifié peut ouvrir une invitation publique alors que la lecture privée `tcg_portal('memberships', {})` renvoie `42501` avec le message exact `Compte de recette Viewer non admis`. Le [client du portail](../public/modules/dcg/portal-client.js) traite uniquement cette réponse à cette lecture comme une liste vide. Les autres erreurs remontent normalement. Si le serveur renvoie directement une liste vide, le parcours reste identique.
+
+Le [parcours d’invitation](../public/modules/dcg/portal.js) affiche le règlement pour une inscription ouverte. Seul le clic sur « Accepter » demande l’adhésion. Le serveur doit confirmer le compte, le DCG et l’adhésion active avant l’ouverture du profil. Un lien de reprise `#tcg/ouvrir/…` exige toujours une appartenance vérifiée. Les [tests du portail](../scripts/test_dcg_portal.cjs) couvrent le retour Twitch, les liens courts, les anciens liens, l’annuaire et les refus.
+
 ## Vérification du compte et déconnexion — 27 décembre 2026
 
 Le [compte du portail](../public/assets/site-auth.js) indique « Vérification en attente » si la lecture du compte échoue sur le réseau ou si le serveur répond 408, 429 ou 5xx. Les raccourcis protégés et les données de contact restent masqués. La vérification reprend après 2, 5 puis 15 secondes si la page est visible et en ligne. Elle peut aussi reprendre au retour sur la page, au retour du réseau ou par le bouton de vérification. La reprise ne rejoue aucune action de jeu. Une session absente, un refus définitif ou un autre compte invalident l’ancien affichage. Une invitation en attente de vérification garde son lien.
