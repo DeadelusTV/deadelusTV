@@ -15,6 +15,43 @@
   const valid=(run,owner)=>host?.isConnected&&generation===run&&state?.owner===owner;
   const blank=copy=>'<p class="portal-empty" role="status">'+copy+'</p>';
   const cardView=(card,space,large=false)=>'<tcg-card '+(space.common?'':'data-supporter-dcg="'+esc(space.id)+'" ')+(large?'aura ':'hover="external" ')+'model-id="'+esc(card.model_id||'')+'" '+'family="'+esc(card.family||'classic')+'" name="'+esc(card.name)+'" collection="'+esc(card.collection)+'" rarity="'+esc(ranks[card.rarity_level]||'Commun')+'" finish="'+esc(card.finish||'normal')+'" subtitle="'+esc(card.subtitle||'')+'" stars="'+Math.max(0,Math.min(6,Number(card.star_count)||0))+'" first="'+(card.is_first===true)+'" stats="false" image-framing="'+esc(JSON.stringify(card.image_framing||{}))+'" '+(safeUrl(card.image_url)?'image="'+esc(safeUrl(card.image_url))+'"':'placeholder="viewer"')+'></tcg-card>';
+  function portrait(space){
+    const src=safeUrl(space.avatar);
+    return !space.common&&src.startsWith('https://')
+      ? '<img data-profile-portrait src="'+esc(src)+'" alt="" referrerpolicy="no-referrer">' : '';
+  }
+  function thumbnail(item,index){
+    const {display:card,space,quantity}=item;
+    const label=['Voir '+card.name,numberOf(item)?'N° '+numberOf(item):'',space.name,
+      finishes[card.finish]||card.finish,card.is_first?'First':'',quantity+(quantity>1?' exemplaires':' exemplaire')].filter(Boolean).join(' · ');
+    const initial=Array.from(space.name.trim())[0]||'✦';
+    return `<article class="portal-owned-card"><button class="portal-owned-open" type="button" data-profile-open="${index}" aria-label="${esc(label)}">
+      <span class="portal-card-mini">${cardView(card,space)}
+        <span class="portal-owned-avatar" title="${esc(space.name)}" aria-hidden="true">${space.common?'✦':esc(initial.toLocaleUpperCase('fr'))}${portrait(space)}</span>
+        <span class="portal-owned-quantity" aria-hidden="true">×${esc(quantity)}</span>
+      </span>
+    </button></article>`;
+  }
+  function preview(card,space){
+    const back=space.common?safeUrl(window.DCGCommon?.backUrl(space.id)):'';
+    const artwork=back.startsWith('https://')?'<img class="portal-common-back" src="'+esc(back)+'" alt="" referrerpolicy="no-referrer">':portrait(space);
+    return `<button type="button" class="portal-card-large" data-profile-flip aria-pressed="false" aria-label="Retourner la carte ${esc(card.name)}" title="Afficher le dos de la carte">
+      <span class="portal-card-turn">
+        <span class="portal-card-front" aria-hidden="false">${cardView(card,space,true)}</span>
+        <span class="portal-card-back" aria-hidden="true">${artwork}</span>
+      </span>
+    </button>`;
+  }
+  function flip(button){
+    const back=button.getAttribute('aria-pressed')!=='true';
+    button.setAttribute('aria-pressed',String(back));
+    button.title=back?'Afficher le recto de la carte':'Afficher le dos de la carte';
+    button.querySelector('.portal-card-front').setAttribute('aria-hidden',String(back));
+    button.querySelector('.portal-card-back').setAttribute('aria-hidden',String(!back));
+  }
+  function onImageError(event){
+    if(event.target.matches('img[data-profile-portrait],img.portal-common-back'))event.target.remove();
+  }
   function dialog(){return '<dialog class="portal-card-dialog" data-profile-dialog aria-labelledby="profile-card-title"><button type="button" class="portal-dialog-close" data-profile-close aria-label="Fermer l’aperçu">×</button><div data-profile-card-body></div></dialog>';}
   function close(restore=true){const saved=trigger;trigger=null;const modal=host?.querySelector('[data-profile-dialog]');if(modal?.open)modal.close();if(restore&&saved?.isConnected)saved.focus();}
   function open(index,button){
@@ -22,7 +59,18 @@
     const card=item.display,space=item.space,modal=host.querySelector('[data-profile-dialog]'),body=host.querySelector('[data-profile-card-body]');
     const destination=space.common?location.origin+'/#tcg/collections-communes':gameUrl(space,'constellation',{possession:'owned',collection:card.collection_id});
     trigger=button;
-    body.innerHTML='<div class="portal-card-detail"><div class="portal-card-large">'+cardView(card,space,true)+'</div><div><span class="overline">'+esc(space.name)+'</span><h2 id="profile-card-title">'+esc(card.name)+'</h2><dl><div><dt>Collection</dt><dd>'+esc(card.collection)+'</dd></div><div><dt>Rareté</dt><dd>'+esc(ranks[card.rarity_level]||'Commun')+'</dd></div><div><dt>Finition</dt><dd>'+esc(finishes[card.finish]||card.finish)+'</dd></div><div><dt>Exemplaires possédés</dt><dd>'+esc(item.quantity)+(card.is_first?' · First':'')+'</dd></div></dl><a class="button-primary" href="'+esc(destination)+'">Aller voir ma carte sur le DCG de '+esc(space.name)+'</a></div></div>';
+    const action=space.common?'Voir mes collections communes':'Aller voir ma carte sur le DCG de '+space.name;
+    body.innerHTML=`<div class="portal-card-detail">${preview(card,space)}<div>
+      <span class="overline">${esc(space.name)}</span><h2 id="profile-card-title">${esc(card.name)}</h2>
+      <dl>
+        ${numberOf(item)?'<div><dt>Numéro</dt><dd>N° '+numberOf(item)+'</dd></div>':''}
+        <div><dt>Collection</dt><dd>${esc(card.collection)}</dd></div>
+        <div><dt>Rareté</dt><dd>${esc(ranks[card.rarity_level]||'Commun')}</dd></div>
+        <div><dt>Finition</dt><dd>${esc(finishes[card.finish]||card.finish)}</dd></div>
+        <div><dt>Exemplaires possédés</dt><dd>${esc(item.quantity)}${card.is_first?' · First':''}</dd></div>
+      </dl>
+      <a class="button-primary" href="${esc(destination)}">${esc(action)}</a>
+    </div></div>`;
     modal.showModal();
   }
   function filters(){return '<form class="portal-profile-filters" data-profile-search-form role="search"><label>Rechercher une carte<input type="search" maxlength="80" name="search" data-profile-search value="'+esc(state.search)+'" placeholder="Nom ou collection…"></label><button class="button-outline" type="submit" '+(state.loading?'disabled':'')+'>Rechercher</button><label>Trier par<select data-profile-sort '+(state.loading?'disabled':'')+'>'+Object.entries(sorts).map(([value,label])=>'<option value="'+value+'"'+(state.sort===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Ordre<select data-profile-direction '+(state.loading?'disabled':'')+'><option value="asc"'+(state.direction==='asc'?' selected':'')+'>Croissant</option><option value="desc"'+(state.direction==='desc'?' selected':'')+'>Décroissant</option></select></label></form>';}
@@ -32,9 +80,10 @@
     if(state.loading&&!state.registered){host.innerHTML=blank('Recherche de tes constellations…');return;}
     if(state.error){host.innerHTML=blank('Impossible de charger tes constellations pour le moment.')+'<button class="button-outline" type="button" data-profile-retry>Réessayer</button>';return;}
     if(state.view==='constellations'){
-      host.innerHTML='<section class="portal-account-section" aria-label="Mes DCG">'+((state.spaces||[]).map(space=>'<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt=""><div><h3>'+esc(space.name)+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions"><a class="button-primary" href="'+esc(gameUrl(space,'constellation'))+'">Voir ma constellation →</a><a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+(space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+(space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+(space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'')+'</div></article>').join('')||blank('Tu n’as pas encore rejoint de DCG.'))+'</section><a class="text-link" href="#tcg/collections-communes">Mes collections communes →</a>';return;
+      host.innerHTML='<section class="portal-account-section" aria-label="Mes DCG">'+((state.spaces||[]).map(space=>'<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt=""><div><h3>'+esc(space.name)+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions"><a class="button-primary" href="'+esc(gameUrl(space,'constellation'))+'">Voir ma constellation →</a><a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+(space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+(space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+(space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'')+'</div></article>').join('')||blank('Tu n’as pas encore rejoint de DCG.'))+'</section><a class="text-link" data-common-link hidden href="#tcg/collections-communes">Mes collections communes →</a>';
+      void window.DCGCommon?.updateLinks(host);return;
     }
-    const list=state.items.map((item,i)=>'<article class="portal-owned-card"><button class="portal-owned-open" type="button" data-profile-open="'+i+'" aria-label="Voir '+esc(item.display.name)+' — '+esc(finishes[item.display.finish]||item.display.finish)+(item.display.is_first?' · First':'')+'"><span class="portal-card-mini">'+cardView(item.display,item.space)+'</span><strong>'+esc(item.display.name)+'</strong><small>'+(numberOf(item)?'N° '+esc(numberOf(item))+' · ':'')+esc(item.space.name)+' · '+esc(finishes[item.display.finish]||item.display.finish)+'</small><span class="portal-owned-quantity">×'+esc(item.quantity)+'</span></button></article>').join('');
+    const list=state.items.map(thumbnail).join('');
     host.innerHTML=filters()+'<p class="portal-owned-count" role="status">'+(state.loading?'Chargement des cartes…':esc(state.total)+(state.total>1?' versions':' version')+' · '+esc(state.totalCopies)+(state.totalCopies>1?' exemplaires possédés':' exemplaire possédé'))+'</p><div class="portal-owned-grid">'+(list||blank(state.search?'Aucune carte possédée ne correspond à cette recherche.':'Tu ne possèdes pas encore de carte.'))+'</div><nav class="portal-owned-pages" aria-label="Pages des cartes possédées"><button class="button-outline" type="button" data-profile-page="previous" '+(!state.offset||state.loading?'disabled':'')+'>← Précédente</button><span>Page '+(Math.floor(state.offset/24)+1)+'</span><button class="button-outline" type="button" data-profile-page="next" '+(state.next===null||state.loading?'disabled':'')+'>Suivante →</button></nav>'+dialog();
   }
   async function load(){
@@ -72,6 +121,7 @@
     }
   }
   function onClick(event){
+    const turn=event.target.closest('[data-profile-flip]');if(turn){flip(turn);return;}
     const listing=event.target.closest('[data-profile-list]');if(listing){void changeListing(listing);return;}
 
     const card=event.target.closest('[data-profile-open]');if(card)open(Number(card.dataset.profileOpen),card);
@@ -90,8 +140,8 @@
     host.querySelector(sort?'[data-profile-sort]':'[data-profile-direction]')?.focus();
   }
   function onClose(event){if(event.target.matches('[data-profile-dialog]')){trigger?.isConnected&&trigger.focus();trigger=null;}}
-  function unmount(){generation++;request++;close(false);if(host){host.removeEventListener('click',onClick);host.removeEventListener('submit',onSubmit);host.removeEventListener('change',onChange);host.removeEventListener('close',onClose,true);host.replaceChildren();}host=null;state=null;}
-  function mount(element,{user,view='constellations'}={}){unmount();host=element;if(!host||!user?.id)return;state={owner:user.id,view,registered:false,loading:false,error:false,search:'',sort:'name',direction:'asc',offset:0,next:null,allItems:[],items:[],total:0,totalCopies:0};host.addEventListener('click',onClick);host.addEventListener('submit',onSubmit);host.addEventListener('change',onChange);host.addEventListener('close',onClose,true);void load();}
+  function unmount(){generation++;request++;close(false);if(host){host.removeEventListener('error',onImageError,true);host.removeEventListener('click',onClick);host.removeEventListener('submit',onSubmit);host.removeEventListener('change',onChange);host.removeEventListener('close',onClose,true);host.replaceChildren();}host=null;state=null;}
+  function mount(element,{user,view='constellations'}={}){unmount();host=element;if(!host||!user?.id)return;state={owner:user.id,view,registered:false,loading:false,error:false,search:'',sort:'name',direction:'asc',offset:0,next:null,allItems:[],items:[],total:0,totalCopies:0};host.addEventListener('error',onImageError,true);host.addEventListener('click',onClick);host.addEventListener('submit',onSubmit);host.addEventListener('change',onChange);host.addEventListener('close',onClose,true);void load();}
   window.DCGProfile=Object.freeze({mount,unmount});
 })();
 

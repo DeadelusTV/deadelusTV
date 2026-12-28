@@ -1,10 +1,71 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 const item=(dcg=ids.a,extra={})=>({group_key:dcg+':one',quantity:2,display:{model_id:ids.onlyA,name:'Carte test',collection:'Viewers',rarity_level:3,finish:'normal',star_count:3,is_first:false,catalogue_number:3,...extra},space:rows.find(s=>s.dcg_id===dcg)});
-test('transverse profile reads one authenticated server page and preserves DCG provenance',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(),item(ids.b)]});try{await until(()=>s.d.querySelectorAll('[data-profile-open]').length===2);const calls=s.calls.filter(c=>c.name==='tcg_portal_inventory');assert.equal(calls.length,1);assert.deepEqual(JSON.parse(JSON.stringify(calls[0].args)),{p_search:'',p_sort:'name',p_direction:'asc',p_offset:0});assert.match(s.d.querySelector('#dcg-profile-root').textContent,/Étoile A/);assert.match(s.d.querySelector('#dcg-profile-root').textContent,/Boréal B/);assert.ok(!s.calls.some(c=>c.name==='tcg_inventory_groups'));}finally{s.close();}});
+test('gallery uses the correct portrait and count, keeps details in the dialog and flips both ways',async()=>{
+ const one={...item(ids.a,{catalogue_number:50}),quantity:13}
+ const two=item(ids.b)
+ two.space={...two.space,avatar_url:'https://example.invalid/b.png'}
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[one,two]})
+ try{
+  await until(()=>s.d.querySelector('[data-profile-open]'))
+  const buttons=[...s.d.querySelectorAll('[data-profile-open]')]
+  for(const [index,button] of buttons.entries()){
+   assert.equal(button.children.length,1)
+   assert.ok(button.firstElementChild.matches('.portal-card-mini'))
+   assert.equal(button.querySelector('.portal-owned-avatar img').src,[one,two][index].space.avatar_url)
+   assert.equal(button.querySelector('.portal-owned-quantity').textContent,index?'×2':'×13')
+   assert.doesNotMatch(button.textContent,/Carte test|N° |Normale/)
+  }
+  assert.match(buttons[0].getAttribute('aria-label'),/N° 50.*Étoile A.*13 exemplaires/)
+  buttons[0].click()
+  const modal=s.d.querySelector('[data-profile-dialog]')
+  const turn=modal.querySelector('[data-profile-flip]')
+  assert.match(modal.textContent,/N° 50/)
+  assert.equal(modal.querySelector('.portal-card-back img').src,rows[0].avatar_url)
+  for(const back of [false,true,false]){
+   assert.equal(turn.getAttribute('aria-pressed'),String(back))
+   assert.equal(turn.querySelector('.portal-card-front').getAttribute('aria-hidden'),String(back))
+   assert.equal(turn.querySelector('.portal-card-back').getAttribute('aria-hidden'),String(!back))
+   assert.equal(modal.open,true)
+   turn.click()
+  }
+  modal.querySelector('[data-profile-close]').click()
+  assert.equal(s.d.activeElement,buttons[0])
+  buttons[1].click()
+  assert.equal(modal.querySelector('[data-profile-flip]').getAttribute('aria-pressed'),'false')
+  assert.equal(modal.querySelector('.portal-card-back img').src,two.space.avatar_url)
+  buttons[1].querySelector('.portal-owned-avatar img').dispatchEvent(new s.w.Event('error'))
+  assert.equal(buttons[1].querySelector('.portal-owned-avatar img'),null)
+  assert.equal(buttons[1].querySelector('.portal-owned-avatar').textContent,'B')
+  assert.equal(s.frames.length+s.navigations.length,0)
+ }finally{s.close()}
+})
+
+test('missing portraits fall back to the streamer initial and common cards never borrow a streamer',async()=>{
+ const missing=item()
+ missing.space={...missing.space,avatar_url:null}
+ const common={...item(),space:{common:true,display_name:'Univers commun',dcg_id:'88888888-8888-4888-8888-888888888888'}}
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[missing,common],rpc:async(n,a,normal)=>{
+  const response=await normal(n,a)
+  if(n==='tcg_common_catalogue')response.data[0].back_url='https://example.invalid/commun.webp'
+  return response
+ }})
+ try{
+  await until(()=>s.d.querySelector('[data-profile-open]'))
+  const [first,second]=s.d.querySelectorAll('[data-profile-open]')
+  assert.equal(first.querySelector('.portal-owned-avatar img'),null)
+  assert.equal(first.querySelector('.portal-owned-avatar').textContent,'É')
+  assert.equal(second.querySelector('.portal-owned-avatar img'),null)
+  second.click()
+  assert.equal(s.d.querySelector('.portal-card-back img').src,'https://example.invalid/commun.webp')
+  assert.equal(s.d.querySelector('[data-profile-dialog] a').hash,'#tcg/collections-communes')
+ }finally{s.close()}
+})
+
+test('transverse profile reads one authenticated server page and preserves DCG provenance',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(),item(ids.b)]});try{await until(()=>s.d.querySelectorAll('[data-profile-open]').length===2);const calls=s.calls.filter(c=>c.name==='tcg_portal_inventory');assert.equal(calls.length,1);assert.deepEqual(JSON.parse(JSON.stringify(calls[0].args)),{p_search:'',p_sort:'name',p_direction:'asc',p_offset:0});assert.match(s.d.querySelector('[data-profile-open="0"]').getAttribute('aria-label'),/Étoile A/);assert.match(s.d.querySelector('[data-profile-open="1"]').getAttribute('aria-label'),/Boréal B/);assert.ok(!s.calls.some(c=>c.name==='tcg_inventory_groups'));}finally{s.close();}});
 test('constellation list does not request inventory or join a game; owners get scoped management without Admin',async()=>{const s=page({hash:'#tcg/mon-compte/constellations',user:ids.ownerA});try{await until(()=>s.d.querySelector('[data-profile-list]'));assert.equal(s.d.querySelectorAll('[data-profile-list]').length,1);assert.equal(s.d.querySelector('#dcg-profile-root a[href*="streamer-creation"]').hash,'#/streamer-creation?chaine='+codes.a);assert.ok(!s.calls.some(c=>c.name==='tcg_portal_inventory'||c.args.p_action==='join'));}finally{s.close();}});
-test('card dialog retains real card, collection and owned filter for the short DCG',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(ids.b,{collection_id:ids.ownerB})]});try{await until(()=>s.d.querySelector('[data-profile-open]'));s.d.querySelector('[data-profile-open]').click();const link=s.d.querySelector('[data-profile-dialog] a'),params=new URLSearchParams(link.hash.split('?')[1]);assert.equal(params.get('dcg'),null);assert.equal(params.get('chaine'),codes.b);assert.equal(params.get('collection'),ids.ownerB);assert.equal(params.get('possession'),'owned');assert.equal(s.d.querySelectorAll('[data-profile-dialog] button').length,1);assert.equal(s.d.querySelectorAll('[data-profile-dialog] tcg-card').length,1);}finally{s.close();}});
+test('card dialog retains real card, collection and owned filter for the short DCG',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(ids.b,{collection_id:ids.ownerB})]});try{await until(()=>s.d.querySelector('[data-profile-open]'));s.d.querySelector('[data-profile-open]').click();const link=s.d.querySelector('[data-profile-dialog] a'),params=new URLSearchParams(link.hash.split('?')[1]);assert.equal(params.get('dcg'),null);assert.equal(params.get('chaine'),codes.b);assert.equal(params.get('collection'),ids.ownerB);assert.equal(params.get('possession'),'owned');assert.ok(s.d.querySelector('[data-profile-dialog] [data-profile-close]'));assert.ok(s.d.querySelector('[data-profile-dialog] [data-profile-flip]'));assert.equal(s.d.querySelectorAll('[data-profile-dialog] tcg-card').length,1);}finally{s.close();}});
 test('foreign or late private inventory never becomes a gallery',async()=>{for(const late of [false,true]){let release;const s=page({hash:'#tcg/mon-compte/cartes',rpc:(n,a,normal)=>n==='tcg_portal_inventory'?(late?new Promise(r=>release=r):{data:{actor_id:ids.onlyA,items:[item()],total:1,total_copies:2,next_offset:null},error:null}):normal(n,a)});try{if(late){await until(()=>release);await s.go('#phasmophobia');release({data:{actor_id:ids.shared,items:[item()],total:1,total_copies:2,next_offset:null},error:null});}await tick();assert.equal(s.d.querySelectorAll('[data-profile-open]').length,0);}finally{s.close();}}});
-test('unsafe metadata stays escaped and cannot create an image or script',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(ids.a,{name:'<img src=x onerror=alert(1)>',image_url:'javascript:alert(1)'})]});try{await until(()=>s.d.querySelector('[data-profile-open]'));assert.equal(s.d.querySelector('#dcg-profile-root img[src="x"]'),null);assert.equal(s.d.querySelector('#dcg-profile-root tcg-card').hasAttribute('image'),false);assert.match(s.d.querySelector('#dcg-profile-root').textContent,/<img src=x/);}finally{s.close();}});
+test('unsafe metadata stays escaped and cannot create an image or script',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(ids.a,{name:'<img src=x onerror=alert(1)>',image_url:'javascript:alert(1)'})]});try{await until(()=>s.d.querySelector('[data-profile-open]'));assert.equal(s.d.querySelector('#dcg-profile-root img[src="x"]'),null);assert.equal(s.d.querySelector('#dcg-profile-root tcg-card').hasAttribute('image'),false);assert.match(s.d.querySelector('[data-profile-open]').getAttribute('aria-label'),/<img src=x/);}finally{s.close();}});
 test('all sorts and directions request a new server page and search starts at zero',async()=>{const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item()]});try{await until(()=>s.d.querySelector('[data-profile-sort]'));for(const sort of ['name','number','rarity','collection','streamer'])for(const direction of ['asc','desc']){const select=s.d.querySelector('[data-profile-sort]');select.value=sort;select.dispatchEvent(new s.w.Event('change',{bubbles:true}));await tick();const order=s.d.querySelector('[data-profile-direction]');order.value=direction;order.dispatchEvent(new s.w.Event('change',{bubbles:true}));await tick();const last=s.calls.filter(c=>c.name==='tcg_portal_inventory').at(-1);assert.equal(last.args.p_sort,sort);assert.equal(last.args.p_direction,direction);assert.equal(last.args.p_offset,0);}const form=s.d.querySelector('[data-profile-search-form]');form.querySelector('input').value='Collection';form.dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));await tick();const last=s.calls.filter(c=>c.name==='tcg_portal_inventory').at(-1);assert.equal(last.args.p_search,'Collection');assert.equal(last.args.p_sort,'streamer');assert.equal(last.args.p_direction,'desc');}finally{s.close();}});
 test('pagination reads 24 records per server page and preserves duplicate catalogue numbers',async()=>{const all=Array.from({length:30},(_,i)=>({...item(i%2?ids.a:ids.b),group_key:'g'+i,display:{...item().display,name:'Carte '+i,catalogue_number:3}}));const s=page({hash:'#tcg/mon-compte/cartes',rpc:(n,a,normal)=>n==='tcg_portal_inventory'?{data:{actor_id:ids.shared,items:all.slice(a.p_offset,a.p_offset+24),total:30,total_copies:60,next_offset:a.p_offset===0?24:null},error:null}:normal(n,a)});try{await until(()=>s.d.querySelectorAll('[data-profile-open]').length===24);s.d.querySelector('[data-profile-page="next"]').click();await until(()=>s.d.querySelectorAll('[data-profile-open]').length===6);assert.equal(s.calls.filter(c=>c.name==='tcg_portal_inventory').at(-1).args.p_offset,24);assert.match(s.d.querySelector('#dcg-profile-root').textContent,/Page 2/);}finally{s.close();}});
 

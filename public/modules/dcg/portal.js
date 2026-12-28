@@ -160,7 +160,7 @@
     </div>
     <p data-portal-streamer-status role="status" hidden></p>
   </section>
-    ${pass()}<section class="portal-directory" id="dcg-annuaire" aria-labelledby="dcg-directory-title"><div class="portal-section-top"><div><span class="overline">MES COMMUNAUTÉS</span><h2 id="dcg-directory-title">Mes DCG</h2><p>Retrouve les communautés où tu joues.</p></div>${directoryActions()}</div><div class="portal-spaces" data-portal-spaces>${directory()}</div></section>
+    ${pass()}<section class="portal-directory" id="dcg-annuaire" aria-labelledby="dcg-directory-title"><div class="portal-section-top"><div><span class="overline">MES COMMUNAUTÉS</span><h2 id="dcg-directory-title">Mes DCG</h2></div>${directoryActions()}</div><div class="portal-spaces" data-portal-spaces>${directory()}</div></section>
     <section class="portal-discovery" id="dcg-decouverte" aria-labelledby="dcg-discovery-title">${discoveryContents()}</section>${searchDialog()}`;
   const rules = () => `${heading('BIEN DÉMARRER', 'Les règles du jeu')}
     <div class="portal-rules-grid">
@@ -204,7 +204,7 @@
       <details>
         <summary>Le Connexion Pass</summary>
         <p>Le Connexion Pass est commun à tous tes DCG éligibles. Chaque journée commence à 2 h, heure de Paris.</p>
-        <p>Connecte-toi au site chaque jour pour réserver ta récompense. Si tu oublies de la réclamer, tu peux la récupérer plus tard dans <a class="text-link" href="#tcg/mon-compte">Mon compte</a>.</p>
+        <p>Connecte-toi chaque jour pour réserver ta récompense. Sur <a class="text-link" href="#tcg">l’accueil du portail DCG</a>, clique sur le losange du jour pour la récupérer. À la fin du cycle, tu reçois automatiquement les récompenses réservées que tu n’as pas réclamées.</p>
         <p>Tes récompenses sont doublées du jour 1 au jour 10 si tu soutiens le site à hauteur de 1 € par mois via <button type="button" class="text-link" data-paypal-support-open aria-haspopup="dialog" aria-controls="paypal-support-dialog">PayPal</button> ou si tu es abonné à la chaîne Twitch de <a class="text-link" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer" aria-label="DeadelusTV sur Twitch (nouvel onglet)">DeadelusTV</a>.</p>
         <p>Tu n’as pas besoin de rejoindre le DCG de DeadelusTV pour profiter du bonus dans tes autres DCG éligibles. Même si tu cumules les deux soutiens, le bonus reste limité à ×2.</p>
       </details>
@@ -230,7 +230,7 @@
         <p>Les Alkahests sont la monnaie du jeu. Ils te permettent notamment d’acheter des boosters, de participer aux enchères et d’effectuer certaines améliorations de tes cartes dans le Laboratoire.</p>
         <p><strong>Comment en obtenir ?</strong></p>
         <ul>
-          <li>En récupérant les récompenses de ton <a class="text-link" href="#tcg/mon-compte">Connexion Pass</a>.</li>
+          <li>En récupérant les récompenses de ton <a class="text-link" href="#tcg">Connexion Pass</a>.</li>
           <li>En dissolvant les cartes dont tu n’as plus besoin dans le Laboratoire.</li>
           <li>En vendant certaines de tes cartes à d’autres joueurs.</li>
           <li>En progressant dans ton Pass XP général.</li>
@@ -243,7 +243,7 @@
         <p>En plus des collections propres à chaque streamer, tu peux découvrir des collections partagées entre plusieurs communautés. Quel que soit le DCG dans lequel tu joues, tu complètes une seule et même collection sur ton compte.</p>
         <p>Le mot « commune » signifie ici que la collection est partagée. La rareté « Commun » désigne le premier niveau de rareté d’une carte. Une carte d’une collection commune peut donc être légendaire !</p>
         <p><strong>Comment obtenir ces cartes ?</strong></p>
-        <p>Rends-toi dans l’onglet <a class="text-link" href="#tcg/collections-communes">Collections communes</a> du portail, choisis la collection qui t’intéresse et sélectionne le DCG avec lequel tu souhaites payer tes boosters en Alkahests.</p>
+        <p>Dès qu’une collection est disponible, l’onglet <a class="text-link" data-common-link hidden href="#tcg/collections-communes">Collections communes</a><span data-common-placeholder>Collections communes</span> apparaît sur le portail. Choisis la collection qui t’intéresse, puis le DCG avec lequel tu souhaites payer tes boosters en Alkahests.</p>
         <p><strong>Prenons un exemple.</strong> Tu possèdes 150 Alkahests chez un streamer et 80 chez un autre. Si un booster commun coûte 100 Alkahests, tu peux l’acheter avec ton premier portefeuille. Il te restera 50 Alkahests dans le premier et 80 dans le second. Tu ne peux pas additionner tes deux soldes pour effectuer un achat.</p>
         <p>Les cartes obtenues rejoignent ta collection commune personnelle, quel que soit le portefeuille utilisé.</p>
         <p><strong>Et les échanges ?</strong></p>
@@ -305,7 +305,7 @@
            (save&&(pref.visible!==input.visible||pref.version<=version)))throw Error('Unconfirmed preference');
         // La version zéro signifie qu’aucun choix n’est enregistré. Le jeu garde alors ses règles habituelles.
         version=pref.version;checkbox.checked=version===0||pref.visible;checkbox.disabled=false;checkbox.parentElement.hidden=false;
-        status.textContent=save?'Préférence enregistrée.':version===0?'La case est cochée par défaut. Décoche-la pour masquer les effets.':'';
+        status.textContent=save?'Préférence enregistrée.':'';
         if(save)void window.TCGSupport?.refresh();
       }catch{
         if(!current())return;
@@ -368,7 +368,7 @@
       const {data,error} = await client.rpc('tcg_my_portal_stats');
       if (!current()) return;
       if (error) throw error;
-      host.innerHTML = profileStatCards(data)+'<p class="portal-stat-note">Une carte différente correspond à un modèle découvert. Si tu as trois fois la même carte, cela fait un modèle et trois exemplaires.</p><p class="portal-empty">Suivi des crédits et ouvertures depuis le '+esc(new Date(data.stats_since).toLocaleDateString('fr-FR'))+'.</p>';
+      host.innerHTML = profileStatCards(data);
       syncProfileStreak(host,userId,profileStreaks.get(host));
     } catch {
       if (current()) host.innerHTML = '<p role="status">Tes statistiques sont momentanément indisponibles.</p><button class="button-outline" type="button" data-portal-stats-retry>Réessayer</button>';
@@ -540,7 +540,7 @@
     finally{if(openingPage()&&invitation===view){view.opening=false;if(!automatic)paint();}}
   }
   const renderers = {accueil:home, regles:rules, 'mon-compte':account, 'collections-communes':common, rejoindre:invitationPage, ouvrir:invitationPage};
-  const nav = () => '<nav class="dcg-portal-nav" aria-label="Navigation du portail DCG">'+pages.map(page=>'<a href="'+(page==='accueil'?'#tcg':'#tcg/'+page)+'"'+(page===currentPage?' aria-current="page"':'')+'>'+titles[page]+'</a>').join('')+'</nav>';
+  const nav = () => '<nav class="dcg-portal-nav" aria-label="Navigation du portail DCG">'+pages.map(page=>'<a href="'+(page==='accueil'?'#tcg':'#tcg/'+page)+'"'+(page==='collections-communes'?' data-common-link hidden':'')+(page===currentPage?' aria-current="page"':'')+'>'+titles[page]+'</a>').join('')+'</nav>';
   function mountGeneralXP(){
     const home=currentPage==='accueil';
     const profile=currentPage==='mon-compte'&&accountSection==='accueil';
@@ -596,6 +596,8 @@
       mountVisibility(root.querySelector('[data-support-visibility]'),accountUser.id);
     }
     if(currentPage==='collections-communes')window.DCGCommon?.mount(root.querySelector('[data-common-root]'));
+    // Une invitation ou une reprise directe ne doit déclencher aucune lecture de catalogue.
+    else if(!invitation)void window.DCGCommon?.updateLinks(root);
     mountGeneralXP();
     const title=root.querySelector('h1');if(title){title.id='tcg-title';title.tabIndex=-1;if(restoreHeadingFocus)title.focus({preventScroll:true});}
     if(currentPage==='mon-compte'&&accountSection!=='accueil'&&accountUser)window.DCGProfile?.mount(root.querySelector('#dcg-profile-root'),{user:accountUser,view:accountSection});
