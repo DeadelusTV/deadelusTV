@@ -7,7 +7,7 @@ const {runInNewContext} = require('node:vm');
 const read = path => readFileSync('public/'+path,'utf8');
 const turn = () => new Promise(resolve=>setImmediate(resolve));
 const base = {scope:'preview',is_open:false,server_ms:1800000000000,reveal_ms:null};
-async function preview(t, state = base, host = 'deadelustv.pages.dev') {
+async function preview(t, state = base, host = 'deadelustv.pages.dev', search = '', hash = '') {
   const {window} = new JSDOM(read('dcg-attente.html'),{pretendToBeVisual:true});
   t.after(()=>window.close());
   const {document}=window;
@@ -26,7 +26,7 @@ async function preview(t, state = base, host = 'deadelustv.pages.dev') {
   };
   runInNewContext(read('assets/dcg-attente.js'),{
     document,window,AbortController,performance:{now:()=>now},setTimeout,clearTimeout:key=>timers.delete(key),
-    fetch,location:{hostname:host,replace:url=>redirects.push(url)}
+    fetch,location:{hostname:host,search,hash,replace:url=>redirects.push(url)}
   });
   await turn();
   return {get:q=>document.querySelector(q),advance,calls,redirects,window,send:row=>{response=row;}};
@@ -44,7 +44,61 @@ test('Aucune session ni initialisation du jeu, même sans date',async t=>{
   assert.equal(f.calls[0].options.credentials,'omit');
   assert.equal(f.calls[0].options.cache,'no-store');
   assert.deepEqual(f.redirects,[]);
-  assert.doesNotMatch(read('index.html'),/dcg-attente/);
+  assert.doesNotMatch(read('index.html'),/dcg_preview_status|dcg-attente\.js/);
+});
+
+test('Accueil, favoris, retour au jeu et invitations attendent un feu vert explicite, y compris après un reverrouillage',async()=>{
+  for(const hash of ['#tcg','#tcg/mon-compte','#tcg/rejoindre/abc123','#tcg/ouvrir/abc123/boosters','#tcg/jeu']){
+    for(const state of [false,'true',null,Error('hors ligne'),true]){
+      const redirects=[], renders=[];
+      let poll, gate=state;
+      const window={addEventListener(){},DEADELUSTV_DCG:{render:page=>renders.push(page),cancel(){}}};
+      const document={hidden:false,addEventListener(){}};
+      const fetch=async(url,options)=>{
+        assert.equal(url,'/api/dcg-portal');
+        assert.equal(options.credentials,'omit');
+        if(gate instanceof Error)throw gate;
+        return {ok:true,json:async()=>({is_open:gate})};
+      };
+      runInNewContext(read('assets/dcg-portal-access.js'),{
+        document,window,AbortSignal,fetch,clearTimeout(){},setTimeout:f=>{poll=f;},
+        location:{hash,replace:target=>redirects.push(target)}
+      });
+      window.DCGPortalAccess.render('accueil');
+      await turn();
+      if(state===true) {
+        assert.deepEqual(renders,['accueil']);
+        assert.deepEqual(redirects,[]);
+        gate=false;
+        await poll();
+        assert.equal(renders.length,1);
+      }else assert.deepEqual(renders,[]);
+      assert.deepEqual(redirects,['/dcg-attente?portail=1'+(hash==='#tcg/jeu'?'#tcg':hash)]);
+    }
+  }
+});
+test('Le serveur ne délivre le module du portail et la reprise de session que sur autorisation du portail TEST',async()=>{
+  const script=readFileSync('shared/dcg-portal-gate.js','utf8').replaceAll('export ','');
+  for(const state of [{scope:'preview',is_open:true},{scope:'portal_test',is_open:false},{scope:'portal_test',is_open:1},Error('indisponible'),{scope:'portal_test',is_open:true}]){
+    let served=0;
+    const fetch=async(url,options)=>{
+      assert.match(url,/\/rpc\/dcg_portal_test_status$/);
+      assert.equal(options.body,'{}');
+      assert.equal(options.redirect,'manual');
+      if(state instanceof Error)throw state;
+      return Response.json(state);
+    };
+    const handler=runInNewContext(script+'\nprotectedAsset',{fetch,AbortSignal,Response});
+    const context={next:async()=>{served++;return new Response('asset')}};
+    const module=await handler(context,false);
+    const session=await handler(context,true);
+    const authorized=state.scope==='portal_test'&&state.is_open===true;
+    assert.equal(served,authorized?2:0);
+    assert.equal(module.status,authorized?200:403);
+    assert.equal(session.status,authorized?200:303);
+    if(!authorized)assert.equal(session.headers.get('Location'),'/dcg-attente?portail=1#tcg');
+    assert.match(module.headers.get('Cache-Control'),/no-store/);
+  }
 });
 function checkZero(f) {
   assert.equal(f.get('#countdown').hidden,false);
@@ -136,4 +190,40 @@ test('La suspension de l’onglet arrête les lectures et le retour vérifie le 
   assert.equal(f.calls.length,1);
   visibility(false);await turn();
   assert.deepEqual(f.redirects,['/#tcg']);
+});
+
+test('Le feu vert de la répétition ne peut pas ouvrir l’entrée TEST ni perdre une invitation',async t=>{
+  const f=await preview(t,{...base,is_open:true},'deadelustv.pages.dev','?portail=1','#tcg/rejoindre/abc123');
+  assert.match(f.calls[0].url,/\/dcg_portal_test_status$/);
+  assert.deepEqual(f.redirects,[]);
+  f.send({...base,scope:'portal_test',reveal_ms:base.server_ms-1});
+  await f.advance(10000);
+  checkZero(f);
+  f.send({...base,scope:'portal_test',is_open:true});
+  await f.advance(5000);
+  assert.deepEqual(f.redirects,['/#tcg/rejoindre/abc123']);
+});
+test('Un retour extérieur est ignoré et le portail ne pilote jamais l’aperçu',async t=>{
+  const row={...base,scope:'portal_test',is_open:true};
+  const f=await preview(t,row,'deadelustv.pages.dev','?portail=1','#//invalide.example');
+  assert.deepEqual(f.redirects,['/#tcg']);
+  const p=await preview(t,row);
+  assert.deepEqual(p.redirects,[]);
+});
+
+test('Le portail ne s’affiche pas avant le contrôle, une réponse tardive respecte les autres pages',async t=>{
+  const {page,until}=require('./helpers/portal-dcg-dom.cjs');
+  const pending=[];
+  const f=page({hash:'#tcg',user:null,gate:url=>new Promise(resolve=>pending.push({url,resolve}))});
+  t.after(()=>f.close());
+  assert.equal(pending[0].url,'/api/dcg-portal');
+  assert.equal(f.d.querySelector('.dcg-portal-nav'),null);
+  assert.equal(f.calls.length,0);
+  await f.go('#accueil');
+  for(const p of pending.splice(0))p.resolve({ok:true,json:async()=>({is_open:true})});
+  await turn();
+  assert.equal(f.d.querySelector('.dcg-portal-nav'),null);
+  await f.go('#tcg');
+  for(const p of pending.splice(0))p.resolve({ok:true,json:async()=>({is_open:true})});
+  await until(()=>f.d.querySelector('.dcg-portal-nav'));
 });

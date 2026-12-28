@@ -98,8 +98,8 @@ syncTwitchPlayer();
   else window.DEADELUSTV_CREW.cancel();
   if(isCampaign&&!isCrew)window.DEADELUSTV_PAVILLON.render(requested.split('/').slice(1).join('/')||'accueil',focus);
   else window.DEADELUSTV_PAVILLON.cancel();
-  if(name==='tcg')window.DEADELUSTV_DCG?.render(requested.split('/').slice(1).join('/')||'accueil',focus);
-  else window.DEADELUSTV_DCG?.cancel();
+  if(name==='tcg')window.DCGPortalAccess?.render(requested.split('/').slice(1).join('/')||'accueil',focus);
+  else window.DCGPortalAccess?.cancel();
   if(focus&&!isCampaign&&!isCrew){window.scrollTo({top:0,behavior:'instant'});const h=$('[data-page="'+name+'"] h1');if(h)h.focus({preventScroll:true});}
 }
 window.addEventListener('hashchange',()=>route(true));route();
