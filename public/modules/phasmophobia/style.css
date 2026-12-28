@@ -27,8 +27,11 @@
   opacity: .93;
   /* L’image dépasse à droite. Seuls 71 des 75 % de largeur sont visibles. */
   --phasma-edge: calc(100% * 71 / 75);
+  /* Le ciel reste visible à gauche, puis le fondu s’achève avant la lampe murale. */
   --phasma-mask-x: linear-gradient(to right,
-    transparent, #000 17%, #000 calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
+    transparent 1%, rgb(0 0 0 / 4%) 6%, rgb(0 0 0 / 14%) 10%,
+    rgb(0 0 0 / 36%) 14%, rgb(0 0 0 / 68%) 18%, rgb(0 0 0 / 92%) 22%,
+    #000 25%, #000 calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
   --phasma-mask: var(--phasma-mask-x),
     linear-gradient(to bottom, transparent 1%, #000 10%, #000 87%, transparent 99%);
   -webkit-mask-image: var(--phasma-mask);
@@ -68,7 +71,8 @@
 @media (max-width: 1100px) {
   #page-phasmophobia .phasma-hero::before {
     --phasma-mask-x: linear-gradient(to right,
-      transparent, rgb(0 0 0 / 24%) 22%, #000 43%,
+      transparent 1%, rgb(0 0 0 / 3%) 10%, rgb(0 0 0 / 15%) 22%,
+      rgb(0 0 0 / 46%) 30%, rgb(0 0 0 / 86%) 38%, #000 43%,
       #000 calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
   }
 }
@@ -85,7 +89,8 @@
     opacity: .65;
     --phasma-edge: calc(100% * 94 / 136);
     --phasma-mask-x: linear-gradient(to right,
-      transparent, rgb(0 0 0 / 18%) 28%,
+      transparent 1%, rgb(0 0 0 / 3%) 13%, rgb(0 0 0 / 14%) 28%,
+      rgb(0 0 0 / 39%) 44%,
       rgb(0 0 0 / 65%) calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
   }
   #page-phasmophobia .phasma-hero h1 {
