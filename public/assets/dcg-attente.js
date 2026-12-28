@@ -30,7 +30,7 @@
       phase.textContent = state === 'reveal' ? 'Place à la révélation' : initialPhase;
       message.textContent = state === 'reveal'
         ? 'Le décompte est terminé. Le portail s’ouvrira ici quand Deadelus donnera le signal en direct.'
-        : state === 'counting' ? 'Rendez-vous sur Twitch pour découvrir le jeu en direct avec Deadelus.' : initialMessage;
+        : initialMessage;
     }
     if (state !== 'counting') return;
     const seconds = Math.ceil(remaining / 1000);

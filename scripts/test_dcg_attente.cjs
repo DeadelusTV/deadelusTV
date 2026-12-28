@@ -36,6 +36,8 @@ test('Aucune session ni initialisation du jeu, même sans date',async t=>{
   assert.equal(f.get('#motion'),null);
   assert.equal(f.get('#countdown').hidden,true);
   assert.equal(f.get('#twitch').href,'https://www.twitch.tv/deadelustv');
+  assert.equal(f.get('#twitch span').textContent,'Retrouve Deadelus sur Twitch');
+  assert.match(f.get('#message').textContent,/viens passer un moment avec nous sur Twitch/);
   assert.equal(f.get('script[src*="modules/dcg"],iframe'),null);
   assert.equal(f.calls[0].options.credentials,'omit');
   assert.equal(f.calls[0].options.cache,'no-store');
@@ -44,6 +46,7 @@ test('Aucune session ni initialisation du jeu, même sans date',async t=>{
 });
 test('L’heure serveur pilote le décompte et son retrait. Zéro ne déclenche aucune navigation.',async t=>{
   const f=await preview(t,{...base,reveal_ms:base.server_ms+2000});
+  assert.match(f.get('#message').textContent,/viens passer un moment avec nous sur Twitch/);
   assert.equal(f.get('#countdown').hidden,false);
   assert.equal(f.get('.numbers div:last-child strong').textContent,'02');
   await f.advance(1000);
