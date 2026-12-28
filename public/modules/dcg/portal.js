@@ -462,11 +462,12 @@
       if(run!==generation||!openingPage())return;
       // Appartenance vérifiée pour cet utilisateur, jamais déduite du lien.
       const member=userId?await portal.membership(legacy||data.dcg_id,userId):null;
-      if(legacy){
+      // Une reprise privée exige une adhésion, même avec un code court public.
+      if(entry.route&&!member&&(userId||legacy)){
         view.loginRequired=!userId;
-        if(!member)throw Error('Communauté indisponible');
-        data=member;
+        throw Error('Communauté indisponible');
       }
+      if(legacy)data=member;
       const ownerSpace=!entry.route&&member?.owner===true?member:null;
       const dcgCode=entry.code||(data.registration_open||member?.launched
         ?(await portal.routeCodes([data.dcg_id])).get(data.dcg_id)
