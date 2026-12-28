@@ -1,5 +1,20 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 const item=(dcg=ids.a,extra={})=>({group_key:dcg+':one',quantity:2,display:{model_id:ids.onlyA,name:'Carte test',collection:'Viewers',rarity_level:3,finish:'normal',star_count:3,is_first:false,catalogue_number:3,...extra},space:rows.find(s=>s.dcg_id===dcg)});
+test('only duplicates have a quantity badge and a single copy keeps its avatar and detail count',async()=>{
+ const single={...item(),quantity:1}
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[single,item(ids.b)]})
+ try{
+  await until(()=>s.d.querySelectorAll('[data-profile-open]').length===2)
+  const [first,second]=s.d.querySelectorAll('[data-profile-open]')
+  assert.equal(first.querySelector('.portal-owned-quantity'),null)
+  assert.equal(second.querySelector('.portal-owned-quantity').textContent,'×2')
+  assert.equal(first.querySelector('.portal-owned-avatar img').src,rows[0].avatar_url)
+  assert.match(first.getAttribute('aria-label'),/1 exemplaire$/)
+  first.click()
+  assert.match(s.d.querySelector('[data-profile-dialog]').textContent,/Exemplaires possédés\s*1\b/)
+ }finally{s.close()}
+})
+
 test('gallery uses the correct portrait and count, keeps details in the dialog and flips both ways',async()=>{
  const one={...item(ids.a,{catalogue_number:50}),quantity:13}
  const two=item(ids.b)
