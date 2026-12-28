@@ -1,4 +1,5 @@
 name: Vidéos de l'accueil · YouTube et surveillance OVH
+run-name: YouTube / ${{ github.event_name == 'schedule' && 'watch' || inputs.operation }}
 
 on:
   schedule:
@@ -13,6 +14,7 @@ on:
         required: true
         options:
           - status
+          - watch
           - audit
           - install
           - github
@@ -24,6 +26,8 @@ permissions:
 concurrency:
   group: ovh-deadelustv-accueil
   cancel-in-progress: false
+  # Ne pas évincer un déploiement OVH déjà en attente à l’arrivée du relais.
+  queue: max
 
 jobs:
   refresh:

@@ -45,6 +45,7 @@ Voir la [documentation technique du module](docs/phasmo-news-editor.md) et la [d
 - `public/data/latest-youtube.json` fournit la vignette et le titre.
 - La tâche OVH vérifie la chaîne à la minute 17 de chaque heure après son activation. Elle ne modifie que `data/latest-youtube.json` si la vidéo ou ses métadonnées ont changé. Le navigateur relit ce fichier lorsque l’accueil est visible. TikTok renvoie toujours au profil de DeadelusTV en attendant la configuration de son accès.
 - GitHub Actions contrôle le dernier succès du VPS à la minute 47, dans la limite des délais de GitHub. Si le contrôle arrive après plus de 90 minutes sans succès, la tâche tente une collecte de secours et signale une erreur dans Actions. Le serveur inscrit également les échecs dans son journal. La date de modification du JSON ne permet pas de déduire la date du dernier contrôle.
+- Le [relais de surveillance YouTube](ops/youtube-watch/README.md) est à activer séparément. Il vérifie à la minute 52 si le contrôle GitHub a démarré, demande le mode `watch` en cas d’absence et consulte le résultat à la minute 57. Il ne se connecte jamais au VPS.
 
 #### Exploitation de la tâche horaire
 
@@ -55,6 +56,7 @@ Dans GitHub Actions, ouvrir [Vidéos de l’accueil](https://github.com/Deadelus
 | `audit` | Vérifie les outils, le service cron, le planning et la version active, sans modifier la crontab. |
 | `install` | Installe les scripts du commit déployé. Lance un essai par le vrai planificateur et bascule à la minute 17 uniquement après une collecte réussie. En cas d’échec de cet essai, rétablit le planning précédent si personne ne l’a modifié. |
 | `status` | Contrôle le service, la présence de la tâche et l’âge du dernier succès. |
+| `watch` | Effectue le même contrôle que le calendrier GitHub. Peut lancer le secours existant si la collecte est désactivée ou en défaut. |
 | `github` | Force une collecte depuis GitHub, sans changer l’horodatage du contrôle VPS. |
 | `disable` | Retire uniquement la tâche gérée pour l’accueil. Les vérifications GitHub à la minute 47 reprennent la collecte en attendant une réinstallation. |
 
