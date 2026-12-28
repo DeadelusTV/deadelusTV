@@ -89,6 +89,12 @@ function page(options={}){
  if(actor)w.localStorage.setItem('sb-supabase-auth-token','FICTITIOUS_SESSION_HINT');
  w.DCGDailyPass={mount:(node,opts)=>passes.push({node,opts}),unmount(){}};
  for(const file of ['portal-entry','config','portal-session','portal-client','dcg-xp','dcg-xp-rewards','dcg-xp-pass','portal-stock','portal-live','profile','common','portal'])w.eval(read('public/modules/dcg/'+file+'.js'));
+ // Ces tests de rendu partent d’un accès déjà autorisé. Le verrou est testé avec et sans réponse serveur.
+ if (options.gate) {
+  w.AbortSignal.timeout=AbortSignal.timeout;
+  w.fetch=options.gate;
+  w.eval(read('public/assets/dcg-portal-access.js'));
+ } else w.DCGPortalAccess=w.DEADELUSTV_DCG;
  w.eval(read('public/assets/app.js'));
  return{w,d,dom,calls,passes,windows,frames,navigations,errors,raw,offer,ids,rows,signedRequests,get signed(){return signed;},get actor(){return actor;},setToken(value){token=value;},
   async go(hash){w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));await tick();},

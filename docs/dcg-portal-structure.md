@@ -1,6 +1,16 @@
+## Verrou du portail sur TEST
+
+Les administrateurs centraux disposent de deux réglages dans **DCG → Ouverture du portail**. **Portail TEST** pilote l’accès de tous, y compris des administrateurs, avec confirmation à la fermeture comme à la réouverture. **Aperçu de répétition** conserve sa date et son feu vert indépendants. Après ouverture de l’aperçu, le portail applique encore son propre contrôle.
+
+Le site commun reste accessible. Les routes `#tcg` et `#tcg/…` passent par [le contrôle d’entrée](../public/assets/dcg-portal-access.js) avant le chargement du portail. Les [fonctions Pages](../shared/dcg-portal-gate.js) vérifient `dcg_portal_test_status` côté serveur pour le module principal et la reprise de session. Le Worker du jeu contrôle les entrées directes. Les onglets actifs relisent l’état toutes les dix secondes et les onglets suspendus au retour. Pour les onglets ouverts avant la publication, une actualisation charge ces contrôles.
+
+La page `/dcg-attente?portail=1` attend un feu vert explicite de portée `portal_test`. Elle conserve les liens d’invitation dans le fragment. Seule la page de répétition `/dcg-attente` lit la portée `preview`. Le serveur ne reçoit pas les fragments d’adresse. Un échec de lecture n’autorise pas l’entrée. Le verrou porte sur les entrées web du portail et du jeu. Il ne suspend pas les tâches automatiques, les inscriptions configurées par chaîne ni les opérations en cours en base.
+
+Cette configuration est propre à Pages TEST et au Worker de jeu TEST. L’hébergement officiel OVH nécessite un contrôle côté serveur dédié et un réglage de production fermé au départ.
+
 ## Répétition de l’ouverture DCG — développement local pour TEST
 
-La [page d’attente](../public/dcg-attente.html) dispose d’une adresse séparée, `/dcg-attente`. L’accueil, `/#tcg`, les invitations et les favoris des testeurs gardent leur fonctionnement habituel. Le lien vers la chaîne Twitch de DeadelusTV ne charge pas de lecteur et ne suppose pas que le live a commencé.
+La [page d’attente](../public/dcg-attente.html) dispose d’une adresse séparée, `/dcg-attente`. La répétition seule ne change pas les accès au portail. Le lien vers la chaîne Twitch de DeadelusTV ne charge pas de lecteur et ne suppose pas que le live a commencé.
 
 Sur Pages TEST, le [script](../public/assets/dcg-attente.js) demande uniquement l’état public de la répétition à `dcg_preview_status`, sans session Viewer. L’horloge du serveur et le temps écoulé dans l’onglet pilotent le décompte. Sans date, la page masque le compteur. À zéro, le compteur reste sur `00:00` et le message « Retrouve l’ouverture officielle en live ! » apparaît au-dessus du bouton Twitch, y compris si on arrive après la date prévue. Seule une réponse explicite et valide avec `scope=preview` et `is_open=true` envoie vers `/#tcg`. Une erreur laisse l’attente en place. Lecture toutes les cinq secondes dans un onglet visible, dix secondes après un échec et au retour sur la page.
 
