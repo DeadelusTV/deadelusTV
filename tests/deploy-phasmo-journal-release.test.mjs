@@ -142,7 +142,13 @@ test('un accusé incorrect ou un échec HTTP après POST ne lance ni rejeu ni re
 
 const ovhWorkflow = readFileSync('.github/workflows/deploy-ovh.yml', 'utf8').replace(/\r\n/g, '\n');
 
-test('le filtre OVH ignore uniquement les six fichiers du lot Carnet', () => {
+const relayPaths = [
+  '.github/workflows/refresh-youtube.yml', '.github/workflows/securite-prepublication.yml',
+  'README.md', 'ops/youtube-watch/README.md', 'ops/youtube-watch/watch.mjs',
+  'ops/youtube-watch/worker.mjs', 'ops/youtube-watch/wrangler.jsonc', 'tests/youtube-watch.test.mjs',
+];
+
+test('le filtre OVH ignore uniquement les fichiers du Carnet et du relais YouTube', () => {
   const filter = ovhWorkflow.match(/^    paths-ignore:\n(?:      - '[^'\n]+'\n)+/m)?.[0];
   assert.ok(filter, 'Filtre paths-ignore du déploiement OVH absent ou mal formé');
   const ignored = filter.split('\n').slice(1, -1).map((line) => line.trim().slice(3, -1));
@@ -150,19 +156,24 @@ test('le filtre OVH ignore uniquement les six fichiers du lot Carnet', () => {
     '.github/workflows/deploy-ovh.yml', '.github/workflows/deploy-phasmo-journal-release.yml',
     'scripts/deploy-phasmo-journal-release.mjs', 'tests/deploy-phasmo-journal-release.test.mjs',
     'docs/phasmo-journal-edge-delivery.md', 'docs/manifests/phasmo-journal-edge-delivery.json',
+    ...relayPaths,
   ]);
   const triggersOnPush = (paths) => paths.some((path) => !ignored.includes(path));
   assert.equal(triggersOnPush(ignored), false);
   assert.equal(triggersOnPush(['public/index.html']), true);
   assert.equal(triggersOnPush([...ignored, 'public/modules/phasmophobia/journal-editor.html']), true);
-  assert.equal(triggersOnPush(['.github/workflows/refresh-youtube.yml']), true);
+  assert.equal(triggersOnPush(relayPaths), false);
+  for (const path of ['scripts/update-youtube.py', 'scripts/home_videos.py', 'public/data/latest-youtube.json']) {
+    assert.equal(triggersOnPush([...relayPaths, path]), true);
+  }
 });
 
-test('le workflow OVH de main reste conforme à la version validée après la PR #169', () => {
+test('hors filtre du relais, le workflow OVH reste identique à la référence validée après la PR #169', () => {
   // Référence a44bd23d621db102aa963c669ffb93333027ec8e, fins de ligne LF.
   // Une modification du déploiement exige de revoir le diff avant de changer cette empreinte.
   const approved = 'dd96cd590eb8a579f03c0fe19d9505966bafc0c9460d8b90c3350c0ebc150c33';
-  assert.equal(createHash('sha256').update(ovhWorkflow).digest('hex'), approved,
+  const baseline = ovhWorkflow.replace(relayPaths.map(path => "      - '" + path + "'\n").join(''), '');
+  assert.equal(createHash('sha256').update(baseline).digest('hex'), approved,
     'Le workflow OVH a changé depuis la PR #169. Vérifier les changements avant de les approuver.');
 });
 

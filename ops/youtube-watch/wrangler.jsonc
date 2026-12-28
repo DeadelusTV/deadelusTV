@@ -1,0 +1,13 @@
+{
+  "name": "deadelustv-youtube-watch",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["52,57 * * * *"] },
+  "durable_objects": {
+    "bindings": [{ "name": "SLOTS", "class_name": "WatchSlots" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WatchSlots"] }]
+}

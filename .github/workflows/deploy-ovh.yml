@@ -11,6 +11,14 @@ on:
       - 'tests/deploy-phasmo-journal-release.test.mjs'
       - 'docs/phasmo-journal-edge-delivery.md'
       - 'docs/manifests/phasmo-journal-edge-delivery.json'
+      - '.github/workflows/refresh-youtube.yml'
+      - '.github/workflows/securite-prepublication.yml'
+      - 'README.md'
+      - 'ops/youtube-watch/README.md'
+      - 'ops/youtube-watch/watch.mjs'
+      - 'ops/youtube-watch/worker.mjs'
+      - 'ops/youtube-watch/wrangler.jsonc'
+      - 'tests/youtube-watch.test.mjs'
 
   workflow_dispatch:
     inputs:
