@@ -13,16 +13,11 @@ body::before{
     radial-gradient(ellipse at 23% 60%,#0a090f90,transparent 65%),linear-gradient(180deg,#07070a88,transparent 30%,transparent 77%,#07070ad9)
 }
 header,footer{width:min(90%,1500px);margin-inline:auto;display:flex;align-items:center}
-header{height:clamp(78px,11vh,112px);justify-content:space-between;border-bottom:1px solid var(--line)}
+header{height:clamp(78px,11vh,112px);border-bottom:1px solid var(--line)}
 .brand{display:flex;gap:12px;align-items:center;color:#fff4e3;font-size:24px;letter-spacing:-.04em;text-decoration:none}
 .brand img{object-fit:contain}
 .brand b{color:var(--or)}
-#motion{border-radius:50%;border:1px solid #dcb57766;background:#120f0a77;color:var(--or);width:40px;height:40px;cursor:pointer;display:grid;place-items:center}
-#motion:hover{background:#e8bc7830}
-#motion svg{width:18px;fill:currentColor}
-.play,.paused .pause{display:none}
-.paused .play{display:inline}
-a:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:6px}
+a:focus-visible{outline:3px solid #fff;outline-offset:6px}
 main{
   width:min(86%,1350px);margin:auto;display:grid;grid-template-columns:46% 54%;
   align-items:center;padding:clamp(26px,3.3vh,70px) 0
@@ -86,7 +81,6 @@ footer::after{transform:rotate(180deg)}
   .deck{animation:drift 5s ease-in-out infinite alternate}
   .front::after{animation:sheen 9s ease-in-out infinite}
   .glints{animation:glow 2.8s ease-in-out infinite alternate}
-  .paused .scene *,.paused .front::after{animation-play-state:paused}
 }
 @keyframes drift{to{transform:translateY(-2%)}}
 @keyframes sheen{22%,100%{transform:translateX(135%)}}
@@ -105,7 +99,6 @@ footer::after{transform:rotate(180deg)}
   header{height:68px}
   .brand{font-size:20px;gap:8px}
   .brand img{width:33px;height:36px}
-  #motion{width:36px;height:36px}
   main{width:92%;display:flex;flex-direction:column-reverse;padding:16px 0 30px;text-align:center;gap:14px}
   .scene{width:min(80vw,38svh,410px)}
   .copy{display:grid;justify-items:center;width:100%}
