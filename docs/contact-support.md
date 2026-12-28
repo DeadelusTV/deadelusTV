@@ -15,6 +15,16 @@ Le choix Viewer / Streamer qualifie le message : il n’attribue aucun rôle, ne
 
 ## Conversation et suivi
 
+### Cloche du site · 28 décembre 2026
+
+Modification testée en local sur `codex/notifications-lecture-suppression`. La cloche affiche une ligne par demande concernée et par type d’alerte. Un clic sur la ligne ouvre la conversation correspondante. **Marquer comme lue** garde la ligne dans la cloche et la retire du compteur. **Supprimer** retire la ligne, même si elle est encore non lue. Une nouvelle réponse peut déclencher une nouvelle alerte.
+
+Ces actions restent propres au compte connecté. Elles laissent intacts les messages, le statut des demandes, leurs indicateurs de lecture et les compteurs de travail de l’équipe. Le signal « Une intervention est requise. » reste réservé aux comptes habilités, sans détail ni lien. Chaque personne peut le lire ou le supprimer sans traiter les retraits en attente.
+
+La migration `20261228090000_notification_actions.sql` du dépôt TCG ajoute la commande `site_notifications`. Installer la migration avant les interfaces lors de la publication via GitHub. Les essais locaux utilisent des comptes fictifs.
+
+### Historique des demandes
+
 Le demandeur retrouve ses conversations dans **Mes demandes**, avec leur statut, les réponses non lues, l’historique paginé et un champ pour répondre. Il peut fournir les précisions demandées par l’équipe. Une réponse à une demande résolue la remet en cours. Le panneau affiche les réponses non lues dès la connexion et les vérifie discrètement pendant une session active. La conversation ouverte propose une actualisation qui conserve le brouillon.
 
 Les demandes sont liées au compte Twitch et communes aux deux sites : elles sont accessibles après connexion au même compte sur chaque origine. Les notes internes et les historiques administratifs ne sont jamais retournés au demandeur. Aucun courriel ni message Twitch/Discord n’est envoyé.

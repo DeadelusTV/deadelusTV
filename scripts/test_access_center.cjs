@@ -11,6 +11,12 @@ function setup({user='founder',staff=true,permissions=true,hash=''}={}){
  return {w,caps,calls,handlers,model,$:s=>w.document.querySelector(s),all:s=>[...w.document.querySelectorAll(s)],user(v){current=v;w.dispatchEvent(new w.Event('deadelustv:auth-change'));},close(){w.close();}};
 }
 function submit(s,selector,values){const f=s.$(selector);for(const [k,v] of Object.entries(values))f.elements[k].value=v;f.dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));}
+test('a site notification opens only its requested support conversation',async t=>{
+ const id=randomUUID(),s=setup({hash:'#demandes-reponses/'+id,permissions:false});
+ t.after(()=>s.close());await tick();await tick();
+ assert.deepEqual(s.calls.filter(c=>c.name==='site_support_admin_detail').map(c=>c.args.p_id),[id]);
+ assert.ok(s.$('#requests-root [name=reply]'));
+});
 function grant(s,person,code){const el=s.$('[data-person="'+person+'"][data-grant="'+code+'"]');el.checked=!el.checked;el.dispatchEvent(new s.w.Event('change',{bubbles:true}));}
 test('the recovered V2 page has a common auth shell, three tabs and shared contact assets',async()=>{
  const s=setup();try{await tick();await tick();const ids=s.all('[id]').map(e=>e.id);assert.equal(new Set(ids).size,ids.length);assert.equal(s.all('[data-tab]').length,3);for(const name of ['signin','signout','toggle','menu','status','note','news-link','journal-link','crew-link'])assert.ok(s.$('#site-account-'+name));assert.doesNotMatch(read('public/admin/access-center.js'),/createClient\s*\(|localStorage\.setItem|service_role|sb_secret_/);assert.match(read('public/index.html'),/data-contact-admin-page="admin\/access-center.html"/);}finally{s.close();}

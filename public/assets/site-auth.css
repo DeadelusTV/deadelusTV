@@ -132,7 +132,16 @@
   border-radius: 8px; color: #d7cebe; font: inherit;
 }
 #site-notifications [data-site-items] button { color: #f5e9d8; }
-#site-notifications [data-site-items] button::after { content: '›'; float: right; color: #ebc781; }
+#site-notifications [data-site-items] [data-notice]::after { content: '›'; float: right; color: #ebc781; }
+#site-notifications [data-site-items] .notice-row { padding: 5px 0; border-radius: 0; }
+#site-notifications .notice-row + .notice-row { border-top: 1px solid #42392e; }
+#site-notifications .notice-row :is([data-notice],p) { display: block; width: 100%; margin: 0; padding: 9px; text-align: left; border-radius: 8px; overflow-wrap: anywhere; }
+#site-notifications .unread :is([data-notice],p) { border-left: 3px solid #e8c47e; font-weight: bold; }
+#site-notifications .notice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+#site-notifications .notice-actions [data-action] { font-size: 13px; font-weight: 600; color: #ebc781; min-height: 36px; border-radius: 8px; padding: 6px 9px; }
+#site-notifications .notice-actions [data-action="delete"] { color: #f3b2a7; }
+#site-notifications .notice-actions button:is(:hover,:focus-visible) { text-decoration: underline; }
+#site-notifications button:disabled { opacity: .55; cursor: wait; }
 #site-notifications [data-site-items] .notice-required { background: #352b1e; color: #ffdfa5; font-weight: bold; }
 #site-notifications [data-site-refresh] {
   display: block; padding: 8px 13px; margin-left: auto;
