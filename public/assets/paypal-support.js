@@ -8,7 +8,8 @@
   const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
   const verificationLimit = 90000;
   const accountStateLifetime = 30000;
-  const verifyingMessage = 'Vérification de ta demande auprès de PayPal… Cela peut prendre environ 20 secondes.';
+  const verifyingMessage = 'Vérification de ta demande auprès de PayPal… Compte environ 5 secondes entre deux contrôles.';
+  const extendedMessage = 'Vérification de ta demande auprès de PayPal… Le prochain contrôle prendra un peu plus de temps.';
   const closedMessage = 'La fenêtre de paiement a été fermée. Tu peux réessayer.';
   const pendingMessage = 'La vérification auprès de PayPal prend plus de temps. Tu peux réessayer dans un instant.';
   const subscriptions = state => state.items.filter(item => item.kind === 'subscription');
@@ -137,9 +138,10 @@
       while (true) {
         const result = await request(view, input, controller.signal);
         if (result.retryAfterMs) {
-          onVerifying(verifyingMessage, result.retryAfterMs);
+          const message = result.retryAfterMs > 5000 ? extendedMessage : verifyingMessage;
+          onVerifying(message, result.retryAfterMs);
           await waitForRetry(result.retryAfterMs, controller.signal, paymentWindow);
-          onVerifying(verifyingMessage, 0);
+          onVerifying(message, 0);
           continue;
         }
         if (!result.previousIntentId) {
@@ -433,6 +435,7 @@
       }
       if (!view.current()) return;
       const result = await startCheckout(view, input, (message, delay) => {
+        if (status.textContent !== message) status.textContent = message;
         pendingTab?.showCheck(message, delay);
       }, pendingTab ? target.document.defaultView : undefined);
       const approval = approvalFor(result.state, result.payload);
