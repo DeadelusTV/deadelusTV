@@ -1,3 +1,9 @@
+## Fond étoilé V6 du site, du portail et du jeu — 28 décembre 2026
+
+**Aperçu local validé par Yekelle le 28 décembre 2026. Publication autorisée sur TEST uniquement.** Le site DeadelusTV, le portail et le jeu partagent le ciel du DCG. Les scintillements sont alignés sur l’image de 1 650 × 1 000 px. La V6 en affiche jusqu’à cinq en même temps. La première comète passe après cinq secondes, puis les suivantes à intervalles de 20 à 40 secondes. Le ciel reste fixe si le navigateur demande de réduire les animations.
+
+La comparaison hors ligne couvre huit pages sur ordinateur et mobile avec des données fictives. Les 322 tests du portail et les 128 tests ciblés du jeu passent en local, ainsi que 69 contrôles supplémentaires de la boutique et des fenêtres du jeu. L’intégration du fond conserve les fichiers de la boutique et leurs références dans la page.
+
 ## Portail DCG — finitions du lot 04 du 27 décembre 2026
 
 **Lot 04 validé par l’utilisatrice le 27 décembre 2026 avec la barre sociale compacte sur mobile. Intégration autorisée pour TEST.** L’accès streamer du Viewer connecté se trouve dans « Mon compte ». Le propriétaire retrouve la préparation depuis « Mes DCG » avant le lancement. L’accueil, les statistiques, l’XP et les collections distinguent les données absentes des erreurs. Le joueur peut reprendre sa recherche quand les inscriptions sont fermées. Les échanges nécessitent une carte disponible. Les portefeuilles restent séparés.
