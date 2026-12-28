@@ -824,7 +824,7 @@ for (const coarse of [false, true]) {
    const features = 'popup=yes,resizable=yes,scrollbars=yes,width=500,height=700,left=450,top=90';
    assert.deepEqual(s.opens, [coarse ? ['about:blank', '_blank'] : ['about:blank', '_blank', features]]);
    assert.ok(status.hasAttribute('data-verifying'));
-   assert.match(status.textContent, /Vérification.*environ 20 secondes/);
+   assert.match(status.textContent, /Vérification.*environ 5 secondes entre deux contrôles/);
    const child = s.windows[0];
    assert.equal(child.opener, null);
    assert.equal(child.document.querySelector('[role="status"]').textContent, status.textContent);
@@ -1034,7 +1034,9 @@ test('the payment tab shows the server retry delay and stops waiting when cancel
   const tab = s.windows[0];
   await until(() => tab.document.body.textContent.includes('14 s.'));
   const status = s.dialog.querySelector('[data-paypal-support-status]');
-  assert.match(tab.document.querySelector('[role="status"]').textContent, /Vérification de ta demande.*environ 20 secondes/);
+  assert.equal(tab.document.querySelector('[role="status"]').textContent, status.textContent);
+  assert.match(status.textContent, /Vérification de ta demande.*un peu plus de temps/);
+  assert.doesNotMatch(status.textContent, /5 secondes/);
   assert.ok(status.hasAttribute('data-verifying'));
   assert.ok(timer);
   s.dialog.querySelector('[data-paypal-support-close]').click();
@@ -1052,12 +1054,13 @@ test('closing the child window during verification enables another attempt immed
  s.w.fetch = (url, opts) => {
   if (JSON.parse(opts.body).action === 'state') return respond(url, opts);
   signal = opts.signal;
-  return Promise.resolve({status: 202, json: async () => ({checkout: 'verifying', retryAfterMs: 20000})});
+  return Promise.resolve({status: 202, json: async () => ({checkout: 'verifying', retryAfterMs: 5000})});
  };
  try {
   s.d.querySelector('.footer-support').click();
   s.confirm.click();
-  await until(() => s.windows[0].document.body.textContent.includes('20 s.'));
+  await until(() => s.windows[0].document.body.textContent.includes('5 s.'));
+  assert.match(s.windows[0].document.querySelector('[role="status"]').textContent, /environ 5 secondes/);
   s.windows[0].leave();
   assert.ok(signal.aborted);
   assert.ok(!s.confirm.disabled);
@@ -1255,6 +1258,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
+ assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
   const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'drops-jour-live-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
