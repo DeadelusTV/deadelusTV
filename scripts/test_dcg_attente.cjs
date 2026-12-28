@@ -34,6 +34,8 @@ async function preview(t, state = base, host = 'deadelustv.pages.dev') {
 test('Aucune session ni initialisation du jeu, même sans date',async t=>{
   const f=await preview(t);
   assert.equal(f.get('#motion'),null);
+  assert.equal(f.get('#live').textContent,'');
+  assert.equal(f.get('#zero').hidden,true);
   assert.equal(f.get('#countdown').hidden,true);
   assert.equal(f.get('#twitch').href,'https://www.twitch.tv/deadelustv');
   assert.equal(f.get('#twitch span').textContent,'Retrouve Deadelus sur Twitch');
@@ -44,27 +46,66 @@ test('Aucune session ni initialisation du jeu, même sans date',async t=>{
   assert.deepEqual(f.redirects,[]);
   assert.doesNotMatch(read('index.html'),/dcg-attente/);
 });
-test('L’heure serveur pilote le décompte et son retrait. Zéro ne déclenche aucune navigation.',async t=>{
+function checkZero(f) {
+  assert.equal(f.get('#countdown').hidden,false);
+  assert.equal(f.get('#zero').hidden,false);
+  assert.equal(f.get('#zero').textContent,'00:00');
+  assert.equal(f.get('.numbers').hidden,true);
+  assert.equal(f.get('.date').hidden,true);
+  assert.equal(f.get('#message').hidden,true);
+  assert.equal(f.get('#live').textContent,'Retrouve l’ouverture officielle en live !');
+  assert.equal(f.get('#twitch').href,'https://www.twitch.tv/deadelustv');
+  assert.deepEqual(f.redirects,[]);
+}
+test('Le décompte reste à 00:00 sans ouvrir le portail et peut repartir sur une nouvelle date',async t=>{
   const f=await preview(t,{...base,reveal_ms:base.server_ms+2000});
   assert.match(f.get('#message').textContent,/viens passer un moment avec nous sur Twitch/);
   assert.equal(f.get('#countdown').hidden,false);
+  assert.equal(f.get('#zero').hidden,true);
+  assert.equal(f.get('#live').textContent,'');
   assert.equal(f.get('.numbers div:last-child strong').textContent,'02');
   await f.advance(1000);
   assert.equal(f.get('.numbers div:last-child strong').textContent,'01');
   await f.advance(1000);
-  assert.equal(f.get('#countdown').hidden,true);
-  assert.match(f.get('#message').textContent,/terminé/);
-  assert.ok(f.get('#twitch').href);
+  checkZero(f);
   f.send({...base,reveal_ms:base.server_ms-1});
   await f.advance(3000);
-  assert.deepEqual(f.redirects,[]);
+  checkZero(f);
   f.send({...base,reveal_ms:base.server_ms+86461000});
   await f.advance(5000);
   assert.equal(f.get('#countdown').hidden,false);
+  assert.equal(f.get('#zero').hidden,true);
+  assert.equal(f.get('.numbers').hidden,false);
+  assert.equal(f.get('.date').hidden,false);
+  assert.equal(f.get('#message').hidden,false);
+  assert.equal(f.get('#live').textContent,'');
   assert.equal(f.get('strong').textContent,'01');
   f.send(base);await f.advance(5000);
   assert.equal(f.get('#countdown').hidden,true);
-  assert.doesNotMatch(f.get('#message').textContent,/terminé/);
+  assert.equal(f.get('#live').textContent,'');
+  assert.deepEqual(f.redirects,[]);
+});
+test('Une arrivée après la date attend le feu vert, même après une erreur de lecture',async t=>{
+  const past={...base,reveal_ms:base.server_ms-60000};
+  const f=await preview(t,past);
+  checkZero(f);
+  f.send(Error('offline'));
+  await f.advance(5000);
+  checkZero(f);
+  f.send({...past,is_open:true});
+  await f.advance(10000);
+  assert.deepEqual(f.redirects,['/#tcg']);
+});
+test('Retirer la date après zéro rétablit le texte initial sans compteur',async t=>{
+  const f=await preview(t,{...base,reveal_ms:base.server_ms});
+  checkZero(f);
+  f.send(base);
+  await f.advance(5000);
+  assert.equal(f.get('#countdown').hidden,true);
+  assert.equal(f.get('#zero').hidden,true);
+  assert.equal(f.get('#live').textContent,'');
+  assert.equal(f.get('#message').hidden,false);
+  assert.equal(f.get('#phase').textContent,'Ouverture prochaine');
   assert.deepEqual(f.redirects,[]);
 });
 test('Seule une réponse explicite valide ouvre le portail, même avant la date',async t=>{

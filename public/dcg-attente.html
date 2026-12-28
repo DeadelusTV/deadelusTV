@@ -8,9 +8,9 @@
   <meta name="referrer" content="no-referrer">
   <title>Deadelus Card Game · La révélation</title>
   <link rel="icon" href="assets/logo-chaine.webp" type="image/webp">
-  <link rel="stylesheet" href="assets/dcg-attente.css?rev=2">
+  <link rel="stylesheet" href="assets/dcg-attente.css?rev=3">
   <script defer src="assets/config.js?rev=univers-cliquables-1"></script>
-  <script defer src="assets/dcg-attente.js?rev=3"></script>
+  <script defer src="assets/dcg-attente.js?rev=4"></script>
 </head>
 <body>
   <header>
@@ -23,16 +23,20 @@
     <div class="copy">
       <p class="eyebrow"><span aria-hidden="true"></span><span id="phase">Ouverture prochaine</span></p>
       <h1>Deadelus <em>Card Game</em></h1>
-      <p id="message" aria-live="polite">Ton DCG arrive bientôt ! D’ici là, viens passer un moment avec nous sur Twitch.</p>
+      <p id="message">Ton DCG arrive bientôt ! D’ici là, viens passer un moment avec nous sur Twitch.</p>
       <div id="countdown" hidden>
-        <div class="numbers" role="timer" aria-label="Temps avant la révélation" aria-live="off">
-          <div><strong>00</strong><span>Jours</span></div>
-          <div><strong>00</strong><span>Heures</span></div>
-          <div><strong>00</strong><span>Minutes</span></div>
-          <div><strong>00</strong><span>Secondes</span></div>
+        <div role="timer" aria-label="Temps avant la révélation" aria-live="off">
+          <div class="numbers">
+            <div><strong>00</strong><span>Jours</span></div>
+            <div><strong>00</strong><span>Heures</span></div>
+            <div><strong>00</strong><span>Minutes</span></div>
+            <div><strong>00</strong><span>Secondes</span></div>
+          </div>
+          <div id="zero" hidden>00:00</div>
         </div>
         <p class="date"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg><time></time></p>
       </div>
+      <p id="live" role="status"></p>
       <a id="twitch" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2 1 6v16h6v2l4-2h4L23 14V2zm18 11-4 4h-5l-4 3v-3H5V4h16zM12 7h2v6h-2zm5 0h2v6h-2z"/></svg>
         <span>Retrouve Deadelus sur Twitch</span>
