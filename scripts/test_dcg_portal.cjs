@@ -1573,7 +1573,15 @@ test('a verification outage on an invitation preserves its link without demandin
  }finally{s.close();}
 });
 
-for(const mode of ['500','réseau','lecture locale','dernière vérification']){
+test('l’accès direct et l’accueil chargent la même révision du relais de session',()=>{
+ const versions=file=>[...read(file).matchAll(/src="modules\/dcg\/portal-session\.js([^"]*)"/g)].map(m=>m[1]);
+ const home=versions('public/index.html');
+ assert.equal(home.length,1);
+ assert.match(home[0],/^\?rev=.+/);
+ assert.deepEqual(versions('public/dcg-session.html'),home);
+});
+
+for(const mode of ['500','408','429','réseau','lecture locale','dernière vérification']){
  test('ouverture depuis Mes communautés, vérification indisponible puis reprise — '+mode,async t=>{
   const s=page();t.after(()=>s.close());
   const link=()=>s.d.querySelector('.portal-space[data-dcg]');
@@ -1587,7 +1595,7 @@ for(const mode of ['500','réseau','lecture locale','dernière vérification']){
     ?{data:{session:null},error:{status:503}}:original.getSession();
   }else auth.getUser=async()=>{
    if(mode==='réseau')throw new TypeError('Failed to fetch');
-   return {data:{user:null},error:{status:500}};
+   return {data:{user:null},error:{status:Number(mode)}};
   };
   link().click();await tick();
   const alert=link().nextElementSibling;
@@ -1601,6 +1609,19 @@ for(const mode of ['500','réseau','lecture locale','dernière vérification']){
   assert.equal(alert.isConnected,false);assert.equal(s.signed,0);
  });
 }
+
+test('un jeton introuvable sans statut HTTP bloque le transfert de la communauté',async t=>{
+ const s=page();t.after(()=>s.close());
+ const link=()=>s.d.querySelector('.portal-space[data-dcg]');
+ await until(link);await tick();
+ s.raw.auth.getSession=async()=>({data:{session:null},error:{code:'refresh_token_not_found'}});
+ link().click();await tick();
+ const alert=link().nextElementSibling;
+ assert.equal(alert.getAttribute('role'),'alert');
+ assert.match(alert.textContent,/Reconnecte-toi avec Twitch/);
+ assert.equal(s.navigations.length,0);assert.equal(s.frames.length,0);
+ assert.equal(s.w.sessionStorage.getItem('dcg:game-tab'),null);
+});
 
 test('a stale portal session asks to reconnect and preserves the invitation',async()=>{
  const hash='#tcg/rejoindre/'+codes.a;
