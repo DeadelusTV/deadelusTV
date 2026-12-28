@@ -28,7 +28,7 @@
     return `<article class="portal-owned-card"><button class="portal-owned-open" type="button" data-profile-open="${index}" aria-label="${esc(label)}">
       <span class="portal-card-mini">${cardView(card,space)}
         <span class="portal-owned-avatar" title="${esc(space.name)}" aria-hidden="true">${space.common?'✦':esc(initial.toLocaleUpperCase('fr'))}${portrait(space)}</span>
-        <span class="portal-owned-quantity" aria-hidden="true">×${esc(quantity)}</span>
+        ${quantity>=2?'<span class="portal-owned-quantity" aria-hidden="true">×'+esc(quantity)+'</span>':''}
       </span>
     </button></article>`;
   }
