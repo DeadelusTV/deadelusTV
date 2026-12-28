@@ -1,3 +1,13 @@
+## Répétition de l’ouverture DCG — développement local pour TEST
+
+La [page d’attente](../public/dcg-attente.html) dispose d’une adresse séparée, `/dcg-attente`. L’accueil, `/#tcg`, les invitations et les favoris des testeurs gardent leur fonctionnement habituel. Le lien vers la chaîne Twitch de DeadelusTV ne charge pas de lecteur et ne suppose pas que le live a commencé.
+
+Sur Pages TEST, le [script](../public/assets/dcg-attente.js) demande uniquement l’état public de la répétition à `dcg_preview_status`, sans session Viewer. L’horloge du serveur et le temps écoulé dans l’onglet pilotent le décompte. Sans date, la page présente la révélation. À zéro, le bouton Twitch reste disponible. Seule une réponse explicite et valide avec `scope=preview` et `is_open=true` envoie vers `/#tcg`. Une erreur laisse l’attente en place. Lecture toutes les cinq secondes dans un onglet visible, dix secondes après un échec et au retour sur la page.
+
+La migration de TCG et la rubrique **DCG → Ouverture du portail** du dépôt Administration sont nécessaires pour piloter l’essai. Pour la recette, ouvrir deux aperçus et un portail ordinaire, vérifier l’attente après zéro, annuler puis confirmer le feu vert. Remettre en attente et revisiter le lien de répétition. Les onglets déjà arrivés au portail doivent y rester.
+
+Les [tests de l’aperçu](../scripts/test_dcg_attente.cjs) s’exécutent avec `npm test`. La retenue OVH reste en place. Cette répétition ne protège aucune route de production. Une intervention distincte devra raccorder l’entrée officielle, ses liens directs et la reprise de session avant le lancement.
+
 ## Première inscription Viewer sur TEST
 
 Avant la première adhésion, un compte Twitch vérifié peut ouvrir une invitation publique alors que la lecture privée `tcg_portal('memberships', {})` renvoie `42501` avec le message exact `Compte de recette Viewer non admis`. Le [client du portail](../public/modules/dcg/portal-client.js) traite uniquement cette réponse à cette lecture comme une liste vide. Les autres erreurs remontent normalement. Si le serveur renvoie directement une liste vide, le parcours reste identique.

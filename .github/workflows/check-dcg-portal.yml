@@ -11,6 +11,9 @@ on:
       - public/_headers
       - scripts/test_dcg_admin*.cjs
       - public/index.html
+      - public/dcg-attente.html
+      - public/assets/dcg-attente.*
+      - scripts/test_dcg_attente.cjs
       - public/assets/app.js
       - public/assets/site-auth.js
       - public/assets/daily-pass.*
@@ -64,4 +67,4 @@ jobs:
           node --check public/assets/site-auth.js
           node --check public/assets/daily-pass.js
       - name: Tester portail, routage et consentements existants
-        run: node --test scripts/test_dcg_admin_auth.cjs scripts/test_dcg_admin_sessions.cjs scripts/test_dcg_admin_account_access.cjs scripts/test_portal_multi_dcg.cjs scripts/test_portal_session_resume.cjs scripts/test_portal_common.cjs scripts/test_dcg_portal.cjs scripts/test_dcg_profile.cjs scripts/test_profile_progress.cjs scripts/test_portal_stock.cjs scripts/test_portal_live.cjs scripts/test_daily_pass.cjs scripts/test_frontend_consent.cjs scripts/test_twitch_floating.cjs scripts/test_journal_account_access.cjs
+        run: node --test scripts/test_dcg_attente.cjs scripts/test_dcg_admin_auth.cjs scripts/test_dcg_admin_sessions.cjs scripts/test_dcg_admin_account_access.cjs scripts/test_portal_multi_dcg.cjs scripts/test_portal_session_resume.cjs scripts/test_portal_common.cjs scripts/test_dcg_portal.cjs scripts/test_dcg_profile.cjs scripts/test_profile_progress.cjs scripts/test_portal_stock.cjs scripts/test_portal_live.cjs scripts/test_daily_pass.cjs scripts/test_frontend_consent.cjs scripts/test_twitch_floating.cjs scripts/test_journal_account_access.cjs
