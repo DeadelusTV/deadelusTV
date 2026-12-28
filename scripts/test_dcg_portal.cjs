@@ -1259,7 +1259,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'drops-jour-live-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'verification-dcg-2','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'drops-jour-live-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -1572,6 +1572,35 @@ test('a verification outage on an invitation preserves its link without demandin
   await until(()=>s.navigations.length===1);assert.equal(s.signed,0);
  }finally{s.close();}
 });
+
+for(const mode of ['500','réseau','lecture locale','dernière vérification']){
+ test('ouverture depuis Mes communautés, vérification indisponible puis reprise — '+mode,async t=>{
+  const s=page();t.after(()=>s.close());
+  const link=()=>s.d.querySelector('.portal-space[data-dcg]');
+  await until(link);await tick();
+  const actor=s.w.DEADELUSTV_AUTH.userId,auth=s.raw.auth;
+  const saved=s.w.localStorage.getItem('sb-supabase-auth-token');
+  const original={...auth};
+  let reads=0;
+  if(mode==='lecture locale'||mode==='dernière vérification'){
+   auth.getSession=async()=>++reads===(mode==='lecture locale'?1:2)
+    ?{data:{session:null},error:{status:503}}:original.getSession();
+  }else auth.getUser=async()=>{
+   if(mode==='réseau')throw new TypeError('Failed to fetch');
+   return {data:{user:null},error:{status:500}};
+  };
+  link().click();await tick();
+  const alert=link().nextElementSibling;
+  assert.equal(alert.getAttribute('role'),'alert');
+  assert.match(alert.textContent,/momentanément indisponible/);
+  assert.doesNotMatch(alert.textContent,/reconnecte|connecte-toi/i);
+  assert.equal(s.navigations.length,0);assert.equal(s.frames.length,0);
+  assert.equal(s.w.DEADELUSTV_AUTH.userId,actor);assert.equal(s.w.localStorage.getItem('sb-supabase-auth-token'),saved);
+  assert.equal(s.w.sessionStorage.getItem('dcg:game-tab'),null);
+  Object.assign(auth,original);link().click();await until(()=>s.navigations.length===1);
+  assert.equal(alert.isConnected,false);assert.equal(s.signed,0);
+ });
+}
 
 test('a stale portal session asks to reconnect and preserves the invitation',async()=>{
  const hash='#tcg/rejoindre/'+codes.a;

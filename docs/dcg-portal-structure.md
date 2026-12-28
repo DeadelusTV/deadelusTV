@@ -4,6 +4,12 @@ Avant la première adhésion, un compte Twitch vérifié peut ouvrir une invitat
 
 Le [parcours d’invitation](../public/modules/dcg/portal.js) affiche le règlement pour une inscription ouverte. Seul le clic sur « Accepter » demande l’adhésion. Le serveur doit confirmer le compte, le DCG et l’adhésion active avant l’ouverture du profil. Un lien de reprise `#tcg/ouvrir/…` exige toujours une appartenance vérifiée. Les [tests du portail](../scripts/test_dcg_portal.cjs) couvrent le retour Twitch, les liens courts, les anciens liens, l’annuaire et les refus.
 
+## Ouverture du DCG en cas de coupure — 28 décembre 2026
+
+Lors du clic sur une communauté, une panne réseau, un délai dépassé, une limitation temporaire ou une erreur serveur suspend l’ouverture. Aucun transfert au jeu et aucune demande de connexion Twitch ne sont lancés. Un nouveau clic relit la session, vérifie le compte puis confirme la liaison juste avant l’entrée. Un nouveau message remplace le précédent.
+
+Une session absente ou révoquée, un autre compte et des droits insuffisants restent bloquants. Les [tests du portail](../scripts/test_dcg_portal.cjs) couvrent la lecture initiale, le contrôle du compte, la dernière vérification, la reprise et les refus réels. Recharger l’onglet sans action en cours pour utiliser la nouvelle version.
+
 ## Vérification du compte et déconnexion — 27 décembre 2026
 
 Le [compte du portail](../public/assets/site-auth.js) indique « Vérification en attente » si la lecture du compte échoue sur le réseau ou si le serveur répond 408, 429 ou 5xx. Les raccourcis protégés et les données de contact restent masqués. La vérification reprend après 2, 5 puis 15 secondes si la page est visible et en ligne. Elle peut aussi reprendre au retour sur la page, au retour du réseau ou par le bouton de vérification. La reprise ne rejoue aucune action de jeu. Une session absente, un refus définitif ou un autre compte invalident l’ancien affichage. Une invitation en attente de vérification garde son lien.
