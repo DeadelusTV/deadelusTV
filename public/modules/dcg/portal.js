@@ -217,7 +217,9 @@
       <details>
         <summary>Les boosters de présence Twitch</summary>
         <p>Si tu as rejoint le DCG, que tu suis la chaîne et que tu as accès au jeu, ta présence dans le chat Twitch te rapporte des boosters de live. Seul le temps confirmé par Twitch compte, même si tu fermes le site.</p>
-        <p>Tu gagnes un booster chaque fois que tu atteins la durée fixée pour ce DCG. Quand ta réserve de live est pleine, ouvre un booster de live pour reprendre le cumul.</p>
+        <p>Pour chaque DCG, les admins règlent le temps de présence nécessaire pour gagner un booster et le plafond de gains par joueur. Ce même plafond s’applique par jour et par live. Tes gains s’arrêtent dès que tu atteins l’une des deux limites.</p>
+        <p>Le compteur du jour repart à zéro à 2 h, heure de Paris. Celui du live repart à zéro au début du live suivant.</p>
+        <p>Tu peux garder autant de boosters de live que tu veux en réserve. Les ouvrir ne change pas tes compteurs.</p>
       </details>
       <details>
         <summary>Les drops manuels</summary>

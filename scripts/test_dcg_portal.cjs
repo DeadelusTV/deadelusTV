@@ -1134,6 +1134,11 @@ test('rules display the rewritten FAQ and open the existing support and search d
   assert.match(pass,/×2/);
   assert.match(automatic,/réserve.*pleine/);
   assert.match(presence,/présence.*chat Twitch/);
+  assert.match(presence,/chaque DCG, les admins règlent.*plafond de gains par joueur/);
+  assert.match(presence,/même plafond.*par jour et par live.*l’une des deux limites/);
+  assert.match(presence,/compteur du jour.*2 h, heure de Paris.*live suivant/);
+  assert.match(presence,/autant de boosters de live que tu veux.*ouvrir ne change pas tes compteurs/);
+  assert.doesNotMatch(presence,/réserve.*pleine|(?:5|cinq) boosters/i);
   assert.match(drops,/réglages du DCG/);
   assert.match(drops,/Seul.*abonnement.*chaîne.*drop/);
   assert.match(drops,/PayPal ne double pas les drops/);
@@ -1247,7 +1252,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'premiere-inscription-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'quotas-presence-live-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
