@@ -182,10 +182,22 @@
   document.documentElement.removeAttribute('data-dcg-opening');
   element.focus({preventScroll:true});
  }
+ // Une vérification impossible bloque l'ouverture sans transformer le Viewer en invité.
+ async function viewerRead(work){
+  let reply;
+  try{reply=await work();}catch(error){reply={error};}
+  const error=reply.error,status=Number(error?.status);
+  if(error&&error.name!=='AuthSessionMissingError'&&
+     !['session_not_found','refresh_token_not_found'].includes(error.code)&&
+     (!status||status===408||status===429||status>=500)){
+   throw Error('Vérification du compte momentanément indisponible. Réessaie dans quelques instants.');
+  }
+  return reply;
+ }
  async function verifiedViewer(client){
-  const read=await client.auth.getSession(),session=read.data?.session;
+  const read=await viewerRead(()=>client.auth.getSession()),session=read.data?.session;
   if(read.error||!session?.access_token||!uid(session.user?.id))return null;
-  const {data,error}=await client.auth.getUser(session.access_token);
+  const {data,error}=await viewerRead(()=>client.auth.getUser(session.access_token));
   if(error||data?.user?.id!==session.user.id)return null;
   return {actor:session.user.id,sid:sessionId(session.access_token),access:session.access_token};
  }
@@ -435,7 +447,7 @@
  }
  async function enterGame(client,viewer,id,url,current){
   if(window.top!==window||location.origin!==site||url.origin!==game||!uid(id))throw viewerSessionError();
-  const last=await client.auth.getSession(),session=last.data?.session;
+  const last=await viewerRead(()=>client.auth.getSession()),session=last.data?.session;
   if(!current())return false;
   if(last.error||window.DEADELUSTV_AUTH.signingOut||session?.user?.id!==viewer.actor||
     sessionId(session.access_token)!==viewer.sid||session.access_token!==viewer.access)throw viewerSessionError();
@@ -645,6 +657,7 @@
     e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,session:{access_token:session.access_token,expires_at:session.expires_at,session_id:sid,user:{id:p.actor}}},game);
    }catch{if(peers.get(e.source)===p)e.source.postMessage({kind:'dcg-session-response',nonce:p.nonce,request:m.request,session:null},game);}
   });
+  let openingAlert=null,clickRun=0;
   document.addEventListener('click',e=>{
    const link=e.target.closest('a[href]');if(!link||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
    let u;try{u=new URL(link.href);}catch{return;}if(u.origin!==game)return;
@@ -652,8 +665,14 @@
    const hint=link.dataset.dcg, id=p.get('dcg')||(code&&uid(hint)?hint:null);
    if(!canOpenRoute(route)||(!uid(id)&&!(id===null&&(code||globalRoutes.has(route)))))return;
    const direct=link.matches('a.portal-space[data-dcg]');
+   const run=++clickRun;
+   openingAlert?.remove();openingAlert=null;
    e.preventDefault();void openGame(id,route,{...Object.fromEntries(routeFilters(route,p)),dcgCode:code,invitation:p.get('invitation'),
-    direct,expectedViewerId:direct?window.DEADELUSTV_AUTH.userId:null}).catch(error=>{const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=error.message;link.after(p);});
+    direct,expectedViewerId:direct?window.DEADELUSTV_AUTH.userId:null}).catch(error=>{
+     if(run!==clickRun||!link.isConnected)return;
+     openingAlert=document.createElement('p');openingAlert.setAttribute('role','alert');
+     openingAlert.textContent=error.message;link.after(openingAlert);
+    });
   });
  }
  async function connectGame(){

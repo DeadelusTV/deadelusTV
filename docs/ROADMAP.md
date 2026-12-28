@@ -36,6 +36,10 @@ Les 293 tests locaux passent. Contrôles dans Chrome avec des comptes fictifs, d
 
 Avant le soutien payant, faire valider les CGV et clarifier la visibilité du pseudo dans les remerciements, annoncée avec accord dans la fenêtre et par défaut dans la notice de confidentialité. Restent à vérifier en conditions réelles les nouvelles adhésions, les compteurs et les gains multi-DCG, les transitions du badge Live et les paiements.
 
+## Ouverture du DCG en cas de coupure — 28 décembre 2026
+
+Si la vérification du compte échoue temporairement, le portail bloque l’ouverture et propose de réessayer depuis la même communauté. La [vérification du compte](dcg-portal-structure.md#ouverture-du-dcg-en-cas-de-coupure--28-décembre-2026) reste obligatoire avant tout transfert vers le jeu.
+
 ## Compte du portail et déconnexion — 27 décembre 2026
 
 Le [contrôle de session](dcg-portal-structure.md#vérification-du-compte-et-déconnexion--27-décembre-2026) distingue une panne temporaire d’une session refusée. La déconnexion habituelle ferme la session courante. Une confirmation protège la fermeture sur tous les appareils. Essais locaux avec des comptes fictifs. L’origine des trois refus de renouvellement du 27 reste inconnue.
