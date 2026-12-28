@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="assets/local-fonts.css">
 <link rel="stylesheet" href="assets/twitch-neon.css">
 <link rel="stylesheet" href="assets/twitch-floating.css?v=20261028-inline2">
-<link rel="stylesheet" href="assets/tcg-attente.css">
+<link rel="stylesheet" href="assets/tcg-attente.css?rev=dcg-vitrine-1">
 <script src="assets/config.js" defer></script>
 <link rel="stylesheet" href="modules/pavillon-noir/style.css">
 <script src="modules/pavillon-noir/module.js" defer></script>
@@ -189,45 +189,50 @@
 </section>
 
 <section class="page" id="page-tcg" data-page="tcg" hidden aria-labelledby="tcg-title">
-  <div class="breadcrumb"><a href="#accueil">Accueil</a><span>/</span><span>Trading Card Game</span></div>
+  <div class="breadcrumb"><a href="#accueil">Accueil</a><span>/</span><span>Deadelus Card Game</span></div>
 
-  <div class="tcg-awaiting" aria-describedby="tcg-intro">
-    <div class="tcg-awaiting__depth" aria-hidden="true">
-      <div class="tcg-awaiting__horizon"></div>
-      <div class="tcg-awaiting__rays"></div>
-      <div class="tcg-awaiting__dust tcg-awaiting__dust--back"></div>
-    </div>
-
+  <div class="tcg-awaiting">
     <div class="tcg-awaiting__copy">
-      <div class="tcg-awaiting__eyebrow"><span class="tcg-awaiting__spark" aria-hidden="true"></span> UN NOUVEL UNIVERS SE PRÉPARE</div>
-      <h1 id="tcg-title" tabindex="-1">Le TCG<br><span>DeadelusTV</span><span class="tcg-awaiting__point">.</span></h1>
-      <p class="tcg-awaiting__lead" id="tcg-intro">Un <strong>jeu de cartes à collectionner</strong> se prépare dans l'univers DeadelusTV.</p>
-      <p class="tcg-awaiting__secret">Derrière ces cartes, il y a encore des secrets.<br>Le moment de les révéler viendra.</p>
-      <div class="tcg-awaiting__status"><span class="tcg-awaiting__status-dot" aria-hidden="true"></span><span><strong>EN PRÉPARATION</strong><span class="tcg-awaiting__status-sep" aria-hidden="true">/</span>Date d'ouverture non annoncée</span></div>
+      <p class="tcg-awaiting__eyebrow">Ouverture prochaine</p>
+      <h1 id="tcg-title" tabindex="-1">Deadelus <em>Card Game</em></h1>
+      <p class="tcg-awaiting__message">Ton DCG arrive bientôt ! D’ici là, viens passer un moment avec nous sur Twitch.</p>
+      <a class="tcg-awaiting__twitch" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2 1 6v16h6v2l4-2h4L23 14V2zm18 11-4 4h-5l-4 3v-3H5V4h16zM12 7h2v6h-2zm5 0h2v6h-2z"/></svg>
+        <span>Retrouve Deadelus sur Twitch</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+      </a>
     </div>
 
-    <div class="tcg-awaiting__visual" role="img" aria-label="Trois cartes symboliques et mystérieuses en suspension dans un halo doré. Aucun visuel définitif du TCG n'est dévoilé.">
-      <div class="tcg-awaiting__portal" aria-hidden="true"><div class="tcg-awaiting__portal-core"></div><div class="tcg-awaiting__portal-inner"></div></div>
-      <div class="tcg-awaiting__arc tcg-awaiting__arc--a" aria-hidden="true"></div>
-      <div class="tcg-awaiting__arc tcg-awaiting__arc--b" aria-hidden="true"></div>
-      <div class="tcg-awaiting__rune tcg-awaiting__rune--one" aria-hidden="true">✦</div>
-      <div class="tcg-awaiting__rune tcg-awaiting__rune--two" aria-hidden="true">✧</div>
-      <div class="tcg-awaiting__rune tcg-awaiting__rune--three" aria-hidden="true">✦</div>
-      <div class="tcg-awaiting__deck" aria-hidden="true">
-        <div class="tcg-awaiting__card tcg-awaiting__card--rear"><span class="tcg-awaiting__card-lines"></span><span class="tcg-awaiting__card-small-mark">D</span></div>
-        <div class="tcg-awaiting__card tcg-awaiting__card--left"><span class="tcg-awaiting__card-lines"></span><span class="tcg-awaiting__card-small-mark">D</span></div>
-        <div class="tcg-awaiting__card tcg-awaiting__card--front"><span class="tcg-awaiting__card-lines"></span><span class="tcg-awaiting__emblem"><span>TCG</span></span><span class="tcg-awaiting__card-word">DEADELUSTV</span><span class="tcg-awaiting__shine"></span></div>
+    <div class="tcg-awaiting__scene" aria-hidden="true">
+      <div class="tcg-awaiting__aura"></div>
+      <svg class="tcg-awaiting__sphere" viewBox="0 0 600 600">
+        <defs>
+          <linearGradient id="dcg-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#ffcd75"/><stop offset=".37" stop-color="#97613c" stop-opacity=".2"/>
+            <stop offset=".65" stop-color="#d19447"/><stop offset="1" stop-color="#ecb858" stop-opacity=".15"/>
+          </linearGradient>
+          <path id="dcg-star" d="M0 -16 2 -2 12 0 2 2 0 16 -2 2 -12 0 -2 -2Z"/>
+        </defs>
+        <g fill="none" stroke="url(#dcg-gold)" stroke-width=".85">
+          <circle cx="300" cy="300" r="248"/>
+          <circle cx="300" cy="300" r="270" stroke-dasharray="1 9.6" stroke-width="4"/>
+          <circle cx="300" cy="300" r="282"/>
+          <ellipse cx="300" cy="300" rx="357" ry="137" transform="rotate(-32 300 300)"/>
+          <ellipse cx="300" cy="300" rx="350" ry="144" transform="rotate(-32 300 300)" opacity=".55"/>
+        </g>
+        <g fill="#ffe2a1" class="tcg-awaiting__glints">
+          <use href="#dcg-star" x="300" y="18"/><use href="#dcg-star" x="79" y="141"/>
+          <use href="#dcg-star" x="586" y="94"/><use href="#dcg-star" x="10" y="506"/>
+          <use href="#dcg-star" x="537" y="453"/><use href="#dcg-star" x="300" y="582"/>
+        </g>
+      </svg>
+      <div class="tcg-awaiting__floor"></div>
+      <div class="tcg-awaiting__deck">
+        <img class="tcg-awaiting__left" src="assets/dcg-dos.webp" width="962" height="1635" loading="lazy" alt="">
+        <img class="tcg-awaiting__right" src="assets/dcg-dos.webp" width="962" height="1635" loading="lazy" alt="">
+        <div class="tcg-awaiting__front"><img src="assets/dcg-dos.webp" width="962" height="1635" loading="lazy" alt=""></div>
       </div>
-      <div class="tcg-awaiting__floor" aria-hidden="true"></div>
-      <div class="tcg-awaiting__dust tcg-awaiting__dust--front" aria-hidden="true"></div>
     </div>
-
-    <div class="tcg-awaiting__edge" aria-hidden="true"></div>
-  </div>
-
-  <div class="tcg-awaiting__after">
-    <div><span class="tcg-awaiting__after-mark" aria-hidden="true">✧</span><strong>Un nouveau chapitre se dessine.</strong><span> Encore un peu de mystère avant l'ouverture.</span></div>
-    <span class="tcg-awaiting__after-label">PROJET EN COURS DE CRÉATION</span>
   </div>
 </section>
 
