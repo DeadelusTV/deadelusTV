@@ -9,7 +9,7 @@
 <title>DeadelusTV — Le repaire de la communauté</title>
 <link rel="icon" href="assets/logo-chaine.png" type="image/png">
 <link rel="stylesheet" href="assets/styles.css">
-<link rel="stylesheet" href="assets/site-auth.css">
+<link rel="stylesheet" href="assets/site-auth.css?rev=sortie-locale-1">
 <link rel="stylesheet" href="assets/legal.css">
 <link rel="stylesheet" href="modules/phasmophobia/style.css">
 <link rel="stylesheet" href="modules/phasmophobia/news.css?v=20261101-discord1">
@@ -18,7 +18,7 @@
 <script src="modules/phasmophobia/module.js" defer></script>
 <script src="modules/phasmophobia/journal-bridge.js?v=20261115.2" defer></script>
 <script src="modules/phasmophobia/news.js?v=supabase-vps-1" defer></script>
-<script src="assets/site-auth.js?rev=supabase-vps-1" defer></script>
+<script src="assets/site-auth.js?rev=sortie-locale-1" defer></script>
 <script src="modules/phasmophobia/news-access.js?rev=site-profil-02-20261202-1" defer></script>
 <link rel="stylesheet" href="assets/local-fonts.css">
 <link rel="stylesheet" href="assets/twitch-neon.css">
@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="modules/pavillon-noir/style.css">
 <script src="modules/pavillon-noir/module.js" defer></script>
 <link rel="stylesheet" href="modules/crewmongus/style.css">
-<script src="modules/crewmongus/module.js?rev=supabase-vps-1" defer></script>
+<script src="modules/crewmongus/module.js?rev=sortie-locale-1" defer></script>
 <script src="assets/consent.js" defer></script>
 <script src="assets/external-embeds.js" defer></script>
 <script src="assets/twitch-floating.js?v=20261028-inline2" defer></script>
@@ -70,13 +70,14 @@
       <p class="site-account-title">Mon compte</p>
       <p class="site-account-status" id="site-account-status" aria-live="polite">Non connecté</p>
       <a id="site-account-news-link" class="site-account-link"
-         href="modules/phasmophobia/editor-private.html?v=supabase-vps-1" hidden>Gérer les actualités Phasmo</a>
+         href="modules/phasmophobia/editor-private.html?v=sortie-locale-1" hidden>Gérer les actualités Phasmo</a>
       <a id="site-account-journal-link" class="site-account-link"
          href="modules/phasmophobia/journal-editor.html?v=supabase-vps-1" hidden>Gérer le carnet</a>
       <a id="site-account-crew-link" class="site-account-link"
          href="#crewmongus/admin" hidden>Gestion Crew’mong Us</a>
       <button id="site-account-signin" class="site-account-action" type="button">Connexion Twitch</button>
-      <button id="site-account-signout" class="site-account-action" type="button" hidden>Se déconnecter</button>
+      <button id="site-account-signout" class="site-account-action" type="button" hidden>Déconnecter cette session</button>
+      <button id="site-account-signout-all" class="site-account-action" type="button" hidden>Déconnecter partout</button>
       <p id="site-account-note" class="site-account-note" role="status" hidden></p>
     </div>
   </div>
@@ -261,7 +262,7 @@
      </div>
      <div class="phasma-news-editor-access" id="phasma-news-editor-access" hidden>
        <a class="btn btn-outline" id="phasma-news-editor-link"
-          href="modules/phasmophobia/editor-private.html?v=supabase-vps-1" hidden>Gérer les actualités</a>
+          href="modules/phasmophobia/editor-private.html?v=sortie-locale-1" hidden>Gérer les actualités</a>
      </div>
      <div id="phasma-news-feed" class="phasma-news-feed" hidden aria-label="Futures actualités traduites"></div>
     </div>

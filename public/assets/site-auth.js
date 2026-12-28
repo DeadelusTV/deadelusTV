@@ -9,6 +9,7 @@
   const menu = document.getElementById('site-account-menu');
   const signin = document.getElementById('site-account-signin');
   const signout = document.getElementById('site-account-signout');
+  const signoutAll = document.getElementById('site-account-signout-all');
   const status = document.getElementById('site-account-status');
   const note = document.getElementById('site-account-note');
   const newsLink = document.getElementById('site-account-news-link');
@@ -85,13 +86,14 @@
       timer = setTimeout(() => reject(new Error('verification_timeout')), Math.max(0, timeout));
     })]).finally(() => clearTimeout(timer));
   }
-  async function getCrewAccess({action='status', legacyToken=null, force=false}={}) {
+  async function getCrewAccess({action='status', legacyToken=null, force=false, expectedSession=null}={}) {
     if(signingOut && action!=='revoke')return {role:null};
     const startGeneration = authGeneration;
     const auth = await getClient();
     const {data,error} = await auth.auth.getSession();
     if(error)throw error;
     if(startGeneration!==authGeneration)throw new Error('session_changed');
+    if(expectedSession && sessionScope(data?.session)!==expectedSession)throw new Error('session_changed');
     const session=captureSession('READ', data?.session);
     if(!session)return {role:null};
     if(signingOut && action!=='revoke')return {role:null};
@@ -146,6 +148,7 @@
     status.textContent = 'Non connecté';
     signin.hidden = false;
     signout.hidden = true;
+    if (signoutAll) signoutAll.hidden = true;
     newsLink.hidden = true;
     journalLink.hidden = true;
     crewLink.hidden = true;
@@ -378,6 +381,7 @@
       status.textContent = username ? 'Connecté · ' + username : 'Compte Twitch connecté';
       signin.hidden = true;
       signout.hidden = false;
+      if (signoutAll) signoutAll.hidden = false;
       toggle.title = 'Compte · connecté';
       if (!display || display.scope !== sessionKey)
         display = {scope:sessionKey, userId:user.id, news:false, journal:false, crew:null, validUntil:{}, crewNeedsRefresh:false};
@@ -438,15 +442,25 @@
       signin.disabled = false;
     }
   }
-  async function signOut() {
+  async function signOut(scope = 'local') {
+    if (signingOut) return;
+    const everywhere = scope === 'global', expectedSession = sessionKey;
+    if (everywhere && (!expectedSession || !lastIdentity)) return;
+    if (everywhere && !window.confirm('Déconnecter ce compte du site, du portail et du jeu sur tous les navigateurs et appareils ?')) return;
     signout.disabled = true;
+    if (signoutAll) signoutAll.disabled = true;
     signingOut = true;
     invalidateSession();
     showNote('');
     try {
       const auth = await getClient();
-      try { await getCrewAccess({action:'revoke'}); } catch { /* Bail Crew borné à 5 minutes. */ }
-      const { error } = await auth.auth.signOut();
+      try { await getCrewAccess({action:'revoke',expectedSession}); } catch { /* Bail Crew borné à 5 minutes. */ }
+      // Un autre onglet a pu changer de compte pendant la révocation Crew.
+      if (expectedSession) {
+        const latest = await auth.auth.getSession();
+        if (latest.error || sessionScope(latest.data?.session) !== expectedSession) throw Error('session_changed');
+      }
+      const { error } = await auth.auth.signOut({scope: everywhere ? 'global' : 'local'});
       invalidateSession();
       if (error) throw error;
       setAnonymous();
@@ -457,6 +471,7 @@
       showNote('Déconnexion impossible. Réessaie.');
     } finally {
       signingOut=false;signout.disabled = false;
+      if (signoutAll) signoutAll.disabled = false;
     }
   }
 
@@ -485,7 +500,8 @@
   });
   crewLink.addEventListener('click', () => setOpen(false));
   signin.addEventListener('click', signIn);
-  signout.addEventListener('click', signOut);
+  signout.addEventListener('click', () => void signOut());
+  signoutAll?.addEventListener('click', () => void signOut('global'));
   document.addEventListener('click', event => {
     if (!root.contains(event.target)) setOpen(false);
   });
