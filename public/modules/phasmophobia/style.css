@@ -14,7 +14,7 @@
   overflow: hidden;
 }
 
-/* Illustration à droite, marges de fondu prévues dès la création. */
+/* Le masque ne touche qu’à l’illustration et laisse le ciel visible en bordure. */
 #page-phasmophobia .phasma-hero::before {
   content: '';
   position: absolute;
@@ -25,20 +25,16 @@
   right: -4%;
   background: url('../../assets/phasmo-bandeau.webp') 52% center / cover no-repeat;
   opacity: .93;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 19%, #000 86%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 19%, #000 86%, transparent 100%);
-  pointer-events: none;
-}
-
-/* Fondus adaptables en CSS, sans rogner ni modifier l'image d'origine. */
-#page-phasmophobia .phasma-hero::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 0 -4% 0 25%;
-  background:
-    linear-gradient(to bottom, #101112 0%, transparent 22%, transparent 69%, #101112 100%),
-    linear-gradient(to right, #101112 0%, #101112c7 9%, transparent 58%);
+  /* L’image dépasse à droite. Seuls 71 des 75 % de largeur sont visibles. */
+  --phasma-edge: calc(100% * 71 / 75);
+  --phasma-mask-x: linear-gradient(to right,
+    transparent, #000 17%, #000 calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
+  --phasma-mask: var(--phasma-mask-x),
+    linear-gradient(to bottom, transparent 1%, #000 10%, #000 87%, transparent 99%);
+  -webkit-mask-image: var(--phasma-mask);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--phasma-mask);
+  mask-composite: intersect;
   pointer-events: none;
 }
 
@@ -68,6 +64,15 @@
   text-shadow: 0 2px 16px #101112;
 }
 
+/* Sur tablette, le texte recouvre une partie de la pièce. */
+@media (max-width: 1100px) {
+  #page-phasmophobia .phasma-hero::before {
+    --phasma-mask-x: linear-gradient(to right,
+      transparent, rgb(0 0 0 / 24%) 22%, #000 43%,
+      #000 calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
+  }
+}
+
 @media (max-width: 760px) {
   #page-phasmophobia .phasma-hero {
     min-height: 330px;
@@ -78,14 +83,10 @@
     right: -42%;
     background-position: 55% center;
     opacity: .65;
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 34%, #000 89%, transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0%, #000 34%, #000 89%, transparent 100%);
-  }
-  #page-phasmophobia .phasma-hero::after {
-    inset: 0 -10%;
-    background:
-      linear-gradient(to bottom, #101112 0%, #10111222 23%, #10111222 55%, #101112 100%),
-      linear-gradient(to right, #101112 0%, #101112f0 20%, #101112a3 60%, #10111244 100%);
+    --phasma-edge: calc(100% * 94 / 136);
+    --phasma-mask-x: linear-gradient(to right,
+      transparent, rgb(0 0 0 / 18%) 28%,
+      rgb(0 0 0 / 65%) calc(var(--phasma-edge) - 6%), transparent var(--phasma-edge));
   }
   #page-phasmophobia .phasma-hero h1 {
     font-size: clamp(34px, 9vw, 46px);
