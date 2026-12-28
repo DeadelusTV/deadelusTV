@@ -117,17 +117,30 @@ test('a saved opt-out takes precedence over the checked default when reopening t
   assert.deepEqual(calls,[{action:'state',afterApproval:true}])
  }finally{s.close()}
 })
-test('both constellation views keep the greeting and account navigation without a second account title',async()=>{
+test('both constellation views keep the tabs directly below ESPACE PERSONNEL during and after sign-in checks',async()=>{
  const s=page({hash:'#tcg/mon-compte'})
  try{
   const root=s.d.querySelector('#dcg-portal-root')
-  await until(()=>root.querySelector('[data-support-visibility]'))
-  for(const view of ['constellations','cartes']){
-   root.querySelector('a[href="#tcg/mon-compte/'+view+'"]').click()
-   await until(()=>root.querySelector('#dcg-profile-root')&&root.querySelector('.portal-profile-views [aria-current]')?.hash==='#tcg/mon-compte/'+view)
+  const checkHeader=()=>{
    assert.equal(root.querySelectorAll('h1').length,1)
-   assert.equal(root.querySelector('#tcg-title.portal-account-heading').textContent,'ESPACE PERSONNEL')
-   assert.match(root.textContent,/Bienvenue Compte fictif\./)
+   const heading=root.querySelector('#tcg-title.portal-account-heading')
+   assert.equal(heading.textContent,'ESPACE PERSONNEL')
+   assert.ok(heading.nextElementSibling.matches('.portal-profile-tabs'))
+   assert.doesNotMatch(root.textContent,/Ton profil et tes constellations|Bienvenue /)
+  }
+  await until(()=>root.querySelector('[data-support-visibility]'))
+  checkHeader()
+  const getUser=s.raw.auth.getUser
+  for(const view of ['constellations','cartes']){
+   let resume
+   const pending=new Promise(resolve=>{resume=resolve})
+   s.raw.auth.getUser=async()=>{await pending;return getUser()}
+   root.querySelector('a[href="#tcg/mon-compte/'+view+'"]').click()
+   await until(()=>root.querySelector('.portal-availability')&&root.querySelector('.portal-profile-views [aria-current]')?.hash==='#tcg/mon-compte/'+view)
+   checkHeader()
+   resume()
+   await until(()=>root.querySelector('#dcg-profile-root'))
+   checkHeader()
    assert.equal(root.querySelector('.dcg-portal-nav a[href="#tcg/mon-compte"]').textContent,'Mon compte')
    assert.equal(root.querySelectorAll('.portal-profile-tabs a').length,2)
    assert.equal(root.querySelectorAll('.portal-profile-views a').length,2)
@@ -1230,7 +1243,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'dcg-constellations-titre-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'dcg-constellations-entete-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
