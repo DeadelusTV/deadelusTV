@@ -81,7 +81,7 @@ test('support display is read only on demand and a stale or unconfirmed update i
   panel.open=true
   await until(()=>!box.disabled)
   assert.equal(box.checked,true)
-  assert.match(panel.textContent,/cochée par défaut/)
+  assert.doesNotMatch(panel.textContent,/cochée par défaut|Décoche-la pour masquer/)
   box.click()
   await until(()=>!box.disabled)
   assert.equal(box.checked,false)
@@ -529,7 +529,7 @@ test('profile shows five statistics and reuses the latest Pass streak for this a
   assert.deepEqual(values('strong'),['12','120','4','5','27']);
   assert.deepEqual(values('p'),['Nombre de Hits : 2','Alkahests obtenus par dissolution : 65','Nombre de cartes différentes : 29','Nombre d’Exclusives : 0','Record : 42']);
   const stats=s.d.querySelector('[data-portal-stats]');
-  assert.match(stats.textContent,/depuis le/);
+  assert.doesNotMatch(stats.textContent,/Une carte différente correspond|Suivi des crédits et ouvertures|depuis le/);
   assert.doesNotMatch(stats.textContent,/Moyenne par jour/);
   assert.equal(s.calls.filter(c=>c.name==='tcg_portal_stats').length,1);
   onStreak(ids.onlyA,{current:100,best:200});
@@ -1125,6 +1125,9 @@ test('rules display the rewritten FAQ and open the existing support and search d
   assert.equal(faq.querySelector('small').textContent,'Bientôt, les collections uniques, les combats et bien d’autres nouveautés.');
   assert.match(pass,/commun à tous tes DCG éligibles/);
   assert.match(pass,/2 h, heure de Paris/);
+  assert.match(pass,/accueil du portail DCG.*losange du jour/);
+  assert.match(pass,/fin du cycle.*automatiquement.*réservées/);
+  assert.doesNotMatch(pass,/Mon compte/);
   assert.match(pass,/du jour 1 au jour 10/);
   assert.match(pass,/1 € par mois/);
   assert.match(pass,/pas besoin de rejoindre le DCG de DeadelusTV/);
@@ -1170,14 +1173,15 @@ test('rules display the rewritten FAQ and open the existing support and search d
   assert.equal(s.w.location.hash, '#tcg/regles');
  } finally { s.close(); }
 });
-test('FAQ links open the detailed Pass and common collections in the same tab without joining or buying',async()=>{
+test('FAQ links open the home Pass and common collections in the same tab without joining or buying',async()=>{
  for(const user of [null,ids.shared]){
   for(const [label,hash,selector] of [
-   ['Connexion Pass','#tcg/mon-compte','#daily-pass-root'],
+   ['Connexion Pass','#tcg','#daily-pass-root'],
    ['Collections communes','#tcg/collections-communes','[data-common-root] .portal-heading']
   ]){
    const s=page({hash:'#tcg/regles',user});
    try{
+    await until(()=>s.d.querySelector('.portal-faq [data-common-link]:not([hidden])'));
     const link=[...s.d.querySelectorAll('.portal-faq details a')].find(a=>a.textContent===label);
     assert.ok(link,label);
     assert.equal(link.getAttribute('href'),hash);
@@ -1185,7 +1189,7 @@ test('FAQ links open the detailed Pass and common collections in the same tab wi
     link.closest('details').open=true;
     link.click();
     await until(()=>s.w.location.hash===hash&&s.d.querySelector(selector));
-    if(label==='Connexion Pass')assert.equal(s.passes.at(-1).opts.view,'details');
+    if(label==='Connexion Pass')assert.equal(s.passes.at(-1).opts.view,'progress');
     assert.equal(s.signed+s.frames.length+s.navigations.length,0);
     assert.ok(!s.calls.some(c=>['join','purchase'].includes(c.args?.p_action)||c.name.includes('join')));
    }finally{s.close();}
@@ -1243,12 +1247,13 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'finitions-dcg-04',common:'finitions-dcg-04','portal-live':'live-focus-1',portal:'dcg-constellations-entete-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'finitions-dcg-04','portal-client':'finitions-dcg-04','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-1',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'dcg-galerie-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
  assert.match(html,/modules\/dcg\/portal\.css\?rev=dcg-mobile-04/);
+ assert.match(html,/modules\/dcg\/profile\.css\?rev=dcg-galerie-1/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });

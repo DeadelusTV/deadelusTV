@@ -1,6 +1,44 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict');const{page,ids,codes,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 const formSubmit=(s,f)=>f.dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));
 
+test('only a published catalogue reveals common links, without consulting private wallets',async()=>{
+ for(const scenario of ['empty','published','offline']){
+  let finish
+  const s=page({hash:'#tcg/regles',user:null,rpc:(n,a,normal)=>n==='tcg_common_catalogue'
+   ?new Promise(resolve=>{finish=()=>resolve(scenario==='published'?normal(n,a):scenario==='empty'?{data:[]}:{error:Error('offline')})})
+   :normal(n,a)})
+  try{
+   await until(()=>finish)
+   const visible=()=>s.d.querySelectorAll('[data-common-link]:not([hidden])').length
+   assert.equal(visible(),0)
+   finish();await tick()
+   assert.equal(visible(),scenario==='published'?2:0)
+   assert.equal(s.d.querySelector('[data-common-placeholder]').hidden,scenario==='published')
+   assert.ok(!s.calls.some(c=>c.name==='tcg_common'||c.args?.p_rpc==='tcg_my_dust'))
+   assert.equal(s.d.querySelector('.dcg-portal-nav [aria-current]').textContent,'Règles du jeu')
+  }finally{s.close()}
+ }
+})
+test('an empty catalogue hides the profile shortcut while saved direct links still work',async()=>{
+ let published=false
+ const s=page({hash:'#tcg/mon-compte/constellations',rpc:(n,a,normal)=>n==='tcg_common_catalogue'&&!published?{data:[]}:normal(n,a)})
+ try{
+  await until(()=>s.d.querySelector('.portal-account-space'))
+  await tick()
+  assert.equal(s.d.querySelectorAll('[data-common-link]:not([hidden])').length,0)
+  assert.equal(s.calls.filter(c=>c.name==='tcg_common_catalogue').length,1)
+  await s.go('#tcg/collections-communes')
+  await until(()=>s.d.querySelector('[data-common-root] .portal-heading'))
+  assert.equal(s.d.querySelector('.dcg-portal-nav [data-common-link]').hidden,true)
+  published=true
+  await s.go('#tcg')
+  assert.doesNotMatch(s.d.querySelector('#dcg-annuaire').textContent,/Retrouve les communautés où tu joues/)
+  await s.go('#tcg/collections-communes')
+  await until(()=>s.d.querySelector('[data-common-purchase]'))
+  assert.equal(s.d.querySelector('.dcg-portal-nav [data-common-link]').hidden,false)
+ }finally{s.close()}
+})
+
 test('empty, not launched and failed common wallets never leave an empty selector or a loading message',async()=>{
  for(const scenario of ['empty','preparation','error']){
   const s=page({hash:'#tcg/collections-communes',memberships:scenario==='empty'?[]:[{dcg_id:ids.a,display_name:'Test',broadcaster_id:'123',launched:false}],

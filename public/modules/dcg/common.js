@@ -7,6 +7,33 @@
  let loadFailed=false,searchRun=0;
  let host=null,serial=0,owner=null,state=null,offers=[],spaces=[],operation=null,error='',partners=[];
  const valid=(run,id)=>host?.isConnected&&run===serial&&owner===id;
+ // Seul le catalogue public est partagé. Soldes, achats et cartes restent liés au compte.
+ let published=[],expires=0,catalogueRequest=null;
+ async function catalogue(client){
+  if(catalogueRequest)return catalogueRequest;
+  // Réutiliser la lecture pour les liens seulement. L’ouverture de la boutique relit les offres.
+  if(!client&&Date.now()<expires)return published;
+  catalogueRequest=(async()=>{
+   const source=client||await window.DCGPortal.client();
+   const r=await source.raw.rpc('tcg_common_catalogue');
+   if(r.error||!Array.isArray(r.data))throw r.error||Error('Catalogue invalide');
+   published=r.data;
+   expires=Date.now()+60000;
+   return published;
+  })();
+  try{return await catalogueRequest;}finally{catalogueRequest=null;}
+ }
+ function showLinks(links,available){
+  for(const node of links)node.hidden=node.hasAttribute('data-common-link')?!available:available;
+ }
+ async function updateLinks(root){
+  const links=root.querySelectorAll('[data-common-link],[data-common-placeholder]');
+  if(!links.length)return;
+  try{showLinks(links,(await catalogue()).length>0);}
+  catch{showLinks(links,false);}
+ }
+ const backUrl=id=>published.find(o=>o.id===id)?.back_url;
+
  const pendingKey=action=>'dcg:common-request:'+owner+':'+action;
  function pending(action){try{return JSON.parse(sessionStorage.getItem(pendingKey(action)));}catch{return null;}}
  function card(c){return '<tcg-card model-id="'+esc(c.model_id)+'" family="common" name="'+esc(c.name)+'" collection="'+esc(c.collection)+'" rarity="'+esc(ranks[c.rarity_level])+'" finish="normal" stars="'+esc(c.star_count||0)+'" first="false" stats="false" '+(/^https:\/\//.test(c.image_url||'')?'image="'+esc(c.image_url)+'"':'placeholder="viewer"')+'></tcg-card>';}
@@ -59,7 +86,9 @@
  async function load(){
   const run=++serial;loadFailed=false;partners=[];searchRun++;try{
    const c=await window.DCGPortal.client(),u=await c.auth.getUser();if(run!==serial||!host?.isConnected)return;if(u.error&&u.error.name!=='AuthSessionMissingError')throw u.error;owner=u.data?.user?.id||null;const id=owner;
-   const r=await c.raw.rpc('tcg_common_catalogue');if(!valid(run,id))return;if(r.error||!Array.isArray(r.data))throw r.error||Error('Catalogue invalide');offers=r.data;
+   const list=await catalogue(c);if(!valid(run,id))return;offers=list;
+   const portal=host.closest('#dcg-portal-root');
+   if(portal)showLinks(portal.querySelectorAll('[data-common-link]'),offers.length>0);
    state=null;spaces=[];
    if(owner){
     const results=await Promise.allSettled([c.common('state'),c.memberships()]);if(!valid(run,id))return;
@@ -139,5 +168,5 @@
  function unmount(){serial++;operation=null;if(host){host.removeEventListener('submit',submit);host.removeEventListener('click',click);host.removeEventListener('change',change);host.removeEventListener('input',input);}host=null;state=null;owner=null;partners=[];}
  function mount(node){unmount();host=node;if(!node)return;error='';host.innerHTML='<p role="status">Lecture des collections communes…</p>';host.addEventListener('submit',submit);host.addEventListener('click',click);host.addEventListener('change',change);host.addEventListener('input',input);void load();}
  window.addEventListener('deadelustv:auth-change',()=>{if(host){state=null;offers=[];spaces=[];owner=null;partners=[];operation=null;host.replaceChildren();void load();}});
- window.DCGCommon=Object.freeze({mount,unmount});
+ window.DCGCommon=Object.freeze({mount,unmount,updateLinks,backUrl});
 })();
