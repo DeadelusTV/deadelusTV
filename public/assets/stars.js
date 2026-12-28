@@ -32,7 +32,7 @@
     }
   }
   function twinkle() {
-    if (active.size >= 5) return;
+    if (active.size >= 6) return;
     const free = [...visible.keys()].filter(point => !active.has(point));
     if (!free.length) return;
     const point = free[Math.floor(Math.random() * free.length)];
@@ -43,7 +43,7 @@
     star.style.left = x + 'px';
     star.style.top = y + 'px';
     sky.append(star);
-    const level = (22 - 5) / 60; // Éclat discret, vitesse lente.
+    const level = (48 - 5) / 60; // Éclat franc, vitesse lente.
     const peak = (.38 + level * .62) * random(.87, 1);
     const size = (1.1 + level * .85) * random(.91, 1.09);
     const animation = star.animate([

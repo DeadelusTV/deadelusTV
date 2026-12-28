@@ -1,6 +1,6 @@
 ## Fond étoilé V6 du site, du portail et du jeu — 28 décembre 2026
 
-**Aperçu local validé par Yekelle le 28 décembre 2026. Publication autorisée sur TEST uniquement.** Le site DeadelusTV, le portail et le jeu partagent le ciel du DCG. Les scintillements sont alignés sur l’image de 1 650 × 1 000 px. La V6 en affiche jusqu’à cinq en même temps. La première comète passe après cinq secondes, puis les suivantes à intervalles de 20 à 40 secondes. Le ciel reste fixe si le navigateur demande de réduire les animations.
+**Réglage « Franc » validé par Yekelle le 28 décembre 2026 pour TEST uniquement.** Après la première publication de la V6 (éclat 22, cinq étoiles maximum), Yekelle a retenu un éclat de 48 et jusqu’à six scintillements simultanés sur le site, le portail et le jeu. Les scintillements restent alignés sur l’image de 1 650 × 1 000 px. La première comète passe après cinq secondes, puis les suivantes à intervalles de 20 à 40 secondes. Le ciel reste fixe si le navigateur demande de réduire les animations.
 
 La comparaison hors ligne couvre huit pages sur ordinateur et mobile avec des données fictives. Les 322 tests du portail et les 128 tests ciblés du jeu passent en local, ainsi que 69 contrôles supplémentaires de la boutique et des fenêtres du jeu. L’intégration du fond conserve les fichiers de la boutique et leurs références dans la page.
 
