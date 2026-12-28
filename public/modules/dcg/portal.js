@@ -224,7 +224,8 @@
       <details>
         <summary>Les drops manuels</summary>
         <p>Un drop manuel est une distribution de boosters déclenchée par le streamer pendant son live. Pour en profiter, tu dois avoir rejoint son DCG, avoir accès au jeu, suivre sa chaîne et être présent dans le chat.</p>
-        <p>Le nombre de drops par live et le délai entre deux distributions dépendent des réglages du DCG.</p>
+        <p>Les admins fixent dans les réglages du DCG le délai entre deux drops et un même plafond de distributions par jour et par live. Dès que l’une des deux limites est atteinte, le streamer doit attendre avant de relancer un drop.</p>
+        <p>Le compteur du jour repart à zéro à 2 h, heure de Paris. Si le live continue, il garde son propre compteur. Si le streamer relance un live dans la même journée, les drops déjà distribués comptent toujours pour cette journée.</p>
         <p>Seul un abonnement Twitch à la chaîne qui distribue le drop te donne droit au multiplicateur Sub prévu par ce DCG. Le soutien via PayPal ne double pas les drops.</p>
       </details>
       <details>
