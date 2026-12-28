@@ -1,0 +1,37 @@
+/* Ciel DeadelusTV V6 — fond fixe, sans voile ni commandes de démonstration. */
+body:has(> #deadelustv-stars) { isolation: isolate; }
+#deadelustv-stars {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background: #050509 url("espace-profond.webp") center / cover no-repeat;
+}
+#deadelustv-stars .sky-spark{
+  position:absolute;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;
+  border-radius:50%;background:#fffdf2;opacity:0;pointer-events:none;
+  transform:scale(.65);transform-origin:center;
+  will-change:opacity,transform;
+}
+#deadelustv-stars .sky-spark::before{
+  content:"";position:absolute;left:50%;top:50%;
+  width:25px;height:25px;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,rgba(255,249,225,.73) 0%,rgba(255,229,169,.35) 19%,rgba(255,216,152,.13) 40%,transparent 70%);
+}
+#deadelustv-stars .sky-spark::after{
+  content:"";position:absolute;left:50%;top:50%;
+  width:15px;height:15px;transform:translate(-50%,-50%);
+  background:
+    linear-gradient(90deg,transparent,rgba(255,248,224,.13) 29%,rgba(255,250,232,.84) 49%,rgba(255,248,224,.13) 71%,transparent) center/100% 1px no-repeat,
+    linear-gradient(transparent,rgba(255,248,224,.13) 29%,rgba(255,250,232,.84) 49%,rgba(255,248,224,.13) 71%,transparent) center/1px 100% no-repeat;
+}
+#deadelustv-stars .sky-comet{position:absolute;left:0;top:0;width:130px;height:1px;opacity:0;transform-origin:right center;will-change:transform,opacity;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(239,242,255,.04) 22%,rgba(252,243,218,.13) 68%,rgba(255,250,235,.62) 100%);}
+#deadelustv-stars .sky-comet::after{content:"";position:absolute;right:-1px;top:-.65px;width:2px;height:2px;border-radius:50%;background:#fff9ed;box-shadow:0 0 3px rgba(255,240,204,.4)}
+@media (prefers-reduced-motion: reduce) {
+  #deadelustv-stars > * { display: none; }
+}
+@media print {
+  #deadelustv-stars { display: none; }
+}
