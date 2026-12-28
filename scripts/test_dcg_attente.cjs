@@ -26,13 +26,14 @@ async function preview(t, state = base, host = 'deadelustv.pages.dev') {
   };
   runInNewContext(read('assets/dcg-attente.js'),{
     document,window,AbortController,performance:{now:()=>now},setTimeout,clearTimeout:key=>timers.delete(key),
-    matchMedia:()=>({matches:false,addEventListener(){}}),fetch,location:{hostname:host,replace:url=>redirects.push(url)}
+    fetch,location:{hostname:host,replace:url=>redirects.push(url)}
   });
   await turn();
   return {get:q=>document.querySelector(q),advance,calls,redirects,window,send:row=>{response=row;}};
 }
 test('Aucune session ni initialisation du jeu, même sans date',async t=>{
   const f=await preview(t);
+  assert.equal(f.get('#motion'),null);
   assert.equal(f.get('#countdown').hidden,true);
   assert.equal(f.get('#twitch').href,'https://www.twitch.tv/deadelustv');
   assert.equal(f.get('script[src*="modules/dcg"],iframe'),null);

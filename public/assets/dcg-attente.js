@@ -10,20 +10,6 @@
     timeZone:'Europe/Paris', weekday:'long', day:'numeric', month:'long', year:'numeric',
     hour:'2-digit', minute:'2-digit'
   });
-  const motion = byId('motion');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function updateMotion() {
-    motion.hidden = reduced.matches;
-    const label = document.body.classList.contains('paused') ? 'Reprendre les animations' : 'Suspendre les animations';
-    motion.title = label;
-    motion.setAttribute('aria-label', label);
-  }
-  motion.addEventListener('click', () => {
-    document.body.classList.toggle('paused');
-    updateMotion();
-  });
-  reduced.addEventListener('change', updateMotion);
-  updateMotion();
 
   const channel = window.DEADELUSTV_CONFIG?.twitch;
   if (channel) byId('twitch').href = channel;
