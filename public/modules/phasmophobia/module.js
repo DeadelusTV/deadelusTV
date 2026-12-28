@@ -1,7 +1,13 @@
 'use strict';
 /* Galerie Phasmophobia : aucune clé API côté navigateur. Données JSON produites
    par un workflow GitHub. Le visiteur ne contacte jamais l'API Google. */
-(() => {
+(function startShorts() {
+  const page = document.getElementById('page-phasmophobia');
+  if (!page) return;
+  if (page.hidden) {
+    page.addEventListener('deadelustv:phasmophobia', startShorts, { once: true });
+    return;
+  }
   const track = document.querySelector('#page-phasmophobia .phasma-shorts-track');
   const status = document.getElementById('phasma-shorts-status');
   const prev = document.querySelector('[data-phasma-shorts-prev]');
@@ -109,9 +115,9 @@
       imageWrap.className = 'phasma-short-placeholder';
       const image = document.createElement('img');
       image.className = 'phasma-short-thumb';
-      image.src = video.thumbnail;
       image.alt = '';
       image.loading = 'lazy';
+      image.src = video.thumbnail;
       image.decoding = 'async';
       imageWrap.appendChild(image);
 
@@ -164,7 +170,9 @@
       if (!data || data.schemaVersion !== 1 || !Array.isArray(data.videos)) {
         throw new Error('Format JSON inattendu');
       }
-      render(data.videos);
+      // Une réponse lente peut arriver après le départ vers un autre univers.
+      if (page.hidden) page.addEventListener('deadelustv:phasmophobia', () => render(data.videos), { once: true });
+      else render(data.videos);
     })
     .catch(() => {
       // Sur erreur YouTube, garder le lien permanent vers la playlist.

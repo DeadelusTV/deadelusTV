@@ -155,6 +155,23 @@ test('Pages relaie le statut Twitch et distingue une panne du mode hors ligne', 
   assert.equal(options.redirect, 'manual');
 });
 
+test('le bandeau hors ligne attend la première visite de l’accueil, même sur mobile', () => {
+  const env = makeEnv({live:false});
+  const home = {hidden:true};
+  env.root.closest = () => home;
+  env.root.clientWidth = 340;
+  env.run('twitch-player.js');
+  const sync = () => env.window.DEADELUSTV_TWITCH.sync(env.root, {twitch:'https://www.twitch.tv/deadelustv'});
+  sync();
+  const image = find(env.root, node => node.className === 'twitch-offline-image');
+  assert.ok(image);
+  assert.equal(image.src, undefined);
+  home.hidden = false;
+  sync();
+  assert.equal(image.src, 'assets/twitch-offline.jpg');
+  assert.deepEqual(env.requests, []);
+});
+
 test('hors ligne : aucun SDK Twitch même avec accord',async()=>{
   const env=makeEnv({live:false});
   env.window.DEADELUSTV_CONSENT={hasTwitchConsent:()=>true};

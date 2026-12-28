@@ -665,6 +665,59 @@ test('Mes DCG tilts only the hovered community and keeps the selected booster ro
   }
 });
 
+test('a DCG entry skips home artwork until the router has taken over', async () => {
+  for (const hash of ['#tcg', '#tcg/mon-compte', '#accueil', '#tcg-autre']) {
+    const s = page({hash, user: null});
+    try {
+      const {documentElement: root} = s.d;
+      assert.equal(root.hasAttribute('data-dcg-entry'), hash === '#tcg' || hash.startsWith('#tcg/'));
+      await tick();
+      assert.equal(root.hasAttribute('data-dcg-entry'), false);
+      assert.equal(s.d.getElementById('page-accueil').hidden, hash === '#tcg' || hash.startsWith('#tcg/'));
+      await s.go('#accueil');
+      assert.equal(s.d.querySelector('[data-community-banner="accueil"]').hidden, false);
+    } finally { s.close(); }
+  }
+});
+
+test('Phasmophobia waits for its first visit and keeps late galleries off the DCG', async () => {
+  const s = page({hash: '#tcg', user: null});
+  try {
+    const {w, d} = s, requests = [];
+    let release;
+    const slow = new Promise(resolve => { release = resolve; });
+    const article = {slug:'test', title:'Actualité test', excerpt:'', blocks:[], publishedAt:'2026-01-01'};
+    const short = {id:'123456789ab', title:'Test', thumbnail:'https://i.ytimg.com/vi/123456789ab/hqdefault.jpg'};
+    w.fetch = async url => {
+      const {pathname} = new URL(url, w.location);
+      if (pathname === '/api/latest-youtube') return {ok:false};
+      requests.push(pathname);
+      await slow;
+      const payload = String(url).includes('shorts') ? {schemaVersion:1, videos:[short]}
+        : String(url).includes('phasmo_news_articles') ? [article] : {schemaVersion:1, articles:[]};
+      return {ok:true, json:async () => payload};
+    };
+    for (const file of ['module','news']) w.eval(read('public/modules/phasmophobia/'+file+'.js'));
+    await s.go('#tcg/mon-compte');
+    await s.go('#accueil');
+    assert.deepEqual(requests, []);
+    await s.go('#phasmophobia/news/test');
+    assert.deepEqual(requests.sort(), ['/data/phasmo-news.json','/data/phasmo-shorts.json','/rest/v1/phasmo_news_articles']);
+    await s.go('#tcg');
+    release();
+    await tick();
+    assert.equal(d.querySelector('.phasma-short-thumb, .phasma-news-track'), null);
+    await s.go('#phasmophobia/news/test');
+    await until(() => d.querySelector('.phasma-news-reader-title'));
+    assert.equal(d.querySelector('.phasma-news-reader-title').textContent, article.title);
+    await s.go('#phasmophobia');
+    assert.equal(d.querySelectorAll('.phasma-short-thumb').length, 1);
+    assert.equal(d.querySelectorAll('.phasma-news-track').length, 1);
+    assert.equal(requests.length, 3);
+    assert.deepEqual(s.errors, []);
+  } finally { s.close(); }
+});
+
 test('late Phasmophobia news cards follow the mouse while their carousel scrolls', async () => {
   const s = page({hash: '#phasmophobia'});
   try {
@@ -1259,7 +1312,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'navigation-03','portal-session':'verification-dcg-2','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'drops-jour-live-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'drops-jour-live-1'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -1836,7 +1889,7 @@ test('a quick tab switch keeps the live badge during focus, directory redraw and
 
 test('cold starts mask the portal before its deferred scripts, then restore each confirmed destination',async()=>{
  const html=read('public/index.html');
- assert.match(html.split('<body')[0],/<script src="modules\/dcg\/portal-entry\.js\?rev=navigation-03"><\/script>/);
+ assert.match(html.split('<body')[0],/<script src="modules\/dcg\/portal-entry\.js\?rev=images-05-1"><\/script>/);
  assert.match(read('public/modules/dcg/portal.css'),/html\[data-dcg-opening\] body\{visibility:hidden\}/);
  for(const [path,filters] of [['boosters',{}],['catalogue',{collection:ids.ownerA,possession:'owned'}],
   ['laboratoire',{tab:'skins'}],['echanges',{offre:ids.ownerB}],['marche',{enchere:ids.ownerA}],['profil',{}]]){

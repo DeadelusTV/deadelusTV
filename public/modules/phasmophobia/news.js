@@ -1,7 +1,13 @@
 'use strict';
 /* Lecture du blog Phasmophobia, uniquement publications validées du site officiel.
    Seuls les articles au statut publié apparaissent aux visiteurs. DOM sans innerHTML. */
-(() => {
+(function startNews() {
+  const page = document.getElementById('page-phasmophobia');
+  if (!page) return;
+  if (page.hidden) {
+    page.addEventListener('deadelustv:phasmophobia', startNews, { once: true });
+    return;
+  }
   const root = document.querySelector('#page-phasmophobia [data-phasma-section="news"]');
   if (!root) return;
   const intro = root.querySelector('.phasma-news-intro');
@@ -123,9 +129,9 @@
     const picture = el('span', 'phasma-news-card-picture');
     if (item.cover) {
       const img = el('img', 'phasma-news-card-image');
-      img.src = item.cover;
       img.alt = '';
       img.loading = 'lazy';
+      img.src = item.cover;
       img.decoding = 'async';
       picture.append(img);
     } else {
@@ -448,9 +454,13 @@
         if(seen.has(item.slug))return false;
         seen.add(item.slug);return true;
       }).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));
-    loaded=true;
-    if(entries.length)gallery();
-    route();
+    const show = () => {
+      loaded=true;
+      if(entries.length)gallery();
+      route();
+    };
+    if (page.hidden) page.addEventListener('deadelustv:phasmophobia', show, { once: true });
+    else show();
     if(results[0].status==='rejected')console.warn('Actualités Phasmo : publication distante indisponible.');
   });
   route();
