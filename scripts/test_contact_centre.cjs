@@ -9,8 +9,10 @@ test('Contact is in the common footer and signed-in history and administration a
  assert.match(html,/id="site-account-news-link"/);assert.match(html,/id="site-account-journal-link"/);assert.match(html,/id="site-account-crew-link"/);
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
- assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=finitions-dcg-04"/);
- assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=[^"\s]+"[^>]+data-contact-host="site"/);
+ assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=contact-communaute-1"/);
+ assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=contact-communaute-1"[^>]+data-contact-host="site"/);
+ const support=read('public/admin/access-center.html');
+ for(const ext of ['css','js'])assert.ok(support.includes('../assets/contact-centre.'+ext+'?rev=contact-communaute-1"'));
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
  assert.ok(read('public/assets/contact-centre.css').length>1000);
@@ -36,6 +38,106 @@ async function notifications(t, {user='viewer', staff=false, notice=false, count
  return {...p,root,button:p.$('site-notifications-toggle'),panel:p.$('site-notifications-panel'),
   count:root.querySelector('[data-site-count]'),find:selector=>root.querySelector(selector)};
 }
+async function contactDCG(t){
+ const p=await notifications(t),w=p.w,find=q=>w.document.querySelector(q);
+ const community={login:'orion',display_name:'Aurore',dcg_id:'31000000-0000-4000-8000-000000000001'};
+ p.handlers.site_support_communities=({user})=>({data:{actor_id:user,items:[community]}});
+ p.handlers.site_support_submit_community=()=>({data:{id:'ticket',number:25}});
+ p.handlers.site_support_submit=()=>({data:{id:'ticket',number:25}});
+ p.handlers.site_support_my_detail=()=>({data:{id:'ticket',number:25,area:'tcg',status:'new',topic:'other',conversation:{items:[],community}}});
+ find('[data-contact-open]').click();await tick();
+ const change=(name,value,event='change')=>{
+  const field=find('[data-contact-form] [name='+name+']');field.value=value;
+  field.dispatchEvent(new w.Event(event,{bubbles:true}));
+ };
+ assert.equal(find('[name=community]'),null);
+ change('area','tcg');change('topic','other');change('message','Question sur le jeu','input');
+ const field=()=>find('[name=community]');
+ const search=async term=>{change('community',term,'input');await p.advance(240);};
+ const press=(key,options={})=>field().dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...options}));
+ const submit=async()=>{find('[data-contact-form]').requestSubmit();await tick();};
+ const sends=()=>p.calls.filter(c=>c.name.startsWith('site_support_submit'));
+ return {...p,community,find,changeField:change,field,search,press,submit,sends};
+}
+test('Contact du portail · une communauté sélectionnée ne concerne que les demandes DCG',async t=>{
+ const p=await contactDCG(t);
+ await p.search('@or');
+ assert.equal(p.calls.find(c=>c.name==='site_support_communities').args.p_query,'or');
+ p.find('#contact-communities button').click();
+ assert.equal(p.field().value,'@orion');
+ await p.submit();
+ const req=p.sends()[0].args;
+ assert.equal(req.p_origin,'site');assert.equal(req.p_dcg_id,p.community.dcg_id);assert.equal(req.p_login,'orion');
+ assert.equal(req.p_expected_actor,'viewer');
+ assert.match(p.find('dialog[open]').textContent,/@orion · Aurore/);
+});
+test('Contact · une saisie libre reste invalide et son effacement autorise la demande générale',async t=>{
+ const p=await contactDCG(t);
+ await p.search('@o');
+ assert.ok(!p.calls.some(c=>c.name==='site_support_communities'));
+ await p.search('or');p.find('[role=option]').click();
+ await p.search('ori');await p.submit();
+ assert.equal(p.sends().length,0);assert.equal(p.field().validity.valid,false);
+ await p.search('');await p.submit();
+ assert.equal(p.sends().length,1);assert.equal(p.sends()[0].name,'site_support_submit');
+ assert.equal(p.sends()[0].args.p_area,'tcg');assert.ok(!('p_dcg_id' in p.sends()[0].args));
+});
+test('Contact · le passage vers Le site retire la communauté et ne perd pas le message',async t=>{
+ const p=await contactDCG(t);
+ await p.search('au');p.find('[role=option]').click();
+ p.changeField('area','site');assert.equal(p.field(),null);
+ p.changeField('area','tcg');assert.equal(p.field().value,'');
+ p.changeField('area','site');p.changeField('topic','suggestion');await p.submit();
+ assert.equal(p.sends()[0].name,'site_support_submit');
+ assert.equal(p.sends()[0].args.p_area,'site');assert.equal(p.sends()[0].args.p_message,'Question sur le jeu');
+ assert.ok(!('p_dcg_id' in p.sends()[0].args));
+});
+test('Contact · réponse tardive ignorée après une nouvelle recherche puis un changement de compte',async t=>{
+ const p=await contactDCG(t),first=deferred(),last=deferred();
+ p.handlers.site_support_communities=({args,user})=>args.p_query==='au'?first.promise:
+  args.p_query==='or'?{data:{actor_id:user,items:[p.community]}}:last.promise;
+ await p.search('au');await p.search('or');
+ first.resolve({data:{actor_id:'viewer',items:[]}});await tick();
+ assert.match(p.find('[role=option]').textContent,/@orion/);
+ await p.search('ori');p.change('nouveau');await p.advance(0);
+ last.resolve({data:{actor_id:'viewer',items:[p.community]}});await tick();
+ assert.equal(p.find('[name=area]').value,'site');assert.equal(p.field(),null);
+ assert.doesNotMatch(p.find('dialog.contact-dialog[open]').textContent,/@orion|Aurore/);
+ assert.equal(p.find('[name=message]').value,'');assert.equal(p.sends().length,0);
+});
+test('Contact · une réponse attribuée à un autre compte ne révèle aucune suggestion',async t=>{
+ const p=await contactDCG(t);
+ p.handlers.site_support_communities=()=>({data:{actor_id:'autre',items:[p.community]}});
+ await p.search('au');
+ assert.equal(p.find('[role=option]'),null);
+ assert.match(p.find('#community-feedback').textContent,/indisponible/);
+ assert.doesNotMatch(p.find('dialog.contact-dialog[open]').textContent,/@orion|Aurore/);
+ await p.search('');await p.submit();assert.equal(p.sends()[0].name,'site_support_submit');
+});
+test('Contact · Échap annule aussi une recherche en cours sans fermer la demande',async t=>{
+ const p=await contactDCG(t),wait=deferred();
+ p.handlers.site_support_communities=()=>wait.promise;
+ await p.search('au');assert.equal(p.press('Escape'),false);
+ wait.resolve({data:{actor_id:'viewer',items:[p.community]}});await tick();
+ assert.equal(p.find('[role=option]'),null);assert.ok(p.find('dialog.contact-dialog[open]'));
+ assert.doesNotMatch(p.find('#community-feedback').textContent,/Recherche…/);
+ assert.equal(p.field().value,'au');assert.equal(p.field().validity.valid,false);
+});
+test('Contact · clavier, reprise du même envoi et conservation du DCG en lisant les messages précédents',async t=>{
+ const p=await contactDCG(t);
+ p.handlers.site_support_submit_community=()=>p.sends().length===1?{error:{message:'Réponse perdue'}}:{data:{id:'ticket',number:25}};
+ p.handlers.site_support_my_detail=({args})=>({data:{id:'ticket',number:25,area:'tcg',topic:'other',status:'new',
+  conversation:args.p_before?{items:[]}:{items:[],community:p.community,next_before:8}}});
+ await p.search('or');p.press('ArrowDown');
+ assert.equal(p.field().getAttribute('aria-activedescendant'),p.find('[role=option]').id);
+ p.press('Enter',{isComposing:true});assert.equal(p.field().value,'or');
+ p.press('Enter');assert.equal(p.field().value,'@orion');assert.equal(p.sends().length,0);
+ await p.submit();assert.equal(p.field().value,'@orion');
+ await p.submit();assert.equal(p.sends().length,2);
+ assert.ok(p.sends()[0].args.p_request);assert.deepEqual(p.sends()[0].args,p.sends()[1].args);
+ p.find('[data-contact-older]').click();await tick();
+ assert.match(p.find('dialog.contact-dialog[open]').textContent,/@orion · Aurore/);
+});
 async function individual(t,options,rows){
  const p=await notifications(t,options);
  p.handlers.site_notifications=({args,user})=>{
