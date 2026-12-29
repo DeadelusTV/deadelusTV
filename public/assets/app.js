@@ -67,6 +67,15 @@ document.addEventListener('click',e=>{if(!e.target.closest('.site-header'))close
 const routeTitles={'accueil':'Le repaire de la communauté','jeux-de-role':'Pavillon Noir','crewmongus':'Crewmongus','tcg':'DCG · Deadelus Card Game','phasmophobia':'Phasmophobia','pavillon-noir':'Pavillon Noir','mentions-legales':'Mentions légales','confidentialite':'Confidentialité et cookies','conditions-utilisation':'Conditions générales d’utilisation','conditions-vente':'Conditions générales de vente','politique-cookies':'Politique de cookies'};
 const player=$('#player-shell');
 let activeRoute='accueil';
+// Le fragment porte déjà la rubrique ouverte. Le raccourci déplace uniquement le focus.
+$('a.skip[href="#main-content"]')?.addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+  const main=$('#main-content');
+  if(!main)return;
+  event.preventDefault();
+  main.focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:'instant'});
+});
 function route(focus=false){
   const requested=location.hash.slice(1)||'accueil';
   if(requested==='main-content'){ $('#main-content').focus();return; }

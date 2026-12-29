@@ -1,3 +1,13 @@
+## Navigation au clavier et liens Contact — lot 07.1 du 30 décembre 2026
+
+Comparatif local validé sur `codex/portail-07-1-navigation`, à partir de `e6398de`. Publication autorisée uniquement vers TEST via GitHub. Vérifier l’ouverture directe de « Mes demandes » sur un téléphone connecté à Twitch après le déploiement.
+
+- [Aller au contenu](../public/assets/app.js) déplace le focus sans remplacer la rubrique dans l’adresse. Contrôler les règles, la galerie et une invitation après F5 puis Précédent.
+- [Contact et Mes demandes](../public/assets/contact-centre.js) suivent Précédent et Suivant pour les adresses directes, avec ou sans barre oblique après le dièse. La croix et Échap reviennent à la rubrique précédente connue, ou à l’accueil du site si le lien a été ouvert seul. Le menu et le pied de page conservent l’adresse de la rubrique.
+- Pendant un envoi, la navigation demandée reprend à la fin de l’opération. Le brouillon reste en mémoire si la même personne ferme et rouvre la fenêtre. Une nouvelle vérification d’identité réinitialise les données privées et peut conserver le choix de l’onglet « Mes demandes ».
+
+Sur Chrome avec comptes simulés, 100 contrôles réussis sur 100 après correction, contre 24 avant, aux largeurs de 320, 390, 768 et 1 440 px. Les 395 tests locaux de la suite du site complétée par Contact et le centre d’accès passent. Ces essais n’utilisent ni connexion Twitch réelle ni envoi au support.
+
 ## Verrou du portail sur TEST
 
 Les administrateurs centraux disposent de deux réglages dans **DCG → Ouverture du portail**. **Portail TEST** pilote l’accès de tous, y compris des administrateurs, avec confirmation à la fermeture comme à la réouverture. **Aperçu de répétition** conserve sa date et son feu vert indépendants. Après ouverture de l’aperçu, le portail applique encore son propre contrôle.
