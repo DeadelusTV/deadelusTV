@@ -16,3 +16,12 @@
   .contact-dialog :is(textarea,select,input){font-size:16px}
   .contact-dialog textarea[name=message]{min-height:110px;height:clamp(110px,18dvh,155px)}
 }
+
+.contact-community{margin-bottom:18px}
+.contact-community label{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;margin-bottom:0}
+.contact-community label small,.community-feedback{color:#c1b9aa;font-weight:400;font-size:.86rem}
+.contact-community input{grid-column:1/-1}
+.community-feedback{margin-top:5px;overflow-wrap:anywhere}
+.contact-community [role=listbox]{border:1px solid #705f42;border-radius:9px;overflow:auto;max-height:12rem;margin-top:4px;padding:4px;background:#141720}
+.contact-community [role=option]{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:10px 12px;color:#f8edd9;overflow-wrap:anywhere}
+.contact-community [role=option]:hover,.contact-community [aria-selected=true]{background:#352f25;color:#ffdd95}
