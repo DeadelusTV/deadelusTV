@@ -1,6 +1,90 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 
+test('portal tab titles follow each route without restoring a redundant profile heading',async()=>{
+ const s=page()
+ try{
+  for(const [path,title] of [
+   ['','DCG — DeadelusTV'],['/regles','Les règles du jeu — DCG'],['/mon-compte','Mon compte — DCG'],
+   ['/mon-compte/constellations','Mes constellations — DCG'],['/mon-compte/cartes','Toutes mes cartes — DCG'],
+   ['/collections-communes','Collections communes — DCG']
+  ]){
+   if(path)await s.go('#tcg'+path)
+   await until(()=>s.d.title===title)
+   if(path.includes('mon-compte'))assert.equal(s.d.querySelector('#tcg-title').textContent,'ESPACE PERSONNEL')
+   if(path==='/regles'){
+    const help=s.d.querySelector('.portal-faq details:last-child')
+    assert.match(help.textContent,/Mon profil.*Soutenir le DCG.*Résilier l’abonnement/)
+    assert.equal(help.querySelector('form,button'),null)
+   }
+  }
+  await s.go('#accueil')
+  assert.match(s.d.title,/^DeadelusTV — /)
+ }finally{s.close()}
+})
+test('common heading retains its id and keyboard focus while the catalogue arrives',async()=>{
+ let release
+ const s=page({hash:'#tcg/collections-communes',rpc:(name,args,normal)=>
+  name==='tcg_common_catalogue'?new Promise(resolve=>{release=()=>resolve(normal(name,args))}):normal(name,args)})
+ try{
+  await until(()=>release)
+  const title=s.d.getElementById('tcg-title')
+  title.focus()
+  release()
+  await until(()=>s.d.querySelector('[data-common-purchase] select'))
+  assert.equal(s.d.getElementById('tcg-title'),title)
+  assert.equal(s.d.activeElement,title)
+  assert.equal(s.d.querySelectorAll('#tcg-title').length,1)
+ }finally{s.close()}
+})
+test('a late profile response keeps the selected link in the right group of tabs',async()=>{
+ let release
+ const waiting=new Promise(resolve=>{release=resolve})
+ const s=page({hash:'#tcg/mon-compte/constellations',getUser:()=>waiting})
+ try{
+  const selector='.portal-profile-views a[href="#tcg/mon-compte/cartes"]'
+  await until(()=>s.d.querySelector(selector))
+  s.d.querySelector(selector).focus()
+  release({data:{user:{id:ids.shared}},error:null})
+  await until(()=>s.d.querySelector('#dcg-profile-root h2'))
+  assert.equal(s.d.activeElement,s.d.querySelector(selector))
+ }finally{s.close()}
+})
+test('a late profile response restores the common link only after it becomes available',async()=>{
+ let release
+ const waiting=new Promise(resolve=>{release=resolve})
+ const s=page({hash:'#tcg/mon-compte',getUser:()=>waiting})
+ try{
+  const selector='.dcg-portal-nav [data-common-link]:not([hidden])'
+  await until(()=>s.d.querySelector(selector))
+  s.d.querySelector(selector).focus()
+  release({data:{user:{id:ids.shared}},error:null})
+  await until(()=>s.d.querySelector('[data-portal-stats]'))
+  await tick()
+  assert.equal(s.d.activeElement,s.d.querySelector(selector))
+ }finally{s.close()}
+})
+test('general level hint opens and dismisses without claiming or replacing an available reward',async()=>{
+ const s=page()
+ try{
+  await until(()=>s.d.querySelector('[data-xp-info]'))
+  const info=s.d.querySelector('[data-xp-info]')
+  assert.equal(info.getAttribute('aria-expanded'),'false')
+  assert.match(info.textContent,/Prochaine récompense/)
+  info.focus()
+  info.click()
+  assert.equal(info.getAttribute('aria-expanded'),'true')
+  info.dispatchEvent(new s.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+  assert.equal(info.getAttribute('aria-expanded'),'false')
+  assert.equal(s.d.activeElement,info)
+  info.click()
+  s.d.querySelector('[data-portal-search-open]').focus()
+  assert.equal(info.getAttribute('aria-expanded'),'false')
+  const claim=s.w.DCGXP.markup({total:30,level:0},{scope:'general',compact:true,showHint:true,interactive:true})
+  assert.match(claim,/data-xp-claim="general"/)
+  assert.doesNotMatch(claim,/data-xp-info/)
+ }finally{s.close()}
+})
 test('personal links distinguish preparation, pending Viewers and an already launched community',async()=>{
  for(const user of [ids.ownerA,ids.onlyA]){
   const s=page({user,memberships:[{...rows[0],owner:user===ids.ownerA,launched:false}]})
@@ -1268,7 +1352,7 @@ test('the rules login status follows Twitch authentication without rebuilding th
   const faq = s.d.querySelector('.portal-faq details');
   assert.equal(status.textContent, 'Non connecté');
   assert.equal(status.hasAttribute('data-connected'), false);
-  assert.ok(button.getAttribute('aria-describedby').split(' ').includes(status.id));
+  assert.deepEqual(button.getAttribute('aria-labelledby').split(' '),['dcg-rules-login-title','dcg-rules-login-description',status.id]);
   button.click();
   assert.equal(s.signed, 1);
   faq.open = true;
@@ -1312,13 +1396,13 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp-pass':'finitions-dcg-04',profile:'requetes-05-3',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'requetes-05-3'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'accessibilite-05-4'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=dcg-mobile-04/);
- assert.match(html,/modules\/dcg\/profile\.css\?rev=mobile-05-2/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=accessibilite-05-4/);
+ assert.match(html,/modules\/dcg\/profile\.css\?rev=accessibilite-05-4/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });

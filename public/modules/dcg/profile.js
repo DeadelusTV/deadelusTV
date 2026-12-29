@@ -22,12 +22,13 @@
   }
   function thumbnail(item,index){
     const {display:card,space,quantity}=item;
-    const label=['Voir '+card.name,numberOf(item)?'N° '+numberOf(item):'',space.name,
-      finishes[card.finish]||card.finish,card.is_first?'First':'',quantity+(quantity>1?' exemplaires':' exemplaire')].filter(Boolean).join(' · ');
+    const label=['Voir '+card.name,card.collection,quantity+(quantity>1?' exemplaires':' exemplaire'),
+      numberOf(item)?'N° '+numberOf(item):'',space.name,ranks[card.rarity_level],
+      finishes[card.finish]||card.finish,card.is_first?'First':''].filter(Boolean).join(' · ');
     const initial=Array.from(space.name.trim())[0]||'✦';
     return `<article class="portal-owned-card"><button class="portal-owned-open" type="button" data-profile-open="${index}" aria-label="${esc(label)}">
-      <span class="portal-card-mini">${cardView(card,space)}
-        <span class="portal-owned-avatar" title="${esc(space.name)}" aria-hidden="true">${space.common?'✦':esc(initial.toLocaleUpperCase('fr'))}${portrait(space)}</span>
+      <span class="portal-card-mini" aria-hidden="true">${cardView(card,space)}
+        <span class="portal-owned-avatar" title="${esc(space.name)}" aria-hidden="true"><span>${space.common?'✦':esc(initial.toLocaleUpperCase('fr'))}</span>${portrait(space)}</span>
         ${quantity>=2?'<span class="portal-owned-quantity" aria-hidden="true">×'+esc(quantity)+'</span>':''}
       </span>
     </button></article>`;
@@ -35,7 +36,8 @@
   function preview(card,space){
     const back=space.common?safeUrl(window.DCGCommon?.backUrl(space.id)):'';
     const artwork=back.startsWith('https://')?'<img class="portal-common-back" src="'+esc(back)+'" alt="" referrerpolicy="no-referrer">':portrait(space);
-    return `<button type="button" class="portal-card-large" data-profile-flip aria-pressed="false" aria-label="Retourner la carte ${esc(card.name)}" title="Afficher le dos de la carte">
+    return `<button type="button" class="portal-card-large" data-profile-flip aria-pressed="false" aria-labelledby="profile-flip-action profile-card-title profile-card-collection">
+      <span class="portal-flip-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg><span id="profile-flip-action">Voir le dos</span></span>
       <span class="portal-card-turn">
         <span class="portal-card-front" aria-hidden="false">${cardView(card,space,true)}</span>
         <span class="portal-card-back" aria-hidden="true">${artwork}</span>
@@ -45,7 +47,7 @@
   function flip(button){
     const back=button.getAttribute('aria-pressed')!=='true';
     button.setAttribute('aria-pressed',String(back));
-    button.title=back?'Afficher le recto de la carte':'Afficher le dos de la carte';
+    button.querySelector('#profile-flip-action').textContent=back?'Voir le recto':'Voir le dos';
     button.querySelector('.portal-card-front').setAttribute('aria-hidden',String(back));
     button.querySelector('.portal-card-back').setAttribute('aria-hidden',String(!back));
   }
@@ -64,7 +66,7 @@
       <span class="overline">${esc(space.name)}</span><h2 id="profile-card-title">${esc(card.name)}</h2>
       <dl>
         ${numberOf(item)?'<div><dt>Numéro</dt><dd>N° '+numberOf(item)+'</dd></div>':''}
-        <div><dt>Collection</dt><dd>${esc(card.collection)}</dd></div>
+        <div><dt>Collection</dt><dd id="profile-card-collection">${esc(card.collection)}</dd></div>
         <div><dt>Rareté</dt><dd>${esc(ranks[card.rarity_level]||'Commun')}</dd></div>
         <div><dt>Finition</dt><dd>${esc(finishes[card.finish]||card.finish)}</dd></div>
         <div><dt>Exemplaires possédés</dt><dd>${esc(item.quantity)}${card.is_first?' · First':''}</dd></div>
@@ -128,7 +130,7 @@
         const manage=space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+
           (space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'';
         return '<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt="">'+
-          '<div><h3>'+name+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions">'+
+          '<div><h2>'+name+'</h2><p>'+esc(space.status)+'</p></div><div class="portal-account-actions">'+
           '<a class="button-primary" href="'+esc(gameUrl(space,'constellation'))+'">Voir ma constellation →</a>'+
           '<a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+
           (space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+manage+'</div></article>';
@@ -168,8 +170,16 @@
           first.focus({preventScroll:true});
           host.querySelector('.portal-owned-count').scrollIntoView?.({block:'start',behavior:'instant'});
         }
+      }else if(focus==='retry'){
+        const first=host.querySelector('[data-profile-search],.portal-account-actions a,[data-portal-search-open]');
+        if(!first)host.tabIndex=-1;
+        (first||host).focus({preventScroll:true});
       }else host.querySelector(focus)?.focus({preventScroll:true});
-    }catch{if(current()){state.loading=false;state.error=true;state.items=[];paint();}}
+    }catch{
+      if(!current())return;
+      state.loading=false;state.error=true;state.items=[];paint();
+      if(focus&&document.activeElement===document.body)host.querySelector('[data-profile-retry]')?.focus();
+    }
   }
   async function changeListing(button){
     const run=generation,owner=state.owner,dcgId=button.dataset.profileList,listed=button.dataset.listed!=='true';
@@ -193,7 +203,7 @@
 
     const card=event.target.closest('[data-profile-open]');if(card)open(Number(card.dataset.profileOpen),card);
     if(event.target.closest('[data-profile-close]'))close();
-    if(event.target.closest('[data-profile-retry]'))void load();
+    if(event.target.closest('[data-profile-retry]')){void load('retry');return;}
     if(event.target.closest('[data-profile-reset]')&&!state.loading){
       const field=host.querySelector('[data-profile-search]');
       field.value='';

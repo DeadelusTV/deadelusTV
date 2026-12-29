@@ -22,6 +22,11 @@
   let discovery = null, discoveryRequest = null;
   const pages = ['accueil', 'regles', 'mon-compte', 'collections-communes'];
   const titles = {accueil:'Accueil', regles:'Règles du jeu', 'mon-compte':'Mon compte', 'collections-communes':'Collections communes'};
+  const tabTitles={
+    accueil:'DCG — DeadelusTV',regles:'Les règles du jeu — DCG','mon-compte':'Mon compte — DCG',
+    constellations:'Mes constellations — DCG',cartes:'Toutes mes cartes — DCG',
+    'collections-communes':'Collections communes — DCG',rejoindre:'Invitation — DCG',ouvrir:'Accès au jeu — DCG'
+  };
   const heading = (tag, title, copy) => `<header class="portal-heading"><div class="bread">${tag}</div><h1>${title}</h1>${copy ? `<p>${copy}</p>` : ''}</header>`;
   const badge = '<span class="portal-status">À venir</span>';
   const pass = () => '<section id="daily-pass-root" aria-label="État du Connexion Pass"></section>';
@@ -104,7 +109,7 @@
     return `<div class="portal-section-top"><div><span class="overline">LES COMMUNAUTÉS</span><h2 id="dcg-discovery-title">Les DCG</h2></div></div>
       <div class="portal-ticker" style="--ticker-duration:${duration}s">${group()}${group(true)}</div>`;
   }
-  const directoryActions=()=>'<div class="portal-directory-actions"><div class="portal-general-xp-bubble" data-general-xp hidden aria-label="Niveau général DCG"></div><button class="button-outline" type="button" data-portal-search-open aria-haspopup="dialog">Rechercher un streamer</button></div>';
+  const directoryActions=()=>'<div class="portal-directory-actions"><div class="portal-general-xp-bubble" data-general-xp hidden role="group" aria-label="Niveau général DCG"></div><button class="button-outline" type="button" data-portal-search-open aria-haspopup="dialog">Rechercher un streamer</button></div>';
   const returnValue=new URLSearchParams(location.search).get('dcg_return');
   let returnTarget=null;
   const codeValue=value=>window.DCGPortal.isCode(value)?value.toLowerCase():null;
@@ -165,7 +170,7 @@
   const rules = () => `${heading('BIEN DÉMARRER', 'Les règles du jeu')}
     <div class="portal-rules-grid">
       <button type="button" class="portal-common portal-rules-card" data-portal-login disabled
-        aria-labelledby="dcg-rules-login-title" aria-describedby="dcg-rules-login-description dcg-rules-login-status">
+        aria-labelledby="dcg-rules-login-title dcg-rules-login-description dcg-rules-login-status">
         <svg class="portal-rule-art" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-twitch"/></svg>
         <span class="portal-rules-title" id="dcg-rules-login-title">Connexion</span>
         <span class="portal-rules-description" id="dcg-rules-login-description">Vérification de ta connexion Twitch…</span>
@@ -267,6 +272,7 @@
               <li>Une mise en valeur du pseudo sur la carte Viewer lorsque son identité est visible</li>
             </ul>
             <p>Tu peux masquer ces effets dans <a class="text-link" href="#tcg/mon-compte">Mon compte</a>, sous « Visibilité de mon soutien ». Tes récompenses restent les mêmes.</p>
+            <p>Pour résilier ton abonnement PayPal, ouvre <strong>Mon profil</strong> dans le jeu, puis <strong>Soutenir le DCG</strong>. Si ton abonnement peut être résilié, tu y trouveras le bouton « Résilier l’abonnement ».</p>
           </li>
           <li>L’abonnement à <a class="text-link" href="https://www.twitch.tv/deadelustv">MA chaîne Twitch</a> vous donne le bonus Sub sur les drops de ma chaîne selon les réglages de mon DCG, ainsi que toutes les contreparties de l’abonnement PayPal (le but n’étant pas que ceux qui me soutiennent déjà sur Twitch aient à payer 2 fois. En revanche, si vous le voulez et que vous pouvez me le permettre, le double soutien est possible et sera toujours le bienvenu, mais il n’accordera aucun bonus supplémentaire).</li>
         </ul>
@@ -558,7 +564,7 @@
     if(!host)return;
     host.hidden=hidden;
     if(guest){
-      host.innerHTML=window.DCGXP.markup({total:0,level:0},{label:'Niveau général',scope:'general',compact:true});
+      host.innerHTML=window.DCGXP.markup({total:0,level:0},{label:'Niveau général',scope:'general',compact:true,showHint:true});
       return;
     }
     host.replaceChildren();
@@ -595,17 +601,29 @@
     window.DCGDailyPass?.unmount();
     const profileHome=currentPage==='mon-compte'&&accountSection==='accueil';
     const stats=profileHome&&accountUser?'<section data-portal-stats aria-label="Statistiques du compte" aria-live="polite" aria-busy="true"><p>Chargement de tes statistiques…</p></section>':'';
-    const restoreHeadingFocus=currentPage==='mon-compte'&&document.activeElement===root.querySelector('h1');
+    // La réponse peut arriver après une tabulation. Garder le lien choisi dans la même barre.
+    const active=root.ownerDocument.activeElement;
+    const restoreHeadingFocus=(currentPage==='mon-compte'||openingPage())&&active===root.querySelector('h1');
+    const activeNav=root.contains(active)&&active.matches('nav a')?active.closest('nav').className:null;
     root.innerHTML=nav()+'<div class="dcg-portal-view">'+(renderers[currentPage]||home)()+(profileHome?pass()+stats:'')+'</div>';
     if(profileHome&&accountUser){
       root.querySelector('.dcg-portal-view').insertAdjacentHTML('beforeend',accountTools());
       mountVisibility(root.querySelector('[data-support-visibility]'),accountUser.id);
     }
+    let linksReady;
     if(currentPage==='collections-communes')window.DCGCommon?.mount(root.querySelector('[data-common-root]'));
     // Une invitation ou une reprise directe ne doit déclencher aucune lecture de catalogue.
-    else if(!invitation)void window.DCGCommon?.updateLinks(root);
+    else if(!invitation)linksReady=window.DCGCommon?.updateLinks(root);
     mountGeneralXP();
     const title=root.querySelector('h1');if(title){title.id='tcg-title';title.tabIndex=-1;if(restoreHeadingFocus)title.focus({preventScroll:true});}
+    if(activeNav){
+      const link=[...root.querySelectorAll('nav a')].find(a=>a.closest('nav').className===activeNav&&a.hash===active.hash);
+      if(link&&!link.hidden)link.focus({preventScroll:true});
+      else if(link)linksReady?.then(()=>{
+        const doc=link.ownerDocument;
+        if(link.isConnected&&!link.hidden&&doc.activeElement===doc.body)link.focus({preventScroll:true});
+      });
+    }
     if(currentPage==='mon-compte'&&accountSection!=='accueil'&&accountUser)window.DCGProfile?.mount(root.querySelector('#dcg-profile-root'),{user:accountUser,view:accountSection});
     if(currentPage==='accueil'||profileHome){
       const options={view:profileHome?'details':'progress'};
@@ -657,7 +675,21 @@
   }
   function paintMySpaces(){if(currentPage!=='accueil')return;
     paintRoles();
-    if(!accountUser||!mySpaces.length)clearStocks();mountGeneralXP();const list=root.querySelector('[data-portal-spaces]');const html=directory();if(list&&directoryStates.get(list)!==html){list.innerHTML=html;directoryStates.set(list,html);}stockWidget?.sync();syncLive();}
+    if(!accountUser||!mySpaces.length)clearStocks();
+    mountGeneralXP();
+    const list=root.querySelector('[data-portal-spaces]'),html=directory();
+    if(list&&directoryStates.get(list)!==html){
+      // La progression arrive après le premier affichage des communautés.
+      const active=list.ownerDocument.activeElement;
+      const current=list.contains(active)?active.dataset.dcg:null;
+      list.innerHTML=html;directoryStates.set(list,html);
+      if(current){
+        const link=[...list.querySelectorAll('[data-dcg]')].find(a=>a.dataset.dcg===current);
+        (link||root.querySelector('[data-portal-search-open]'))?.focus({preventScroll:true});
+      }
+    }
+    stockWidget?.sync();syncLive();
+  }
   async function readSpaceXP(client,run,userId){
     await Promise.allSettled(mySpaces.map(async space=>{try{
       const r=await client.scoped(space.id,'tcg_my_xp');
@@ -789,6 +821,7 @@
     const run=++generation;
     if(parts[0]==='rejoindre'||parts[0]==='ouvrir'){
       currentPage=parts[0];accountUser=null;
+      document.title=tabTitles[currentPage];
       const entry=currentPage==='ouvrir'?routeDestination(parts):routeInvitation(parts);
       invitation={entry,loading:Boolean(entry)};
       if(!entry)document.documentElement.removeAttribute('data-dcg-opening');
@@ -797,6 +830,7 @@
     }
     invitation=null;
     currentPage=parts[0]==='mon-compte'?'mon-compte':pages.includes(page)?page:'accueil';
+    document.title=tabTitles[currentPage==='mon-compte'&&accountSection!=='accueil'?accountSection:currentPage];
     accountUser=null;accountError=false;accountLoading=currentPage==='mon-compte'&&!window.DEADELUSTV_AUTH?.signingOut;mySpaces=[];myError=false;myLoading=currentPage==='accueil'&&hasSessionHint();paint();
     if(currentPage==='accueil'){
       const current=new URL(location.href);
@@ -819,9 +853,33 @@
   }
   root.addEventListener('input',event=>{if(event.target.matches('[data-portal-search]'))updateSearch(event.target);});
   root.addEventListener('submit',event=>{if(event.target.matches('[data-portal-search-form]')){event.preventDefault();updateSearch(event.target.querySelector('input'));}});
-  root.addEventListener('keydown',event=>{if(event.key==='Escape'&&root.querySelector('[data-portal-search-dialog]')?.open){event.preventDefault();event.stopPropagation();closeSearch();}});
+  // Le médaillon informatif et le bouton de récupération ne sont jamais actifs en même temps.
+  function hideXPInfo(){
+    const info=root.querySelector('[data-xp-info][aria-expanded="true"]');
+    if(!info)return;
+    info.setAttribute('aria-expanded','false');
+    info.title=info.getAttribute('aria-label');
+  }
+  root.addEventListener('focusout',event=>{if(event.target.matches('[data-xp-info]'))hideXPInfo();});
+  root.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return;
+    if(root.querySelector('[data-portal-search-dialog]')?.open){event.preventDefault();event.stopPropagation();closeSearch();}
+    else hideXPInfo();
+  });
   root.addEventListener('close',event=>{if(!event.target.matches('[data-portal-search-dialog]'))return;const saved=searchStates.get(event.target);searchStates.delete(event.target);if(saved?.restore&&saved.trigger?.isConnected)saved.trigger.focus();},true);
   root.addEventListener('click',event=>{
+    const info=event.target.closest('[data-xp-info]');
+    if(info){
+      if(info.getAttribute('aria-expanded')==='true')hideXPInfo();
+      else{
+        info.removeAttribute('title');
+        info.setAttribute('aria-expanded','true');
+        // Respecter les marges de défilement de l’en-tête et de la barre sociale.
+        info.querySelector('.portal-xp-hint').scrollIntoView?.({block:'nearest',behavior:'instant'});
+      }
+      return;
+    }
+    hideXPInfo();
     if(event.target.closest('[data-daily-pass-claim-all]')&&accountUser&&currentPage==='mon-compte'&&accountSection==='accueil')passGainRequest={user:accountUser.id,bulk:true,generation,at:Date.now()};
     const passClaim=event.target.closest('[data-daily-pass-claim]');
     if(passClaim&&accountUser&&currentPage==='mon-compte'&&accountSection==='accueil'){
@@ -835,6 +893,8 @@
     if(event.target.matches('[data-portal-search-dialog]')){const rect=event.target.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSearch();}
     if(event.target.closest('[data-portal-invitation-continue]'))void openInvitation();
     if(event.target.closest('[data-spaces-retry]')&&!myLoading){
+      const heading=root.querySelector('#dcg-directory-title');
+      heading.tabIndex=-1;heading.focus({preventScroll:true});
       myLoading=true;myError=false;paintMySpaces();void readMySpaces(++generation);
     }
     if(event.target.closest('[data-directory-retry]'))void loadDiscovery();
