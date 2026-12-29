@@ -11,7 +11,19 @@ Une connexion Twitch est obligatoire. Le formulaire demande **Je suis Viewer / S
 - Dans les deux rubriques : Suggestions et Contester une suspension / sanction.
 - Pour un Streamer et un sujet TCG : **Demande pour débloquer mon DCG**.
 
-Le choix Viewer / Streamer qualifie le message : il n’attribue aucun rôle, ne débloque pas de DCG et ne change pas le minimum de cartes Viewer. Le texte précise le streamer concerné. Une demande de retrait de carte peut être envoyée avec TCG → Autre ; le raccourci du profil préremplit ce sujet et le message. Aucune carte n’est supprimée par l’envoi.
+Le choix Viewer / Streamer qualifie le message. Il n’attribue aucun rôle, ne débloque pas de DCG et ne change pas le minimum de cartes Viewer. Pour demander le retrait d’une carte, choisir **Le DCG → Autre**. Le raccourci du profil préremplit le sujet et le message. L’envoi conserve la carte.
+
+### Communauté concernée · E1, reprise locale du 29 décembre 2026
+
+Dans le formulaire du portail, le champ facultatif **Communauté concernée** apparaît après le choix **Le DCG**. Saisir au moins deux caractères du pseudo Twitch ou du nom du DCG, puis sélectionner une proposition à la souris, au toucher ou avec les flèches et Entrée. Échap ferme les suggestions ou annule la recherche en cours. Effacer le champ permet d’envoyer une demande générale. Modifier la recherche ou choisir **Le site** annule la sélection et conserve le message.
+
+La liste contient au maximum huit résultats issus de l’annuaire public, des inscriptions actives de la personne et des chaînes dont elle est propriétaire vérifiée. Le serveur contrôle le compte et le choix à l’envoi. Le pseudo et le nom du DCG à cette date apparaissent dans le détail de la demande. L’équipe peut filtrer la boîte de réception par communauté. Le streamer ne reçoit ni copie ni accès au ticket par ce rattachement.
+
+Les **échanges privés** font l’objet d’un fil distinct, ouvert par l’administration centrale depuis la vue d’ensemble du DCG. Le propriétaire répond dans **Espace Streamer → Messages privés de l’administration**. Le volet est fermé à l’arrivée. Le compteur indique les messages non lus par ce compte. La conversation reste dans le jeu et le panneau, sans diffusion sur Twitch.
+
+Les fonctions de recherche et d’envoi proviennent des migrations TCG `20261228232000_admin_streamer_messages.sql` et `20261228232500_contact_community.sql`. Le filtre du panneau dédié utilise aussi `site-support-archives/search.sql`. Ces dépendances existent déjà sur TEST. Le complément du portail n’ajoute aucune migration. Les notifications propres au portail sont conservées.
+
+Le 29 décembre, la branche Contact a repris le [lot 05.3 du portail](https://github.com/DeadelusTV/deadelusTV/pull/206). Les essais locaux couvrent le changement de compte, les suggestions tardives, le choix facultatif et la reprise avec la même référence. Sur une base jetable, la perte simulée de la première réponse a donné un seul ticket après deux tentatives. Le propriétaire du DCG n’a reçu aucun message et n’a pas pu lire le ticket. Après publication sur TEST, vérifier avec des comptes de recette le formulaire, le filtre du panneau dédié et le parcours de réponse puis d’archivage.
 
 ## Conversation et suivi
 

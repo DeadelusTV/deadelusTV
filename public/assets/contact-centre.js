@@ -192,7 +192,7 @@
   else{inbox=null;bell();}
  }
  let actor=null,client=null,caps=null,epoch=0,accessRun=0,panelRun=0,trigger=null,identityReady=false;
- const fresh=()=>({mode:'new',requesterType:'viewer',area:host==='site'?'site':'tcg',topic:'',body:'',requestKey:null,busy:false,error:'',notice:'',list:null,detail:null,reply:'',replyKey:null,note:'',nextStatus:'new',awaiting:false,resolve:false,search:'',members:null,choices:{},unreadOnly:false,updatesOnly:false});
+ const fresh=()=>({mode:'new',requesterType:'viewer',area:host==='site'?'site':'tcg',topic:'',body:'',community:null,communityQuery:'',requestKey:null,busy:false,error:'',notice:'',list:null,detail:null,reply:'',replyKey:null,note:'',nextStatus:'new',awaiting:false,resolve:false,search:'',members:null,choices:{},unreadOnly:false,updatesOnly:false});
  let state=fresh();
  const isAdmin=(mode=state.mode)=>mode==='admin'||mode==='permissions';
  const surface=()=>embeddedRoot&&isAdmin()?embeddedRoot:dialog;
@@ -254,7 +254,80 @@
  function top(){if(embeddedRoot&&isAdmin())return '<h2 id="contact-inline-title">Demandes</h2>';const admin=isAdmin();return '<div class="contact-heading"><div><span class="contact-overline">'+(admin?'ADMINISTRATION DU SITE':'CONTACT & SUIVI')+'</span><h2 id="contact-title">'+(admin?'Demandes et permissions':state.mode==='mine'?'Mes demandes':'Contacter l’équipe')+'</h2></div><button class="contact-close" type="button" data-contact-close aria-label="Fermer" '+(state.busy?'disabled':'')+'>×</button></div>'+
   '<nav class="contact-tabs" aria-label="'+(admin?'Administration du site':'Contact')+'">'+(admin?'<button data-contact-mode="admin" '+(state.mode==='admin'?'aria-current="page"':'')+'>Demandes</button>'+(caps?.permissions?'<button data-contact-mode="permissions" '+(state.mode==='permissions'?'aria-current="page"':'')+'>Permissions</button>':''):'<button data-contact-mode="new" '+(state.mode==='new'?'aria-current="page"':'')+'>Nouvelle demande</button><button data-contact-mode="mine" '+(state.mode==='mine'?'aria-current="page"':'')+'>Mes demandes</button>')+'</nav>';
  }
- function form(){return '<form data-contact-form><label>Je suis<select name="requesterType"><option value="viewer" '+(state.requesterType==='viewer'?'selected':'')+'>Viewer</option><option value="streamer" '+(state.requesterType==='streamer'?'selected':'')+'>Streamer</option></select></label><label>Ta demande concerne<select name="area" required><option value="site" '+(state.area==='site'?'selected':'')+'>Le site</option><option value="tcg" '+(state.area==='tcg'?'selected':'')+'>Le DCG</option></select></label><label>Sujet<select name="topic" required><option value="">Choisir un sujet</option>'+availableTopics().map(([v,l])=>'<option value="'+v+'" '+(state.topic===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Ton message<textarea name="message" aria-describedby="contact-message-help" rows="7" minlength="10" maxlength="8000" required placeholder="Décris ta demande. Pour un DCG, précise le streamer concerné.">'+esc(state.body)+'</textarea></label><p class="contact-help" id="contact-message-help">Tu peux inclure dans ton message des liens vers des captures d’écran ou des vidéos pour nous aider à comprendre ton problème.</p><p class="contact-help">Retrouve les réponses de l’équipe dans « Mes demandes ». Pour demander le retrait de ta carte, choisis « Le DCG → Autre » et précise la carte concernée.</p><button class="contact-primary" type="submit">Envoyer ma demande</button></form>';}
+ function communityField(){
+  if(state.area!=='tcg')return '';
+  const c=state.community;
+  return '<div class="contact-community"><label>Communauté concernée <small>Facultatif</small>'+
+   '<input type="search" role="combobox" name="community" aria-autocomplete="list" aria-expanded="false" aria-controls="contact-communities" aria-describedby="community-feedback" maxlength="80" autocomplete="off" placeholder="Pseudo Twitch ou nom du DCG" value="'+esc(state.communityQuery)+'"></label>'+
+   '<div id="contact-communities" role="listbox" aria-label="Communautés" hidden></div>'+
+   '<div class="community-feedback" id="community-feedback" role="status">'+
+    (c?'Communauté sélectionnée · '+esc(c.display_name):'Sélectionne une suggestion ou laisse le champ vide.')+'</div></div>';
+ }
+ function bindCommunity(pane){
+  const input=pane.querySelector('[data-contact-form] [name=community]');
+  if(!input)return;
+  const list=pane.querySelector('#contact-communities'),feedback=pane.querySelector('#community-feedback');
+  let timer,generation=0,index=-1,rows=[],pending=false;
+  function closeList(){
+   generation++;clearTimeout(timer);pending=false;index=-1;rows=[];list.hidden=true;list.replaceChildren();
+   input.removeAttribute('aria-activedescendant');input.setAttribute('aria-expanded','false');
+  }
+  function dismiss(){
+   if(pending||!list.hidden)feedback.textContent='Sélectionne une suggestion ou efface le champ.';
+   closeList();
+  }
+  function choose(i){
+   const item=rows[i];if(!item||state.busy)return;
+   state.community=item;state.communityQuery=input.value='@'+item.login;state.requestKey=null;
+   input.setCustomValidity('');closeList();feedback.textContent='Communauté sélectionnée · '+item.display_name;input.focus();
+  }
+  function search(){
+   closeList();
+   const term=input.value.trim().replace(/^@/,'');
+   const n=generation,reader=actor,formState=state;
+   const valid=()=>n===generation&&reader===actor&&formState===state&&input.isConnected&&visible()&&!state.busy;
+   input.setCustomValidity(input.value.trim()?'Sélectionne une communauté proposée ou efface ce champ.':'');
+   if(term.length<2){feedback.textContent=term?'Tape au moins deux caractères.':'Sélectionne une suggestion ou laisse le champ vide.';return;}
+   pending=true;feedback.textContent='Recherche…';
+   timer=setTimeout(async()=>{
+    if(!valid())return;
+    try{
+     const data=await rpc('site_support_communities',{p_query:term});
+     if(!valid())return;
+     if(data?.actor_id!==reader||!Array.isArray(data.items)||data.items.length>8||data.items.some(c=>
+       !/^[a-z0-9_]{1,25}$/.test(c?.login||'')||!c.dcg_id||typeof c.display_name!=='string'))throw Error();
+     rows=data.items;
+     feedback.textContent=rows.length?'Choisis la communauté concernée.':'Aucune communauté trouvée. Vérifie le pseudo ou laisse le champ vide.';
+     rows.forEach((c,i)=>{
+      const option=document.createElement('button');option.type='button';option.id='community-match-'+i;
+      option.setAttribute('role','option');option.setAttribute('aria-selected','false');option.tabIndex=-1;
+      option.textContent='@'+c.login+(c.display_name.toLowerCase()===c.login?'':' · '+c.display_name);
+      option.onpointerdown=option.onmousedown=e=>e.preventDefault();
+      option.onclick=()=>choose(i);list.append(option);
+     });
+     list.hidden=!rows.length;input.setAttribute('aria-expanded',String(!!rows.length));
+    }catch{if(valid())feedback.textContent='Recherche indisponible. Réessaie ou efface le champ pour envoyer ta demande.';}
+    finally{if(n===generation)pending=false;}
+   },220);
+  }
+  input.oninput=()=>{state.community=null;state.communityQuery=input.value;state.requestKey=null;search();};
+  input.onfocus=()=>{if(!state.community&&input.value.trim()&&!rows.length)search();};
+  input.onkeydown=e=>{
+   if(e.isComposing)return;
+   if(e.key==='Escape'&&(pending||!list.hidden)){e.preventDefault();dismiss();return;}
+   if(e.key==='Enter'&&index>=0){e.preventDefault();choose(index);return;}
+   if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+   e.preventDefault();if(!rows.length){if(!state.community)search();return;}
+   index=e.key==='ArrowDown'?(index+1)%rows.length:index<=0?rows.length-1:index-1;
+   [...list.children].forEach((el,i)=>el.setAttribute('aria-selected',String(index===i)));
+   input.setAttribute('aria-activedescendant',list.children[index].id);
+   list.children[index].scrollIntoView?.({block:'nearest'});
+  };
+  pane.querySelector('.contact-community').onfocusout=e=>{if(!e.currentTarget.contains(e.relatedTarget))dismiss();};
+  if(input.value.trim()&&!state.community)input.setCustomValidity('Sélectionne une suggestion ou efface le champ.');
+ }
+
+ function form(){return '<form data-contact-form><label>Je suis<select name="requesterType"><option value="viewer" '+(state.requesterType==='viewer'?'selected':'')+'>Viewer</option><option value="streamer" '+(state.requesterType==='streamer'?'selected':'')+'>Streamer</option></select></label><label>Ta demande concerne<select name="area" required><option value="site" '+(state.area==='site'?'selected':'')+'>Le site</option><option value="tcg" '+(state.area==='tcg'?'selected':'')+'>Le DCG</option></select></label><label>Sujet<select name="topic" required><option value="">Choisir un sujet</option>'+availableTopics().map(([v,l])=>'<option value="'+v+'" '+(state.topic===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+communityField()+'<label>Ton message<textarea name="message" aria-describedby="contact-message-help" rows="7" minlength="10" maxlength="8000" required placeholder="Décris ta demande.">'+esc(state.body)+'</textarea></label><p class="contact-help" id="contact-message-help">Tu peux inclure dans ton message des liens vers des captures d’écran ou des vidéos pour nous aider à comprendre ton problème.</p><p class="contact-help">Retrouve les réponses de l’équipe dans « Mes demandes ». Pour demander le retrait de ta carte, choisis « Le DCG → Autre » et précise la carte concernée.</p><button class="contact-primary" type="submit">Envoyer ma demande</button></form>';}
  function list(){
   if(state.detail)return thread();
   let html=state.mode==='admin'?'<nav class="contact-tabs contact-status-tabs" aria-label="Statut des demandes">'+Object.entries(statuses).map(([s,l])=>'<button data-contact-status="'+s+'" '+(!state.updatesOnly&&state.nextStatus===s?'aria-current="page"':'')+'>'+l+' <span>'+esc(state.list?.counts?.[s]??'')+'</span></button>').join('')+'<button data-contact-filter="updates" '+(state.updatesOnly?'aria-current="page"':'')+'>Réponses de joueurs non lues</button></nav>':'<nav class="contact-tabs" aria-label="Filtrer mes demandes"><button data-contact-filter="all" '+(!state.unreadOnly?'aria-current="page"':'')+'>Toutes mes demandes</button><button data-contact-filter="unread" '+(state.unreadOnly?'aria-current="page"':'')+'>Réponses non lues</button></nav>';
@@ -264,6 +337,7 @@
   return html;
  }
  function thread(){const d=state.detail,admin=state.mode==='admin',messages=d.conversation?.items||[];return '<button class="contact-secondary" type="button" data-contact-back>← Toutes les demandes</button> <button class="contact-secondary" type="button" data-contact-refresh>Actualiser la conversation</button><div class="contact-thread-heading"><h3>Demande n°'+esc(d.number)+' · '+esc(topicLabel(d.area,d.topic))+'</h3><p>'+esc(labels[d.status]||d.status)+(admin&&d.requester?' · '+esc(d.requester)+(d.requester_type==='streamer'?' · Streamer':' · Viewer'):'')+(d.assigned_to?' · Prise en charge : '+esc(d.assigned_to):'')+'</p></div><p class="contact-notice" data-contact-live hidden>De nouveaux messages sont à consulter. Actualise la conversation pour les afficher.</p>'+
+  (d.conversation?.community?'<p class="contact-help">Communauté · @'+esc(d.conversation.community.login)+' · '+esc(d.conversation.community.display_name)+'</p>':'')+
   (d.awaiting_reply?'<p class="contact-notice" role="status">L’équipe attend des précisions pour continuer le traitement.</p>':'')+
   (d.conversation?.next_before?'<button class="contact-secondary" data-contact-older type="button">Messages précédents</button>':'')+'<ol class="contact-conversation" aria-label="Conversation">'+messages.map(m=>'<li class="contact-message contact-message-'+(m.kind==='staff'?'staff':'requester')+'"><div><strong>'+esc(m.author|| (m.kind==='staff'?'L’équipe':'Toi'))+'</strong><time>'+esc(when(m.at))+'</time></div><p>'+esc(m.body)+'</p></li>').join('')+'</ol>'+
   '<form data-contact-reply><label>'+ (admin?'Répondre au demandeur':'Ta réponse')+'<textarea name="reply" rows="4" maxlength="8000" required>'+esc(state.reply)+'</textarea></label>'+(admin?'<div class="contact-reply-options"><label><input type="checkbox" name="awaiting" '+(state.awaiting?'checked':'')+'> Demander des informations complémentaires</label><label><input type="checkbox" name="resolve" '+(state.resolve?'checked':'')+'> Marquer la demande résolue après cette réponse</label></div>':'<p class="contact-help">Ta réponse sera ajoutée à cette conversation et signalée à l’équipe.</p>')+'<button class="contact-primary" type="submit">Envoyer la réponse</button></form>'+
@@ -276,13 +350,14 @@
   else if(isAdmin()&&!caps?.staff)content='<p>Accès réservé à l’équipe du site.</p>';
   else content=state.mode==='new'?form():state.mode==='permissions'?permissions():list();
   pane.innerHTML=top()+(state.error?'<p class="contact-error" role="alert">'+esc(state.error)+'</p>':'')+(state.notice?'<p class="contact-notice" role="status">'+esc(state.notice)+'</p>':'')+content;
+  if(state.mode==='new')bindCommunity(pane);
   pane.querySelectorAll('input,textarea,select,button').forEach(el=>el.disabled=state.busy);
  }
  function open(mode='new',options={}){if(state.busy)return;
   if(isAdmin(mode)&&adminPage&&!embeddedRoot){const url=new URL(adminPage,location.href);if(!['https:','http:'].includes(url.protocol))return;url.hash=mode==='permissions'?'acces':(options.updates?'demandes-reponses':'demandes')+(options.ticket?'/'+encodeURIComponent(options.ticket):'');location.assign(url.href);return;}
   if(embeddedRoot&&isAdmin()&&!isAdmin(mode)){savedAdminState=state;state=fresh();}
  trigger=document.activeElement;state.error='';state.notice='';state.mode=mode;state.detail=null;state.list=null;state.members=null;state.nextStatus='new';panelRun++;
-  if(options.area&&topics[options.area]){state.area=options.area;state.topic=options.topic||'';}if(options.deletion){state.area='tcg';state.topic='other';state.body='Je souhaite demander la suppression de ma carte Viewer et de ses exemplaires. Je souhaite conserver mon compte joueur.';state.requestKey=null;}
+  if(options.area&&topics[options.area]){if(state.area!==options.area){state.community=null;state.communityQuery='';state.requestKey=null;}state.area=options.area;state.topic=options.topic||'';}if(options.deletion){state.area='tcg';state.topic='other';state.body='Je souhaite demander la suppression de ma carte Viewer et de ses exemplaires. Je souhaite conserver mon compte joueur.';state.requestKey=null;}
   state.unreadOnly=!!options.unread;state.updatesOnly=!!options.updates;
   if(!(embeddedRoot&&isAdmin())&&!dialog.open)dialog.showModal();paint();
   if(actor&&options.ticket)void loadTicket(options.ticket);
@@ -297,18 +372,29 @@
   if(!valid())return;if(state.mode==='permissions')state.members=result;else{if(append)result.items=[...(state.list?.items||[]),...result.items];state.list=result;}
  });}
  async function loadTicket(id,older=false,keepDraft=false){await work(async valid=>{const admin=state.mode==='admin',result=await rpc(admin?'site_support_admin_detail':'site_support_my_detail',{p_id:id,p_before:older?state.detail?.conversation?.next_before:null});if(!valid())return;
-  if(older){state.detail.conversation={items:[...result.conversation.items,...state.detail.conversation.items],next_before:result.conversation.next_before};}
+  if(older){state.detail.conversation={...state.detail.conversation,items:[...result.conversation.items,...state.detail.conversation.items],next_before:result.conversation.next_before};}
   else{state.detail=result;if(!keepDraft){state.note=result.internal_note||'';state.nextStatus=result.status;state.reply='';state.replyKey=null;state.awaiting=false;state.resolve=false;}}
   void sync();
  });}
- async function submit(){await work(async valid=>{state.requestKey ||=key();const result=await rpc('site_support_submit',{p_area:state.area,p_topic:state.topic,p_message:state.body,p_request:state.requestKey,p_origin:host,p_requester_type:state.requesterType});if(!valid())return;
+ async function submit(){
+  const field=surface().querySelector('[data-contact-form] [name=community]');
+  const selected=state.area==='tcg'?state.community:null;
+  if(field&&(selected?field.value!=='@'+selected.login:field.value.trim())){
+   field.setCustomValidity('Sélectionne une suggestion ou efface le champ.');field.reportValidity();return;
+  }
+  await work(async valid=>{
+  state.requestKey ||=key();
+  const args={p_area:state.area,p_topic:state.topic,p_message:state.body,p_request:state.requestKey,p_origin:host,p_requester_type:state.requesterType};
+  const result=selected?await rpc('site_support_submit_community',{...args,p_dcg_id:selected.dcg_id,p_login:selected.login,p_expected_actor:actor}):await rpc('site_support_submit',args);
+  if(!valid())return;
+  state.community=null;state.communityQuery='';
   state.mode='mine';state.body='';state.requestKey=null;state.detail=await rpc('site_support_my_detail',{p_id:result.id});state.notice='Ta demande n°'+result.number+' a été envoyée. Tu retrouveras cette conversation dans « Mes demandes ».';void sync();
  });}
  async function sendReply(){await work(async valid=>{const admin=state.mode==='admin';state.replyKey ||=key();const args={p_id:state.detail.id,p_message:state.reply,p_request:state.replyKey};if(admin)Object.assign(args,{p_version:state.detail.version,p_awaiting:state.awaiting,p_resolve:state.resolve});const result=await rpc(admin?'site_support_admin_reply':'site_support_my_reply',args);if(!valid())return;state.detail=result;state.note=result.internal_note||'';state.nextStatus=result.status;state.reply='';state.replyKey=null;state.awaiting=false;state.resolve=false;state.notice='Réponse envoyée.';void sync();});}
  async function treatment(){await work(async valid=>{const r=await rpc('site_support_admin_update',{p_id:state.detail.id,p_version:state.detail.version,p_status:state.nextStatus,p_note:state.note});if(!valid())return;state.detail=r;state.notice='Traitement enregistré.';void sync();});}
  async function saveMember(id){await work(async valid=>{const known=state.members.members.find(m=>m.user_id===id),choice=state.choices[id]||{role:known?.role||'support',enabled:known?.enabled!==false};const r=await rpc('site_support_admin_set_role',{p_user:id,p_role:choice.role,p_enabled:choice.enabled,p_version:known?.version||null});if(!valid())return;state.members=r;state.search='';state.choices={};state.notice='Permission enregistrée.';void sync();});}
  function onInput(e){const el=e.target;if(el.name==='message'){state.body=el.value;state.requestKey=null;}if(el.name==='reply'){state.reply=el.value;state.replyKey=null;}if(el.name==='note')state.note=el.value;if(el.name==='search')state.search=el.value;}
- function onChange(e){const el=e.target;if(el.name==='area'){state.area=el.value;state.topic='';state.requestKey=null;paint();}if(el.name==='topic'){state.topic=el.value;state.requestKey=null;}if(el.name==='requesterType'){state.requesterType=el.value;if(!availableTopics().some(t=>t[0]===state.topic))state.topic='';state.requestKey=null;paint();}if(el.name==='status')state.nextStatus=el.value;
+ function onChange(e){const el=e.target;if(el.name==='area'){state.community=null;state.communityQuery='';state.area=el.value;state.topic='';state.requestKey=null;paint();}if(el.name==='topic'){state.topic=el.value;state.requestKey=null;}if(el.name==='requesterType'){state.requesterType=el.value;if(!availableTopics().some(t=>t[0]===state.topic))state.topic='';state.requestKey=null;paint();}if(el.name==='status')state.nextStatus=el.value;
   if(el.name==='awaiting'||el.name==='resolve'){state[el.name]=el.checked;state[el.name==='awaiting'?'resolve':'awaiting']=false;state.replyKey=null;paint();}
   const id=el.dataset.contactMemberRole||el.dataset.contactMemberEnabled;if(id){const existing=state.members.members.find(m=>m.user_id===id);state.choices[id]||={role:existing?.role||'support',enabled:existing?.enabled!==false};if(el.dataset.contactMemberRole)state.choices[id].role=el.value;else state.choices[id].enabled=el.checked;}
  }
