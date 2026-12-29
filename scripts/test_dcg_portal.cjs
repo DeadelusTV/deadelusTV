@@ -1,6 +1,23 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 
+test('Aller au contenu conserve l’adresse du DCG et son historique au clavier',async t=>{
+ for(const [hash,user] of [['#tcg/regles',ids.shared],['#tcg/mon-compte/cartes',ids.shared],['#tcg/rejoindre/'+codes.a,null]]){
+  const s=page({search:'?origine=local',hash,user}),{d,w}=s;
+  t.after(()=>s.close());
+  await tick();
+  assert.equal(w.location.hash,hash);
+  const link=d.querySelector('a.skip'),length=w.history.length;
+  const click=new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:0});
+  link.focus();link.dispatchEvent(click);
+  assert.ok(click.defaultPrevented);
+  assert.equal(d.activeElement.id,'main-content');
+  assert.equal(w.location.hash,hash);
+  assert.equal(w.location.search,'?origine=local');
+  assert.equal(w.history.length,length);
+ }
+});
+
 test('portal tab titles follow each route without restoring a redundant profile heading',async()=>{
  const s=page()
  try{

@@ -211,7 +211,17 @@
   if(!caps?.staff){savedAdminState=null;if(embeddedRoot)embeddedRoot.replaceChildren();}
   const signal=JSON.stringify({actorId:actor,...caps});if(signal!==lastAccessSignal){lastAccessSignal=signal;window.dispatchEvent(new CustomEvent('site:support-access-change',{detail:{actorId:actor,...caps}}));}
  }
- function clearIdentity(){epoch++;accessRun++;panelRun++;actor=null;client=null;caps=null;identityReady=false;savedAdminState=null;if(embeddedRoot)embeddedRoot.replaceChildren();state=fresh();if(embeddedRoot&&!dialog.open)state.mode='admin';paintAccess();if(visible())paint();}
+ function resetPanel(){
+  // Seul le choix de l’onglet survit à la vérification, jamais le contenu d’un compte.
+  const mine=dialog.open&&state.mode==='mine';
+  savedAdminState=null;
+  if(embeddedRoot)embeddedRoot.replaceChildren();
+  state=fresh();
+  if(embeddedRoot&&!dialog.open)state.mode='admin';
+  else if(mine)state.mode='mine';
+  if(pendingRoute)queueMicrotask(resumeRoute);
+ }
+ function clearIdentity(){epoch++;accessRun++;panelRun++;actor=null;client=null;caps=null;identityReady=false;resetPanel();paintAccess();if(visible())paint();}
  async function sync(){
   if(host==='site'&&window.DEADELUSTV_AUTH?.verificationPending){clearIdentity();return;}
   const n=++accessRun,e=epoch,priorActor=actor;
@@ -222,10 +232,7 @@
    const r=await timed(c.auth.getUser());if(n!==accessRun||e!==epoch)return;
    const user=r.error?null:r.data?.user;
    if(actor&&actor!==user?.id){
-    epoch++;panelRun++;savedAdminState=null;
-    if(embeddedRoot)embeddedRoot.replaceChildren();
-    state=fresh();
-    if(embeddedRoot&&!dialog.open)state.mode='admin';
+    epoch++;panelRun++;resetPanel();
     actor=null;caps=null;paintAccess();
    }
    actor=user?.id||null;client=c;identityReady=true;
@@ -356,14 +363,15 @@
  function open(mode='new',options={}){if(state.busy)return;
   if(isAdmin(mode)&&adminPage&&!embeddedRoot){const url=new URL(adminPage,location.href);if(!['https:','http:'].includes(url.protocol))return;url.hash=mode==='permissions'?'acces':(options.updates?'demandes-reponses':'demandes')+(options.ticket?'/'+encodeURIComponent(options.ticket):'');location.assign(url.href);return;}
   if(embeddedRoot&&isAdmin()&&!isAdmin(mode)){savedAdminState=state;state=fresh();}
- trigger=document.activeElement;state.error='';state.notice='';state.mode=mode;state.detail=null;state.list=null;state.members=null;state.nextStatus='new';panelRun++;
+  if(!dialog.open)trigger=document.activeElement;
+  state.error='';state.notice='';state.mode=mode;state.detail=null;state.list=null;state.members=null;state.nextStatus='new';panelRun++;
   if(options.area&&topics[options.area]){if(state.area!==options.area){state.community=null;state.communityQuery='';state.requestKey=null;}state.area=options.area;state.topic=options.topic||'';}if(options.deletion){state.area='tcg';state.topic='other';state.body='Je souhaite demander la suppression de ma carte Viewer et de ses exemplaires. Je souhaite conserver mon compte joueur.';state.requestKey=null;}
   state.unreadOnly=!!options.unread;state.updatesOnly=!!options.updates;
   if(!(embeddedRoot&&isAdmin())&&!dialog.open)dialog.showModal();paint();
   if(actor&&options.ticket)void loadTicket(options.ticket);
   else if(actor&&mode!=='new')void loadList();else void sync();
  }
- async function work(fn){if(state.busy)return;const n=++panelRun,e=epoch;state.busy=true;state.error='';state.notice='';window.dispatchEvent(new Event('site:support-busy-change'));paint();try{await fn(()=>n===panelRun&&e===epoch);}catch(error){if(n===panelRun&&e===epoch&&error?.message!=='session_changed')state.error=error?.message||'Action indisponible. Réessaie.';}finally{if(n===panelRun&&e===epoch){state.busy=false;window.dispatchEvent(new Event('site:support-busy-change'));paint();}}}
+ async function work(fn){if(state.busy)return;const n=++panelRun,e=epoch;state.busy=true;state.error='';state.notice='';window.dispatchEvent(new Event('site:support-busy-change'));paint();try{await fn(()=>n===panelRun&&e===epoch);}catch(error){if(n===panelRun&&e===epoch&&error?.message!=='session_changed')state.error=error?.message||'Action indisponible. Réessaie.';}finally{if(n===panelRun&&e===epoch){state.busy=false;window.dispatchEvent(new Event('site:support-busy-change'));paint();resumeRoute();}}}
  async function loadList(append=false){if(!actor)return;
   if(state.mode==='admin'&&state.ticket){const id=state.ticket;state.ticket=null;return loadTicket(id);}
   await work(async valid=>{
@@ -402,7 +410,12 @@
  function onClick(e){const b=e.target.closest('button');if(!b||state.busy)return;
   if(b.hasAttribute('data-contact-close'))dialog.close();if(b.hasAttribute('data-contact-retry'))void sync();
   if(b.hasAttribute('data-contact-signin')){try{sessionStorage.setItem('site:contact:return',JSON.stringify({mode:state.mode,at:Date.now()}));}catch{}if(host==='site')void window.DEADELUSTV_AUTH?.signIn();else void window.TCGAuth?.signIn();}
-  if(b.dataset.contactMode)open(b.dataset.contactMode);if(b.dataset.contactStatus){state.nextStatus=b.dataset.contactStatus;state.detail=null;state.list=null;state.updatesOnly=false;void loadList();}
+  if(b.dataset.contactMode){
+   const mode=b.dataset.contactMode;
+   if(direct&&contactMode()&&!isAdmin(mode))history.replaceState(history.state,'',mode==='mine'?'#mes-demandes':'#contact');
+   open(mode);
+  }
+  if(b.dataset.contactStatus){state.nextStatus=b.dataset.contactStatus;state.detail=null;state.list=null;state.updatesOnly=false;void loadList();}
   if(b.dataset.contactFilter){state.updatesOnly=b.dataset.contactFilter==='updates';state.unreadOnly=b.dataset.contactFilter==='unread';state.list=null;void loadList();}
   if(b.dataset.contactTicket)void loadTicket(b.dataset.contactTicket);if(b.hasAttribute('data-contact-more'))void loadList(true);
   if(b.hasAttribute('data-contact-back')){state.detail=null;state.list=null;state.error='';state.nextStatus='new';void loadList();}
@@ -411,16 +424,63 @@
  function bind(root){if(boundRoots.has(root))return;boundRoots.add(root);for(const [name,handler] of [['input',onInput],['change',onChange],['submit',onSubmit],['click',onClick]])root.addEventListener(name,handler);}
  bind(dialog);
  dialog.addEventListener('cancel',e=>{if(state.busy)e.preventDefault();});
- dialog.addEventListener('close',()=>{panelRun++;state.error='';if(embeddedRoot?.isConnected&&savedAdminState){state=savedAdminState;savedAdminState=null;paint();}if(trigger?.isConnected)trigger.focus();});
+ dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  panelRun++;state.error='';
+  if(embeddedRoot?.isConnected&&savedAdminState){state=savedAdminState;savedAdminState=null;paint();}
+  if(direct&&contactMode())leaveContact();
+  else if(trigger?.isConnected)trigger.focus();
+  trigger=null;
+ });
  document.addEventListener('click',e=>{const el=e.target.closest('[data-contact-open],[data-contact-mine-open],[data-contact-admin-open]');if(!el)return;e.preventDefault();open(el.hasAttribute('data-contact-admin-open')?'admin':el.hasAttribute('data-contact-mine-open')?'mine':'new',{area:el.dataset.contactArea,topic:el.dataset.contactTopic,deletion:el.hasAttribute('data-contact-deletion'),unread:el.hasAttribute('data-contact-unread-only'),updates:el.hasAttribute('data-contact-updates')});});
  window.addEventListener(host==='site'?'deadelustv:auth-change':'tcg:auth-change',()=>{clearIdentity();void sync();});
  if(host==='site')window.addEventListener('deadelustv:verification-pending',clearIdentity);
  window.addEventListener('focus',()=>{if(actor)void sync();});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actor)void sync();});
  setInterval(()=>{if(actor&&!document.hidden)void sync();},45000);
- function route(){const h=location.hash.replace(/^#\/?/,'');if(h==='mes-demandes')open('mine');else if(h==='contact')open();else if(h==='administration')open('admin');}
+ // Les ouvertures depuis le menu et le pied de page ne changent pas l’adresse.
+ const sitePage=host==='site'&&!!document.getElementById('main-content');
+ let direct=false,pendingRoute=false,returnHash='#accueil';
+ function contactMode(hash=location.hash){
+  const h=hash.replace(/^#\/?/,'');
+  return h==='mes-demandes'?'mine':h==='contact'?'new':null;
+ }
+ function leaveContact(){
+  direct=false;
+  // Revenir uniquement dans ce document, jamais vers un site extérieur.
+  const nav=window.navigation,entries=nav?.entries(),current=nav?.currentEntry?.index??0;
+  for(let i=current-1;i>=0;i--){
+   const entry=entries[i];
+   if(!entry?.sameDocument||!entry.url)break;
+   const url=new URL(entry.url);
+   if(url.pathname!==location.pathname||url.search!==location.search)break;
+   if(contactMode(url.hash))continue;
+   if((url.hash||'#accueil')!==returnHash)break;
+   history.go(i-current);
+   return;
+  }
+  const oldURL=location.href;
+  history.replaceState(history.state,'',returnHash);
+  window.dispatchEvent(new HashChangeEvent('hashchange',{oldURL,newURL:location.href}));
+ }
+ function resumeRoute(){if(pendingRoute&&!state.busy)route();}
+ function route(event){
+  const mode=contactMode();
+  if(sitePage&&mode&&event?.oldURL){
+   const hash=new URL(event.oldURL).hash;
+   if(!contactMode(hash))returnHash=/^#[\w/-]+$/.test(hash)&&!['#main-content','#administration'].includes(hash)?hash:'#accueil';
+  }
+  if(sitePage&&(mode||direct)&&state.busy){pendingRoute=true;return;}
+  pendingRoute=false;
+  if(mode){direct=sitePage;open(mode);return;}
+  if(direct){
+   direct=false;trigger=null;
+   if(dialog.open)dialog.close();
+  }
+  if(/^#\/?administration$/.test(location.hash))open('admin');
+ }
  window.addEventListener('hashchange',route);window.SiteContact={open:options=>open('new',options),openMine:()=>open('mine'),openAdmin:()=>open('admin'),refresh:sync,get busy(){return state.busy;},
  mountAdmin(root,options={}){if(state.busy||dialog.open)return false;embeddedRoot=root;root.classList.add('contact-dialog','contact-inline');root.setAttribute('role','region');root.setAttribute('aria-labelledby','contact-inline-title');bind(root);if(!isAdmin())state=savedAdminState||{...fresh(),mode:'admin'};savedAdminState=null;if(options.updatesOnly||options.ticket){state.updatesOnly=!!options.updatesOnly;state.ticket=options.ticket;state.list=null;state.detail=null;}paint();if(actor&&!state.list&&!state.detail)void loadList();else if(!actor)void sync();return true;},
  unmountAdmin(){if(state.busy)return false;if(embeddedRoot){if(isAdmin())savedAdminState=state;embeddedRoot.replaceChildren();embeddedRoot=null;if(isAdmin())state=fresh();panelRun++;}return true;}};
- let restored=false;try{const saved=sessionStorage.getItem('site:contact:return');if(saved){sessionStorage.removeItem('site:contact:return');const previous=JSON.parse(saved);if(previous.at<=Date.now()&&Date.now()-previous.at<15*60*1000){open(previous.mode==='mine'?'mine':'new');restored=true;}}}catch{}
+ let restored=false;try{const saved=sessionStorage.getItem('site:contact:return');if(saved){sessionStorage.removeItem('site:contact:return');const previous=JSON.parse(saved);if(!contactMode()&&previous.at<=Date.now()&&Date.now()-previous.at<15*60*1000){open(previous.mode==='mine'?'mine':'new');restored=true;}}}catch{}
  if(!restored){route();let saved=false;try{saved=localStorage.getItem('sb-supabase-auth-token')!==null;}catch{}if(window.TCGAuth?.user||saved)void sync();}
 })();

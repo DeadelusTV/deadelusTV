@@ -10,9 +10,11 @@ test('Contact is in the common footer and signed-in history and administration a
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
  assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=contact-communaute-1"/);
- assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=contact-communaute-1"[^>]+data-contact-host="site"/);
+ assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=portail-07-1-navigation"[^>]+data-contact-host="site"/);
+ assert.ok(html.includes('assets/app.js?rev=portail-07-1-navigation"'));
  const support=read('public/admin/access-center.html');
- for(const ext of ['css','js'])assert.ok(support.includes('../assets/contact-centre.'+ext+'?rev=contact-communaute-1"'));
+ assert.ok(support.includes('../assets/contact-centre.css?rev=contact-communaute-1"'));
+ assert.ok(support.includes('../assets/contact-centre.js?rev=portail-07-1-navigation"'));
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
  assert.ok(read('public/assets/contact-centre.css').length>1000);
@@ -38,6 +40,83 @@ async function notifications(t, {user='viewer', staff=false, notice=false, count
  return {...p,root,button:p.$('site-notifications-toggle'),panel:p.$('site-notifications-panel'),
   count:root.querySelector('[data-site-count]'),find:selector=>root.querySelector(selector)};
 }
+async function navigation(t){
+ const p=await notifications(t),{w}=p,find=q=>w.document.querySelector(q);
+ const dialog=find('dialog.contact-dialog');
+ dialog.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+ p.handlers.site_support_my_requests=()=>({data:{items:[]}});
+ const go=async hash=>{
+  const oldURL=w.location.href;
+  w.history.pushState(null,'',hash);
+  w.dispatchEvent(new w.HashChangeEvent('hashchange',{oldURL,newURL:w.location.href}));
+  await tick();
+ };
+ return {...p,dialog,find,go};
+}
+test('Contact · quitter une adresse directe ferme la fenêtre sans renvoyer en arrière',async t=>{
+ const {go,dialog,w,find}=await navigation(t);
+ for(const hash of ['#contact','#mes-demandes','#/contact','#/mes-demandes']){
+  await go(hash);assert.ok(dialog.open);
+  assert.equal(find('[data-contact-mode][aria-current]').dataset.contactMode,hash.endsWith('contact')?'new':'mine');
+  await go('#tcg/regles');assert.ok(!dialog.open);
+  assert.equal(w.location.hash,'#tcg/regles');
+ }
+});
+test('Contact · fermer deux liens successifs retrouve la rubrique sans traverser un autre document',async t=>{
+ const {go,dialog,w}=await navigation(t),steps=[];
+ const entries=['#tcg/regles','#contact','#mes-demandes'].map(hash=>({sameDocument:true,url:new w.URL(hash,w.location.href).href}));
+ w.navigation={currentEntry:{index:2},entries:()=>entries};
+ w.history.go=n=>steps.push(n);
+ await go('#tcg/regles');await go('#contact');await go('#mes-demandes');dialog.close();
+ assert.deepEqual(steps,[-2]);
+ entries[0].sameDocument=false;
+ await go('#contact');dialog.close();
+ assert.deepEqual(steps,[-2]);
+ assert.equal(w.location.hash,'#tcg/regles');
+});
+test('Contact · fermeture explicite, onglets et brouillon de la même session',async t=>{
+ const {go,w,find,dialog}=await navigation(t);
+ await go('?source=local#tcg/regles');await go('#contact');
+ const input=find('[name=message]');
+ input.value='Brouillon privé';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+ find('[data-contact-mode=mine]').click();await tick();
+ assert.equal(w.location.hash,'#mes-demandes');
+ find('[data-contact-close]').click();await tick();
+ assert.equal(w.location.hash,'#tcg/regles');assert.equal(w.location.search,'?source=local');
+ find('[data-contact-open]').click();await tick();
+ assert.equal(find('[name=message]').value,'Brouillon privé');
+ find('[data-contact-mode=mine]').click();await tick();dialog.close();
+ assert.equal(w.location.hash,'#tcg/regles');
+});
+test('Mes demandes · après la reconnaissance du compte, seul l’onglet demandé est conservé',async t=>{
+ const {go,find,w,change,advance,calls}=await navigation(t);
+ await go('#contact');
+ const input=find('[name=message]');
+ input.value='Brouillon privé';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+ await go('#mes-demandes');
+ w.dispatchEvent(new w.Event('deadelustv:verification-pending'));
+ assert.equal(find('#contact-title').textContent,'Mes demandes');
+ assert.equal(find('[data-contact-form]'),null);
+ change('autre');await advance(0);await tick();
+ assert.equal(find('#contact-title').textContent,'Mes demandes');
+ assert.ok(calls.some(c=>c.name==='site_support_my_requests'&&c.user==='autre'));
+ find('[data-contact-mode=new]').click();await tick();
+ assert.equal(find('[name=message]').value,'');
+});
+test('Contact · Précédent pendant un envoi laisse finir la demande une seule fois',async t=>{
+ const {go,dialog,w,find,handlers,calls}=await navigation(t),sent=deferred();
+ handlers.site_support_submit=()=>sent.promise;
+ handlers.site_support_my_detail=()=>({data:{id:'ticket',number:25,area:'site',status:'new',topic:'suggestion',conversation:{items:[]}}});
+ await go('#contact');
+ for(const [name,value,type] of [['topic','suggestion','change'],['message','Proposition pour le site','input']]){
+  const input=find('[name='+name+']');input.value=value;input.dispatchEvent(new w.Event(type,{bubbles:true}));
+ }
+ find('[data-contact-form]').requestSubmit();await tick();
+ assert.equal(w.SiteContact.busy,true);await go('#tcg/regles');assert.ok(dialog.open);
+ sent.resolve({data:{id:'ticket',number:25}});await tick();
+ assert.equal(w.SiteContact.busy,false);assert.ok(!dialog.open);assert.equal(w.location.hash,'#tcg/regles');
+ assert.equal(calls.filter(c=>c.name==='site_support_submit').length,1);
+});
 async function contactDCG(t){
  const p=await notifications(t),w=p.w,find=q=>w.document.querySelector(q);
  const community={login:'orion',display_name:'Aurore',dcg_id:'31000000-0000-4000-8000-000000000001'};
