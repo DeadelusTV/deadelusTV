@@ -17,6 +17,53 @@ test('a site notification opens only its requested support conversation',async t
  assert.deepEqual(s.calls.filter(c=>c.name==='site_support_admin_detail').map(c=>c.args.p_id),[id]);
  assert.ok(s.$('#requests-root [name=reply]'));
 });
+test('Demandes reçues · fiche commune sans responsable ni identifiant technique, historique conservé',async t=>{
+ const s=setup({user:'support',permissions:false,hash:'#demandes'});t.after(()=>s.close());
+ const id=randomUUID(),dedicated='Compte dédié · '+id;
+ s.handlers.site_support_admin_detail=()=>({data:{
+  id:'ticket',number:42,area:'tcg',topic:'other',requester:'Joueur fictif',status:'in_progress',version:'v2',
+  assigned_to:dedicated,internal_note:'Note de test',
+  history:[{actor:dedicated,status:'in_progress',note:'Note de test'},{actor:'Iris',status:'new'}],
+  conversation:{community:{login:'aurore',display_name:'Aurore'},items:[
+   {kind:'requester',author:'Joueur fictif',body:'Essai de réponse'},
+   {kind:'staff',author:dedicated,body:'Message du panneau dédié'},
+   {kind:'staff',author:'Iris',body:'Réponse du Support'}
+  ]}
+ }});
+ await tick();await tick();s.$('[data-contact-ticket]').click();await tick();
+ const root=s.$('#requests-root');
+ assert.match(root.textContent,/En cours · Joueur fictif · Viewer/);
+ assert.match(root.textContent,/Communauté · @aurore · Aurore/);
+ assert.doesNotMatch(root.textContent,/Prise en charge|Compte dédié|Attribuer à/);
+ assert.ok(!root.innerHTML.includes(id));
+ assert.deepEqual(s.all('.contact-conversation strong').map(el=>el.textContent),['Joueur fictif','Administration','Iris']);
+ assert.match(s.$('.contact-history').textContent,/Administration · En cours.*Note de test.*Iris · Nouvelle/);
+ assert.equal(s.$('[name=note]').value,'Note de test');
+ assert.equal(s.calls.some(c=>c.name==='site_access_registry_state'),false);
+});
+test('Demandes reçues · les cases restent compactes et les deux options de réponse restent exclusives',async t=>{
+ const s=setup({user:'support',permissions:false,hash:'#demandes'});t.after(()=>s.close());
+ const d=s.w.document;
+ for(const link of d.querySelectorAll('link[rel=stylesheet]')){
+  const style=d.createElement('style');style.textContent=read('public'+new URL(link.href).pathname);d.head.append(style);
+ }
+ await tick();await tick();s.$('[data-contact-ticket]').click();await tick();
+ const options=s.all('.contact-reply-options label');
+ assert.equal(options.length,2);
+ for(const label of options){
+  const input=label.querySelector('input[type=checkbox]'),style=s.w.getComputedStyle(input);
+  assert.equal(s.w.getComputedStyle(label).display,'flex');
+  assert.match(style.width,/^\d+px$/);
+  assert.ok(parseInt(style.width)>=16&&parseInt(style.width)<=22);
+  assert.equal(style.height,style.width);
+ }
+ const draft=s.$('[name=reply]');draft.value='Brouillon de test';draft.dispatchEvent(new s.w.Event('input',{bubbles:true}));
+ options[0].click();assert.ok(s.$('[name=awaiting]').checked);
+ s.all('.contact-reply-options label')[1].click();
+ assert.ok(s.$('[name=resolve]').checked);assert.ok(!s.$('[name=awaiting]').checked);
+ assert.equal(s.$('[name=reply]').value,'Brouillon de test');
+ assert.equal(s.calls.some(c=>c.name==='site_support_admin_reply'),false);
+});
 function grant(s,person,code){const el=s.$('[data-person="'+person+'"][data-grant="'+code+'"]');el.checked=!el.checked;el.dispatchEvent(new s.w.Event('change',{bubbles:true}));}
 test('the recovered V2 page has a common auth shell, three tabs and shared contact assets',async()=>{
  const s=setup();try{await tick();await tick();const ids=s.all('[id]').map(e=>e.id);assert.equal(new Set(ids).size,ids.length);assert.equal(s.all('[data-tab]').length,3);for(const name of ['signin','signout','toggle','menu','status','note','news-link','journal-link','crew-link'])assert.ok(s.$('#site-account-'+name));assert.doesNotMatch(read('public/admin/access-center.js'),/createClient\s*\(|localStorage\.setItem|service_role|sb_secret_/);assert.match(read('public/index.html'),/data-contact-admin-page="admin\/access-center.html"/);}finally{s.close();}

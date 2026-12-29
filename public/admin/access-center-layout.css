@@ -1,5 +1,9 @@
 /* V2 layout reused by the authenticated site administration panel. */
 .demo-main{max-width:1360px}
+#requests .contact-reply-options{display:grid;gap:6px}
+#requests .contact-reply-options label{width:fit-content;max-width:100%;margin:0;min-height:32px;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
+#requests .contact-reply-options input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;padding:0;margin:1px 0 0;accent-color:#e7bb70;cursor:pointer}
+#requests [data-contact-reply] .contact-primary:hover{background:#ffdf9c;color:#17130c}
 .demo-banner{padding:20px 24px;border:1px solid #a37c48;border-left:4px solid #e7bb70;border-radius:12px;background:linear-gradient(115deg,#28241e,#1a1b1b);margin:0 0 34px}
 .demo-kicker{display:inline-block;font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:#edca89;margin-bottom:8px}
 .demo-banner p{max-width:1000px;margin:4px 0 10px}

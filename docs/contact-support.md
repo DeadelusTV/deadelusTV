@@ -41,7 +41,15 @@ Le demandeur retrouve ses conversations dans **Mes demandes**, avec leur statut,
 
 Les demandes sont liées au compte Twitch et communes aux deux sites : elles sont accessibles après connexion au même compte sur chaque origine. Les notes internes et les historiques administratifs ne sont jamais retournés au demandeur. Aucun courriel ni message Twitch/Discord n’est envoyé.
 
-## Administration du site
+## Demandes reçues sur le portail Twitch · E1.14, 30 décembre 2026
+
+Sur le portail TEST, les personnes habilitées ouvrent **Mon compte → Demandes reçues**. Cette boîte commune est distincte de **Mes demandes**, où chaque joueur consulte ses propres conversations, et du panneau Admin dédié sous MFA.
+
+La fiche affiche le statut, le demandeur, son profil et, le cas échéant, la communauté. Elle ne présente plus de responsable. Dans les messages et l’historique, le portail affiche « Administration » lorsque le serveur fournit le libellé technique d’un compte dédié suivi de son identifiant. Les autres noms, les textes et les traces côté serveur restent intacts.
+
+Sous **Répondre au demandeur**, chaque case est alignée à gauche de son libellé. Cocher une option décoche l’autre. Pour envoyer une réponse ordinaire sans demander de précisions ni résoudre le dossier, laisser les deux cases décochées.
+
+## Administration du site · fonctionnement historique du panneau V2
 
 Le panneau **Administration du site** du menu du compte ouvre désormais la page du site de test `/admin/access-center.html`, reprise du panneau V2, avec **Gestion des accès**, **Configuration des droits** et **Demandes**. Le lien depuis le DCG ouvre ce même panneau ; la connexion Twitch doit être active sur cette origine. Les statuts sont **Nouvelles**, **En cours**, **Résolues** ; un filtre permet de retrouver les réponses de joueurs non lues. L’équipe peut répondre, demander des précisions, clôturer avec une réponse et prendre en charge une demande. Les notes de traitement sont distinctes des messages envoyés au joueur.
 
