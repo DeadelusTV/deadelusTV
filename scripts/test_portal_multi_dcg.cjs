@@ -1,4 +1,108 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto');const{page,read,ids,tick,until}=require('./helpers/portal-dcg-dom.cjs');
+test('Mes DCG remplace les lecteurs de stock si les adhésions changent au retour',async()=>{
+ let active=ids.a;
+ const s=page({rpc:async(name,args,normal)=>{
+  const reply=await normal(name,args);
+  if(name==='tcg_portal'&&args.p_action==='memberships'){
+   const data=reply.data.data;
+   data.items=data.items.filter(x=>x.dcg_id===active);
+  }
+  return reply;
+ }});
+ try{
+  const stock=id=>s.d.querySelector('[data-dcg="'+id+'"] [data-portal-stock="booster"]');
+  await until(()=>stock(ids.a)?.textContent==='7');
+  assert.equal(stock(ids.b),null);
+  active=ids.b;s.w.dispatchEvent(new s.w.Event('focus'));
+  await until(()=>stock(ids.b)?.textContent==='9');
+  assert.equal(stock(ids.a),null);
+  assert.equal(s.d.querySelector('[data-dcg="'+ids.b+'"] [data-portal-stock="alkahest"]').textContent,'300');
+ }finally{s.close();}
+});
+test('lectures simultanées de Mes DCG : une identité, une réponse contrôlée par opération et par DCG',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  const c=await s.w.DCGPortal.client(),other=await s.w.DCGPortal.client();
+  let count=0,release;
+  const verify=s.raw.auth.getUser;
+  s.raw.auth.getUser=()=>{count++;return new Promise(resolve=>{release=()=>resolve(verify())});};
+  const loading=Promise.all([c.scoped(ids.a,'tcg_my_boosters'),other.scoped(ids.b,'tcg_my_boosters'),
+   c.scoped(ids.b,'tcg_my_xp'),other.portal('live',{dcg_id:ids.a})]);
+  await tick();assert.equal(count,1);release();
+  const [a,b,xp,live]=await loading;
+  assert.equal(a.data.shop.dust.balance,200);
+  assert.equal(b.data.shop.dust.balance,300);
+  assert.equal(xp.data.broadcaster_id,'22002');
+  assert.equal(live.dcg_id,ids.a);
+  assert.equal(s.calls.filter(c=>c.name==='tcg_dcg_rpc').length,3);
+  const next=c.scoped(ids.a,'tcg_my_xp');
+  await tick();assert.equal(count,2);release();await next;
+ }finally{s.close();}
+});
+test('les lectures simultanées refusées se débloquent et une écriture vérifie sa propre identité',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  const c=await s.w.DCGPortal.client(),verify=s.raw.auth.getUser;
+  let reject,checks=0;
+  s.raw.auth.getUser=()=>++checks===1?new Promise((_,fail)=>{reject=fail}):verify();
+  const first=Promise.allSettled([c.scoped(ids.a,'tcg_my_xp'),c.scoped(ids.b,'tcg_my_boosters')]);
+  await tick();assert.equal(checks,1);
+  await c.portal('listing',{dcg_id:ids.a,listed:false});assert.equal(checks,2);
+  reject(Error('indisponible'));
+  assert.ok((await first).every(r=>r.status==='rejected'));
+  assert.ok(!s.calls.some(x=>x.name==='tcg_dcg_rpc'));
+  assert.equal((await c.scoped(ids.b,'tcg_my_boosters')).data.available,9);
+  assert.equal(checks,3);
+ }finally{s.close();}
+});
+test('une nouvelle session ne rejoint pas une vérification encore en cours',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  const c=await s.w.DCGPortal.client(),verify=s.raw.auth.getUser;
+  let release,checks=0;
+  s.raw.auth.getUser=()=>++checks===1?new Promise(resolve=>{release=()=>resolve(verify())}):verify();
+  const previous=c.scoped(ids.a,'tcg_my_xp');
+  await tick();s.setToken('FICTITIOUS_RENEWED');
+  const current=c.scoped(ids.b,'tcg_my_xp');
+  await tick();assert.equal(checks,2);release();
+  await assert.rejects(previous,/session/);
+  assert.equal((await current).data.broadcaster_id,'22002');
+  assert.ok(!s.calls.some(x=>x.args?.p_dcg_id===ids.a));
+  await assert.rejects(c.memberships(ids.onlyA),/Compte/);
+ }finally{s.close();}
+});
+test('adhésions identiques en cours uniquement, puis relecture après changement et après résolution',async()=>{
+ let release,count=0;
+ const s=page({hash:'#phasmophobia',rpc:(name,args,normal)=>{
+  if(args.p_action==='memberships'&&++count===1)return new Promise(resolve=>{release=()=>resolve(normal(name,args))});
+  return normal(name,args);
+ }});
+ try{
+  const c=await s.w.DCGPortal.client(),other=await s.w.DCGPortal.client();
+  const list=c.memberships(ids.shared);
+  await until(()=>release);
+  const same=other.portal('memberships');await tick();assert.equal(count,1);
+  s.w.dispatchEvent(new s.w.Event('tcg:directory-change'));
+  const fresh=other.portal('memberships');await tick();assert.equal(count,2);
+  release();assert.equal((await list).length,2);assert.equal((await same).items.length,2);
+  assert.equal((await fresh).items.length,2);
+  await c.memberships();assert.equal(count,3);
+ }finally{s.close();}
+});
+test('le premier niveau général réutilise le DCG affiché puis vérifie de nouveau les adhésions',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  const c=await s.w.DCGPortal.client({initialXP:{owner:ids.shared,dcg:ids.b}});
+  assert.equal((await c.rpc('dcg_my_xp')).data.level,2);
+  assert.equal(s.calls.filter(x=>x.args.p_action==='memberships').length,0);
+  assert.equal((await c.rpc('dcg_my_xp')).data.level,2);
+  assert.equal(s.calls.filter(x=>x.args.p_action==='memberships').length,1);
+  assert.deepEqual(s.calls.filter(x=>x.args.p_action==='general_xp').map(x=>x.args.p_payload.dcg_id),[ids.b,ids.a]);
+  const wrong=await s.w.DCGPortal.client({initialXP:{owner:ids.ownerB,dcg:ids.b}});
+  assert.ok((await wrong.rpc('dcg_my_xp')).error);
+  assert.equal(s.calls.filter(x=>x.args.p_action==='general_xp').length,2);
+ }finally{s.close();}
+});
 test('portal client rejects foreign actor or DCG and never reads a historical table',async()=>{for(const foreign of ['actor','dcg']){const s=page({user:ids.onlyA,rpc:async(n,a,normal)=>{const r=await normal(n,a);if(n==='tcg_dcg_rpc')r.data[foreign==='actor'?'actor_id':'dcg_id']=foreign==='actor'?ids.ownerB:ids.b;return r;}});try{const c=await s.w.DCGPortal.client();await assert.rejects(c.scoped(ids.a,'tcg_my_boosters'));const r=await c.rpc('tcg_inventory_groups');assert.ok(r.error);assert.equal(s.calls.some(x=>x.name==='tcg_inventory_groups'),false);}finally{s.close();}}});
 test('a response arriving after token or account change is discarded',async()=>{let release;const s=page({hash:'#phasmophobia',rpc:(n,a,normal)=>n==='tcg_dcg_rpc'?new Promise(r=>release=()=>normal(n,a).then(r)):normal(n,a)});try{const c=await s.w.DCGPortal.client(),r=c.scoped(ids.a,'tcg_my_boosters');await until(()=>release);s.setToken('NEW_FICTITIOUS_TOKEN');release();await assert.rejects(r,/session/);}finally{s.close();}});
 test('the site Pass uses only its dedicated VPS function and the verified session',async()=>{

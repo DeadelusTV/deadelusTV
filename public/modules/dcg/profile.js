@@ -143,16 +143,21 @@
     const run=generation,owner=state.owner,serial=++request;state.loading=true;state.error=false;paint();
     const current=()=>valid(run,owner)&&serial===request;
     try{
-      const client=await window.DCGPortal.client(),verified=await client.auth.getUser();
-      if(!current())return;if(verified.error||verified.data?.user?.id!==owner)throw Error('Identity changed');
-      const spaces=await client.memberships();if(!current())return;state.spaces=spaces;state.registered=spaces.length>0;
+      const client=await window.DCGPortal.client();
+      if(!current())return;
       if(state.view==='cartes'){
-        const data=await client.inventory({p_search:state.search,p_sort:state.sort,p_direction:state.direction,p_offset:state.offset});if(!current())return;
-        if(!Number.isSafeInteger(data.total)||data.total<0||!Number.isSafeInteger(data.total_copies)||data.total_copies<0||data.items.length>24)throw Error('Page invalide');
-        const codes=new Map(spaces.map(space=>[space.id,space.dcgCode]));
-        const extra=await client.routeCodes(data.items.filter(item=>!item.space.common&&!codes.has(item.space.dcg_id)).map(item=>item.space.dcg_id));if(!current())return;
-        state.items=data.items.map(item=>({...item,space:item.space.common?{...item.space,id:item.space.dcg_id,name:item.space.display_name}:window.DCGPortal.space(item.space,codes.get(item.space.dcg_id)||extra.get(item.space.dcg_id))}));
+        const {data,codes,registered}=await client.inventory({
+          p_search:state.search,p_sort:state.sort,p_direction:state.direction,p_offset:state.offset
+        },owner);
+        if(!current())return;
+        if(!Number.isSafeInteger(data.total)||data.total<0||!Number.isSafeInteger(data.total_copies)||data.total_copies<0)throw Error('Page invalide');
+        state.registered=registered;
+        state.items=data.items.map(item=>({...item,space:item.space.common?{...item.space,id:item.space.dcg_id,name:item.space.display_name}:window.DCGPortal.space(item.space,codes.get(item.space.dcg_id))}));
         state.total=data.total;state.totalCopies=data.total_copies;state.next=data.next_offset;
+      }else{
+        const spaces=await client.memberships(owner);
+        if(!current())return;
+        state.spaces=spaces;state.registered=spaces.length>0;
       }
       state.loading=false;paint();
       // Une réponse tardive ne doit pas reprendre le focus si le joueur s’est déplacé.

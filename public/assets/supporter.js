@@ -77,10 +77,10 @@
       if (avatarDcg && !groups.has(avatarDcg)) groups.set(avatarDcg, new Set());
       if (!avatarDcg) selfActive = false;
 
-      for (const [dcg, models] of groups) {
+      async function readAppearance([dcg, models]) {
         const space = spaces.get(dcg);
-        if (!space) { cache.delete(dcg); continue; }
-        if (Date.now() < (retryAt.get(dcg) || 0)) continue;
+        if (!space) { cache.delete(dcg); return; }
+        if (Date.now() < (retryAt.get(dcg) || 0)) return;
         try {
           const ids = [...models];
           const flags = new Map();
@@ -107,6 +107,12 @@
           retryAt.set(dcg, retryAfter(error));
           if (dcg === avatarDcg) selfActive = false;
         }
+      }
+      // Les effets restent propres à chaque DCG. Limiter la concurrence dans la galerie.
+      const entries = [...groups];
+      const batchSize = 3;
+      for (let i = 0; i < entries.length && current(); i += batchSize) {
+        await Promise.all(entries.slice(i, i + batchSize).map(readAppearance));
       }
       if (current()) paint();
     } catch (error) {

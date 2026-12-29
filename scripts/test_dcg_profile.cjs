@@ -1,5 +1,66 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 const item=(dcg=ids.a,extra={})=>({group_key:dcg+':one',quantity:2,display:{model_id:ids.onlyA,name:'Carte test',collection:'Viewers',rarity_level:3,finish:'normal',star_count:3,is_first:false,catalogue_number:3,...extra},space:rows.find(s=>s.dcg_id===dcg)});
+test('tri et recherche vérifient le propriétaire et les liens visibles sans relire son annuaire',async()=>{
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item(ids.b),item(ids.b)]});
+ try{
+  await until(()=>s.d.querySelector('[data-profile-open]'));
+  const sort=s.d.querySelector('[data-profile-sort]'),form=s.d.querySelector('[data-profile-search-form]');
+  sort.value='number';sort.dispatchEvent(new s.w.Event('change',{bubbles:true}));
+  await until(()=>!sort.disabled);
+  form.querySelector('input').value='Carte';form.dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));
+  await until(()=>!sort.disabled);
+  assert.equal(s.calls.filter(x=>x.name==='tcg_portal_inventory').length,3);
+  assert.equal(s.calls.filter(x=>x.args?.p_action==='memberships').length,0);
+  const links=s.calls.filter(x=>x.name==='tcg_dcg_route_codes');
+  assert.equal(links.length,3);for(const call of links)assert.deepEqual([...call.args.p_dcg_ids],[ids.b]);
+  const c=await s.w.DCGPortal.client();
+  await assert.rejects(c.inventory({},ids.admin),/Compte/);
+  assert.equal(s.calls.filter(x=>x.name==='tcg_portal_inventory').length,3);
+ }finally{s.close();}
+});
+test('la galerie vide distingue une panne des adhésions et une recherche sans résultat',async()=>{
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[],rpc:(n,a,normal)=>
+  a.p_action==='memberships'?{error:Error('indisponible')}:normal(n,a)});
+ try{
+  await until(()=>s.d.querySelector('[data-profile-retry]'));
+  assert.equal(s.d.querySelector('#dcg-profile-root [data-portal-search-open]'),null);
+  const c=await s.w.DCGPortal.client();
+  const result=await c.inventory({p_search:'inconnue',p_offset:0},ids.shared);
+  assert.equal(result.data.total,0);
+  assert.equal(s.calls.filter(x=>x.args.p_action==='memberships').length,1);
+ }finally{s.close();}
+});
+test('une rotation de session pendant la résolution des liens ne publie aucune carte',async()=>{
+ let release;
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item()],rpc:(n,a,normal)=>
+  n==='tcg_dcg_route_codes'?new Promise(resolve=>{release=()=>resolve(normal(n,a))}):normal(n,a)});
+ try{
+  await until(()=>release);s.setToken('FICTITIOUS_ROTATION');release();
+  await until(()=>s.d.querySelector('[data-profile-retry]'));
+  assert.equal(s.d.querySelector('[data-profile-open]'),null);
+ }finally{s.close();}
+});
+test('les effets visuels se chargent par trois et une déconnexion annule la suite',async()=>{
+ const spaces=[ids.a,ids.b,ids.onlyA,ids.ownerA,ids.ownerB,ids.admin].map((dcg_id,i)=>({...rows[0],dcg_id,broadcaster_id:String(200+i)}));
+ const pending=[];
+ const s=page({hash:'#phasmophobia',memberships:spaces,rpc:(n,a,normal)=>{
+  if(a.p_rpc!=='tcg_supporter_appearance')return normal(n,a);
+  return new Promise(resolve=>pending.push(()=>resolve({error:Error('refus')})));
+ }});
+ try{
+  s.w.eval(read('public/assets/supporter.js'));
+  for(const row of spaces){
+   const card=s.d.createElement('tcg-card');
+   card.setAttribute('data-supporter-dcg',row.dcg_id);card.setAttribute('model-id',ids.a);
+   s.d.body.append(card);s.w.TCGSupport.registerCard(card);
+  }
+  const task=s.w.TCGSupport.refresh();await until(()=>pending.length>=3);assert.equal(pending.length,3);
+  await s.auth(null);
+  for(const resolve of pending)resolve();
+  await task;await tick();assert.equal(pending.length,3);
+  assert.equal(s.d.querySelector('[supporter-active="true"]'),null);
+ }finally{s.close();}
+});
 test('une galerie vide propose la recherche de streamer seulement sans DCG',async()=>{
  for(const memberships of [[],rows]){
   const s=page({hash:'#tcg/mon-compte/cartes',memberships,inventory:[]})
