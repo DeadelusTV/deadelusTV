@@ -153,7 +153,7 @@ test('only duplicates have a quantity badge and a single copy keeps its avatar a
   assert.equal(first.querySelector('.portal-owned-quantity'),null)
   assert.equal(second.querySelector('.portal-owned-quantity').textContent,'×2')
   assert.equal(first.querySelector('.portal-owned-avatar img').src,rows[0].avatar_url)
-  assert.match(first.getAttribute('aria-label'),/1 exemplaire$/)
+  assert.match(first.getAttribute('aria-label'),/Viewers · 1 exemplaire · /)
   first.click()
   assert.match(s.d.querySelector('[data-profile-dialog]').textContent,/Exemplaires possédés\s*1\b/)
  }finally{s.close()}
@@ -174,7 +174,7 @@ test('gallery uses the correct portrait and count, keeps details in the dialog a
    assert.equal(button.querySelector('.portal-owned-quantity').textContent,index?'×2':'×13')
    assert.doesNotMatch(button.textContent,/Carte test|N° |Normale/)
   }
-  assert.match(buttons[0].getAttribute('aria-label'),/N° 50.*Étoile A.*13 exemplaires/)
+  assert.match(buttons[0].getAttribute('aria-label'),/Viewers · 13 exemplaires · N° 50 · Étoile A/)
   buttons[0].click()
   const modal=s.d.querySelector('[data-profile-dialog]')
   const turn=modal.querySelector('[data-profile-flip]')
@@ -182,6 +182,7 @@ test('gallery uses the correct portrait and count, keeps details in the dialog a
   assert.equal(modal.querySelector('.portal-card-back img').src,rows[0].avatar_url)
   for(const back of [false,true,false]){
    assert.equal(turn.getAttribute('aria-pressed'),String(back))
+   assert.equal(turn.querySelector('#profile-flip-action').textContent,back?'Voir le recto':'Voir le dos')
    assert.equal(turn.querySelector('.portal-card-front').getAttribute('aria-hidden'),String(back))
    assert.equal(turn.querySelector('.portal-card-back').getAttribute('aria-hidden'),String(!back))
    assert.equal(modal.open,true)

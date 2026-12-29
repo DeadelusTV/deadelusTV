@@ -23,15 +23,23 @@
 #page-tcg .portal-owned-avatar,#page-tcg .portal-owned-quantity{position:absolute;top:-21px;z-index:2;display:grid;place-items:center;box-sizing:border-box;height:28px;border:1px solid #f5d68b;border-radius:50px;background:#16130e;color:#ffe0a1;box-shadow:0 2px 9px #000b;font-size:12px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 #page-tcg .portal-owned-avatar{left:-5px;width:28px;overflow:hidden}
 #page-tcg .portal-owned-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#page-tcg .portal-owned-avatar:has(img)>span{display:none}
 #page-tcg .portal-owned-quantity{right:-5px;min-width:34px;padding:0 8px;pointer-events:none}
 #page-tcg .portal-owned-open:is(:hover,:focus-visible) .portal-owned-quantity{color:#16130e;background:#ffe0a1}
 #page-tcg .portal-owned-pages{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:18px;margin:36px 0;font-size:12px;color:var(--muted)}
 #page-tcg .portal-owned-pages button:disabled{opacity:.35;cursor:default}
-#page-tcg .portal-card-dialog{box-sizing:border-box;width:min(920px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);margin:auto;padding:45px 30px 30px;border:1px solid #a4874a;border-radius:20px;background:#111315;color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
+#page-tcg .portal-card-dialog{box-sizing:border-box;width:min(920px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);margin:auto;padding:58px 30px 30px;border:1px solid #a4874a;border-radius:20px;background:#111315;color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
 #page-tcg .portal-card-dialog::backdrop{background:#020307d9;backdrop-filter:blur(6px)}
-#page-tcg .portal-dialog-close{position:absolute;top:10px;right:14px;width:32px;height:32px;border:1px solid var(--border);border-radius:50%;background:#1b1c20;color:var(--ink);font:24px/1 Georgia,serif;cursor:pointer}
+#page-tcg .portal-dialog-close{position:absolute;top:8px;right:14px;width:44px;height:44px;border:1px solid #857452;border-radius:50%;background:#1b1c20;color:var(--ink);font:24px/1 Georgia,serif;cursor:pointer}
 #page-tcg .portal-card-detail{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;align-items:center}
-#page-tcg .portal-card-large{display:block;width:100%;aspect-ratio:591/1004;min-width:0;border:0;padding:0;background:none;color:inherit;perspective:1200px;cursor:pointer}
+#page-tcg .portal-card-large{position:relative;display:block;width:100%;aspect-ratio:591/1004;min-width:0;border:0;padding:0;background:none;color:inherit;perspective:1200px;cursor:pointer}
+#page-tcg .portal-flip-label{
+  position:absolute;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  left:0;top:-50px;min-height:44px;color:var(--gold-light);font-size:14px;font-weight:600;
+}
+#page-tcg .portal-card-large:is(:hover,:focus-visible) .portal-flip-label{
+  text-decoration:underline;text-underline-offset:4px;
+}
 #page-tcg .portal-card-large:focus-visible{outline:2px solid var(--gold-light);outline-offset:6px;border-radius:14px}
 #page-tcg .portal-card-turn{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.65,.25,1)}
 #page-tcg .portal-card-large[aria-pressed="true"] .portal-card-turn{transform:rotateY(180deg)}
@@ -85,7 +93,7 @@
 #page-tcg .portal-profile-xp-details .dcg-xp-details__stats{gap:12px 16px;margin:18px 0}
 #page-tcg .portal-profile-xp-details dd{font-size:17px}
 #page-tcg .portal-owned-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
-#page-tcg .portal-account-space h3{font-size:clamp(20px,5.6vw,25px)}
+#page-tcg .portal-account-space h2{font-size:clamp(20px,5.6vw,25px)}
 #page-tcg .portal-account-actions a{text-align:center}
 #page-tcg .portal-profile-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin:12px 0}
 #page-tcg .portal-profile-filters label{min-width:0;gap:4px}
@@ -98,7 +106,7 @@
 #page-tcg .portal-owned-count{margin:14px 0 20px;scroll-margin-top:-16px}
 #page-tcg .portal-owned-pages{gap:10px;margin:26px 0}
 #page-tcg .portal-owned-pages button{padding:10px;min-height:44px}
-#page-tcg .portal-card-dialog{padding:45px 20px 24px}
+#page-tcg .portal-card-dialog{padding:58px 20px 24px}
 #page-tcg .portal-card-detail{grid-template-columns:minmax(0,1fr);gap:22px}
 #page-tcg .portal-card-large{max-width:300px;justify-self:center}
 #page-tcg .portal-card-detail h2{font-size:27px}

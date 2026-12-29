@@ -37,7 +37,7 @@
         return;
       }
       if(state){
-        host.insertAdjacentHTML('beforeend',window.DCGXP.markup(state,{label:scope==='general'?'Niveau général':'Niveau de ce DCG',scope,interactive:true,busy,previousState,compact}));
+        host.insertAdjacentHTML('beforeend',window.DCGXP.markup(state,{label:scope==='general'?'Niveau général':'Niveau de ce DCG',scope,interactive:true,busy,previousState,compact,showHint:!detailsHost}));
         if(detailsHost){detailsHost.insertAdjacentHTML('beforeend',details());window.DCGHeader?.refreshBrand();}
         stopAnimation=window.DCGXP.animate(host);
         previousState=null;

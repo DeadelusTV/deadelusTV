@@ -76,7 +76,7 @@
  function paint(){
   if(!host)return;
   const resumed=owner?Object.entries(actions).filter(([a])=>pending(a)).map(([a,label])=>'<button class="button-outline" data-common-resume="'+a+'">Reprendre la dernière demande : '+label+'</button>').join(''):'';
-  host.innerHTML='<header class="portal-heading"><div class="bread">DES UNIVERS À PARTAGER</div><h1>Collections communes</h1><p>Les cartes communes s’échangent à rareté égale, sans revente, enchère ni évolution.</p></header>'+(error?'<p role="alert">'+esc(error)+'</p>':'')+resumed+'<div class="portal-common-grid">'+shop()+'</div>'+personal();
+  host.innerHTML=(error?'<p role="alert">'+esc(error)+'</p>':'')+resumed+'<div class="portal-common-grid">'+shop()+'</div>'+personal();
   for(const form of host.querySelectorAll('[data-common-purchase]'))if(form.elements.dcg)void wallet(form);
  }
  async function wallet(form){
@@ -155,7 +155,12 @@
   finally{if(current())button.disabled=false;}
  }
  function click(e){
-  if(e.target.closest('[data-common-retry]')){error='';e.target.disabled=true;void load();}
+  const retry=e.target.closest('[data-common-retry]');
+  if(retry){
+   error='';
+   if(document.activeElement===retry)host.parentElement.querySelector('h1')?.focus({preventScroll:true});
+   retry.disabled=true;void load();
+  }
   const command=e.target.closest('[data-common-command]');if(command)void mutation(command.dataset.commonCommand,{trade_id:command.dataset.id});
   const resume=e.target.closest('[data-common-resume]');if(resume){const action=resume.dataset.commonResume,p=pending(action);if(p)void mutation(action,JSON.parse(p.signature));}
   if(e.target.closest('[data-common-find]'))void findPartner(e.target.closest('form'));
@@ -166,7 +171,17 @@
   if(e.target.matches('[data-common-trade] select[name="mine"]'))clearPartners(e.target.form);
  }
  function unmount(){serial++;operation=null;if(host){host.removeEventListener('submit',submit);host.removeEventListener('click',click);host.removeEventListener('change',change);host.removeEventListener('input',input);}host=null;state=null;owner=null;partners=[];}
- function mount(node){unmount();host=node;if(!node)return;error='';host.innerHTML='<p role="status">Lecture des collections communes…</p>';host.addEventListener('submit',submit);host.addEventListener('click',click);host.addEventListener('change',change);host.addEventListener('input',input);void load();}
+ function mount(node){
+  unmount();
+  if(!node)return;
+  // Le titre et la cible du focus survivent à la lecture des offres et aux changements de compte.
+  node.innerHTML='<header class="portal-heading"><div class="bread">DES UNIVERS À PARTAGER</div><h1>Collections communes</h1><p>Les cartes communes s’échangent à rareté égale, sans revente, enchère ni évolution.</p></header><div data-common-content></div>';
+  host=node.querySelector('[data-common-content]');
+  error='';host.innerHTML='<p role="status">Lecture des collections communes…</p>';
+  host.addEventListener('submit',submit);host.addEventListener('click',click);
+  host.addEventListener('change',change);host.addEventListener('input',input);
+  void load();
+ }
  window.addEventListener('deadelustv:auth-change',()=>{if(host){state=null;offers=[];spaces=[];owner=null;partners=[];operation=null;host.replaceChildren();void load();}});
  window.DCGCommon=Object.freeze({mount,unmount,updateLinks,backUrl});
 })();
