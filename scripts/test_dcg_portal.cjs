@@ -1312,13 +1312,13 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'dcg-galerie-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'drops-jour-live-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'premiere-inscription-1','dcg-xp-pass':'finitions-dcg-04',profile:'mobile-05-2',common:'dcg-galerie-1','portal-live':'live-focus-1',portal:'mobile-05-2'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
  assert.match(html,/modules\/dcg\/portal\.css\?rev=dcg-mobile-04/);
- assert.match(html,/modules\/dcg\/profile\.css\?rev=dcg-galerie-1/);
+ assert.match(html,/modules\/dcg\/profile\.css\?rev=mobile-05-2/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);
 });

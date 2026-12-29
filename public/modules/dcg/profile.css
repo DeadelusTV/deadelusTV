@@ -9,7 +9,12 @@
 #page-tcg .portal-profile-filters input,#page-tcg .portal-profile-filters select{max-width:100%;padding:12px;border:1px solid var(--border);border-radius:9px;background:#141519;color:var(--ink);font:inherit}
 #page-tcg .portal-profile-filters input{width:310px}
 #page-tcg .portal-profile-filters select{min-width:145px;cursor:pointer}
-#page-tcg .portal-owned-count{color:var(--muted);font-size:12px;margin:24px 0}
+#page-tcg .portal-account-space>img+div{min-width:0;overflow-wrap:anywhere}
+#page-tcg .portal-account-section{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#page-tcg .portal-owned-count{color:var(--muted);font-size:12px;margin:24px 0;scroll-margin-top:12px}
+#page-tcg .portal-profile-empty{padding:24px;text-align:center;overflow-wrap:anywhere}
+#page-tcg .portal-profile-empty .portal-empty{padding:0;margin:0;font-size:15px;line-height:1.55}
+#page-tcg .portal-profile-empty button{margin-top:16px}
 #page-tcg .portal-owned-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 22px}
 #page-tcg .portal-owned-card{position:relative;min-width:0}
 #page-tcg .portal-owned-open{display:block;width:100%;max-width:160px;margin:auto;padding:21px 0 0;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer;isolation:isolate}
@@ -20,7 +25,7 @@
 #page-tcg .portal-owned-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #page-tcg .portal-owned-quantity{right:-5px;min-width:34px;padding:0 8px;pointer-events:none}
 #page-tcg .portal-owned-open:is(:hover,:focus-visible) .portal-owned-quantity{color:#16130e;background:#ffe0a1}
-#page-tcg .portal-owned-pages{display:flex;justify-content:center;align-items:center;gap:18px;margin:36px 0;font-size:12px;color:var(--muted)}
+#page-tcg .portal-owned-pages{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:18px;margin:36px 0;font-size:12px;color:var(--muted)}
 #page-tcg .portal-owned-pages button:disabled{opacity:.35;cursor:default}
 #page-tcg .portal-card-dialog{box-sizing:border-box;width:min(920px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);margin:auto;padding:45px 30px 30px;border:1px solid #a4874a;border-radius:20px;background:#111315;color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
 #page-tcg .portal-card-dialog::backdrop{background:#020307d9;backdrop-filter:blur(6px)}
@@ -80,14 +85,40 @@
 #page-tcg .portal-profile-xp-details .dcg-xp-details__stats{gap:12px 16px;margin:18px 0}
 #page-tcg .portal-profile-xp-details dd{font-size:17px}
 #page-tcg .portal-owned-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
-#page-tcg .portal-profile-filters,#page-tcg .portal-profile-filters label{width:100%}
-#page-tcg .portal-profile-filters input{width:100%;box-sizing:border-box}
-#page-tcg .portal-profile-filters select{width:100%;box-sizing:border-box;min-width:0}
+#page-tcg .portal-account-space h3{font-size:clamp(20px,5.6vw,25px)}
+#page-tcg .portal-account-actions a{text-align:center}
+#page-tcg .portal-profile-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin:12px 0}
+#page-tcg .portal-profile-filters label{min-width:0;gap:4px}
+#page-tcg .portal-profile-filters input,#page-tcg .portal-profile-filters select,#page-tcg .portal-profile-filters button{
+  width:100%;min-width:0;min-height:44px;padding:7px;box-sizing:border-box
+}
+#page-tcg .portal-profile-filters input{font-size:16px}
+#page-tcg .portal-profile-filters input::placeholder{font-size:13px}
+#page-tcg .portal-profile-filters select{font-size:14px}
+#page-tcg .portal-owned-count{margin:14px 0 20px;scroll-margin-top:-16px}
+#page-tcg .portal-owned-pages{gap:10px;margin:26px 0}
+#page-tcg .portal-owned-pages button{padding:10px;min-height:44px}
 #page-tcg .portal-card-dialog{padding:45px 20px 24px}
 #page-tcg .portal-card-detail{grid-template-columns:minmax(0,1fr);gap:22px}
 #page-tcg .portal-card-large{max-width:300px;justify-self:center}
 #page-tcg .portal-card-detail h2{font-size:27px}
-#page-tcg .portal-profile-tabs{gap:20px}
+#page-tcg .portal-profile-tabs,#page-tcg .portal-profile-views{margin:0 0 15px;gap:8px 14px}
+#page-tcg .portal-profile-views a{padding:11px 12px}
+}
+@media(max-width:1050px){
+#page-tcg .portal-account-space>img+div{flex:1 1 0}
+}
+@media(min-width:601px) and (max-width:900px){
+#page-tcg .portal-profile-filters{display:grid;grid-template-columns:minmax(0,1fr) auto 140px 119px;gap:8px}
+#page-tcg .portal-profile-filters button{padding:10px 12px}
+#page-tcg .portal-owned-count{scroll-margin-top:-4px}
+#page-tcg .portal-profile-filters label{min-width:0}
+#page-tcg .portal-profile-filters input,#page-tcg .portal-profile-filters select{width:100%;min-width:0;padding:10px}
+#page-tcg .portal-profile-filters :is(button,input,select){min-height:44px}
+}
+@media(max-width:19.5em){
+#page-tcg .portal-profile-filters{grid-template-columns:minmax(0,1fr)}
+#page-tcg .portal-account-space>img+div{flex-basis:100%}
 }
 
 #page-tcg .portal-profile-xp-medal[hidden]+.portal-profile-xp-details{grid-column:1/-1}

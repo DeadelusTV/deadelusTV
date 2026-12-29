@@ -74,19 +74,72 @@
     modal.showModal();
   }
   function filters(){return '<form class="portal-profile-filters" data-profile-search-form role="search"><label>Rechercher une carte<input type="search" maxlength="80" name="search" data-profile-search value="'+esc(state.search)+'" placeholder="Nom ou collection…"></label><button class="button-outline" type="submit" '+(state.loading?'disabled':'')+'>Rechercher</button><label>Trier par<select data-profile-sort '+(state.loading?'disabled':'')+'>'+Object.entries(sorts).map(([value,label])=>'<option value="'+value+'"'+(state.sort===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Ordre<select data-profile-direction '+(state.loading?'disabled':'')+'><option value="asc"'+(state.direction==='asc'?' selected':'')+'>Croissant</option><option value="desc"'+(state.direction==='desc'?' selected':'')+'>Décroissant</option></select></label></form>';}
+  function emptyProfile(message){
+    const action=state.registered?'':'<button type="button" class="button-primary" data-portal-search-open aria-haspopup="dialog">Rechercher un streamer</button>';
+    return '<div class="panel portal-profile-empty">'+blank(message)+action+'</div>';
+  }
+  function paintCards(){
+    if(!state.total&&!state.search&&!state.offset){
+      host.innerHTML=emptyProfile('Tu ne possèdes pas encore de carte.');
+      return;
+    }
+    // Garder les champs en place pendant la lecture de la page suivante.
+    if(!host.querySelector('[data-profile-results]')){
+      host.innerHTML=filters()+'<p class="portal-owned-count" role="status"></p><div data-profile-results></div>'+dialog();
+    }
+    const results=host.querySelector('[data-profile-results]');
+    const count=host.querySelector('.portal-owned-count');
+    const paged=state.offset>0||state.next!==null;
+    const page=Math.floor(state.offset/24)+1;
+    const versions=state.total+(state.total>1?' versions':' version');
+    const copies=state.totalCopies+(state.totalCopies>1?' exemplaires possédés':' exemplaire possédé');
+    count.hidden=state.total===0;
+    count.textContent=(paged?'Page '+page+' · ':'')+versions+' · '+copies;
+    const cards=state.items.map(thumbnail).join('');
+    const empty=state.search
+      ? '<div class="panel portal-profile-empty">'+blank('Aucune carte possédée ne correspond à cette recherche.')+
+        '<button class="button-outline" type="button" data-profile-reset>Effacer la recherche</button></div>'
+      : blank('Il n’y a plus de cartes sur cette page.');
+    const pages=paged?'<nav class="portal-owned-pages" aria-label="Pages des cartes possédées">'+
+      '<button class="button-outline" type="button" data-profile-page="previous" '+(!state.offset?'disabled':'')+'>← Précédente</button>'+
+      '<span>Page '+page+'</span><button class="button-outline" type="button" data-profile-page="next" '+(state.next===null?'disabled':'')+'>Suivante →</button></nav>':'';
+    results.innerHTML=(cards?'<div class="portal-owned-grid">'+cards+'</div>':empty)+pages;
+    results.removeAttribute('inert');
+    for(const field of host.querySelectorAll('.portal-profile-filters :is(button,select)'))field.disabled=false;
+  }
   function paint(){
     if(!host||!state)return;
     close(false);
-    if(state.loading&&!state.registered){host.innerHTML=blank('Recherche de tes constellations…');return;}
+    if(state.loading){
+      const results=host.querySelector('[data-profile-results]');
+      if(!results){host.innerHTML=blank('Recherche de tes constellations…');return;}
+      const count=host.querySelector('.portal-owned-count');
+      count.hidden=false;
+      count.textContent='Chargement des cartes…';
+      results.setAttribute('inert','');
+      for(const field of host.querySelectorAll('.portal-profile-filters :is(button,select)'))field.disabled=true;
+      return;
+    }
     if(state.error){host.innerHTML=blank('Impossible de charger tes constellations pour le moment.')+'<button class="button-outline" type="button" data-profile-retry>Réessayer</button>';return;}
     if(state.view==='constellations'){
-      host.innerHTML='<section class="portal-account-section" aria-label="Mes DCG">'+((state.spaces||[]).map(space=>'<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt=""><div><h3>'+esc(space.name)+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions"><a class="button-primary" href="'+esc(gameUrl(space,'constellation'))+'">Voir ma constellation →</a><a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+(space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+(space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+(space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'')+'</div></article>').join('')||blank('Tu n’as pas encore rejoint de DCG.'))+'</section><a class="text-link" data-common-link hidden href="#tcg/collections-communes">Mes collections communes →</a>';
+      const spaces=state.spaces.map(space=>{
+        // Préférer une coupure entre deux mots du pseudo, sans changer son texte.
+        const name=esc(space.name).replace(/(\p{Ll})(?=\p{Lu})/gu,'$1<wbr>');
+        const manage=space.owner?'<button class="button-outline" data-profile-list="'+esc(space.id)+'" data-listed="'+space.listed+'">'+
+          (space.listed?'Masquer de l’annuaire':'Afficher dans l’annuaire')+'</button>':'';
+        return '<article class="portal-account-space"><img src="'+esc(space.avatar)+'" width="70" height="70" alt="">'+
+          '<div><h3>'+name+'</h3><p>'+esc(space.status)+'</p></div><div class="portal-account-actions">'+
+          '<a class="button-primary" href="'+esc(gameUrl(space,'constellation'))+'">Voir ma constellation →</a>'+
+          '<a class="button-outline" href="'+esc(gameUrl(space,space.owner?'streamer-creation':'profil'))+'">'+
+          (space.owner?'Gérer mon DCG':'Mon profil dans ce DCG')+'</a>'+manage+'</div></article>';
+      }).join('');
+      host.innerHTML='<section class="portal-account-section" aria-label="Mes DCG">'+(spaces||emptyProfile('Tu n’as pas encore rejoint de DCG.'))+
+        '</section><a class="text-link" data-common-link hidden href="#tcg/collections-communes">Mes collections communes →</a>';
       void window.DCGCommon?.updateLinks(host);return;
     }
-    const list=state.items.map(thumbnail).join('');
-    host.innerHTML=filters()+'<p class="portal-owned-count" role="status">'+(state.loading?'Chargement des cartes…':esc(state.total)+(state.total>1?' versions':' version')+' · '+esc(state.totalCopies)+(state.totalCopies>1?' exemplaires possédés':' exemplaire possédé'))+'</p><div class="portal-owned-grid">'+(list||blank(state.search?'Aucune carte possédée ne correspond à cette recherche.':'Tu ne possèdes pas encore de carte.'))+'</div><nav class="portal-owned-pages" aria-label="Pages des cartes possédées"><button class="button-outline" type="button" data-profile-page="previous" '+(!state.offset||state.loading?'disabled':'')+'>← Précédente</button><span>Page '+(Math.floor(state.offset/24)+1)+'</span><button class="button-outline" type="button" data-profile-page="next" '+(state.next===null||state.loading?'disabled':'')+'>Suivante →</button></nav>'+dialog();
+    paintCards();
   }
-  async function load(){
+  async function load(focus=''){
     const run=generation,owner=state.owner,serial=++request;state.loading=true;state.error=false;paint();
     const current=()=>valid(run,owner)&&serial===request;
     try{
@@ -102,6 +155,15 @@
         state.total=data.total;state.totalCopies=data.total_copies;state.next=data.next_offset;
       }
       state.loading=false;paint();
+      // Une réponse tardive ne doit pas reprendre le focus si le joueur s’est déplacé.
+      if(!focus||document.activeElement!==document.body)return;
+      if(focus==='page'){
+        const first=host.querySelector('[data-profile-open]');
+        if(first){
+          first.focus({preventScroll:true});
+          host.querySelector('.portal-owned-count').scrollIntoView?.({block:'start',behavior:'instant'});
+        }
+      }else host.querySelector(focus)?.focus({preventScroll:true});
     }catch{if(current()){state.loading=false;state.error=true;state.items=[];paint();}}
   }
   async function changeListing(button){
@@ -127,17 +189,34 @@
     const card=event.target.closest('[data-profile-open]');if(card)open(Number(card.dataset.profileOpen),card);
     if(event.target.closest('[data-profile-close]'))close();
     if(event.target.closest('[data-profile-retry]'))void load();
-    const page=event.target.closest('[data-profile-page]');if(page&&!page.disabled&&!state.loading){state.offset=page.dataset.profilePage==='next'?state.next:Math.max(0,state.offset-24);if(state.offset!==null)void load();}
+    if(event.target.closest('[data-profile-reset]')&&!state.loading){
+      const field=host.querySelector('[data-profile-search]');
+      field.value='';
+      field.focus({preventScroll:true});
+      state.search='';state.offset=0;void load();
+    }
+    const page=event.target.closest('[data-profile-page]');
+    if(page&&!page.disabled&&!state.loading){
+      state.offset=page.dataset.profilePage==='next'?state.next:Math.max(0,state.offset-24);
+      if(state.offset!==null)void load('page');
+    }
     if(event.target.matches('[data-profile-dialog]')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}
   }
-  function onSubmit(event){if(!event.target.matches('[data-profile-search-form]'))return;event.preventDefault();if(state.loading)return;state.search=event.target.querySelector('[data-profile-search]').value.trim().slice(0,80);state.offset=0;void load();}
+  function onSubmit(event){
+    if(!event.target.matches('[data-profile-search-form]'))return;
+    event.preventDefault();
+    if(state.loading)return;
+    state.search=event.target.querySelector('[data-profile-search]').value.trim().slice(0,80);
+    state.offset=0;
+    void load(document.activeElement===event.submitter?'[data-profile-search-form] button':'[data-profile-search]');
+  }
   function onChange(event){
     if(state.loading)return;
     const field=event.target,sort=field.matches('[data-profile-sort]'),direction=field.matches('[data-profile-direction]');
     if(sort&&Object.hasOwn(sorts,field.value))state.sort=field.value;else if(direction&&['asc','desc'].includes(field.value))state.direction=field.value;else return;
     const search=host.querySelector('[data-profile-search]')?.value;
-    state.offset=0;if(search!==undefined)state.search=search.trim().slice(0,80);void load();
-    host.querySelector(sort?'[data-profile-sort]':'[data-profile-direction]')?.focus();
+    state.offset=0;if(search!==undefined)state.search=search.trim().slice(0,80);
+    void load(sort?'[data-profile-sort]':'[data-profile-direction]');
   }
   function onClose(event){if(event.target.matches('[data-profile-dialog]')){trigger?.isConnected&&trigger.focus();trigger=null;}}
   function unmount(){generation++;request++;close(false);if(host){host.removeEventListener('error',onImageError,true);host.removeEventListener('click',onClick);host.removeEventListener('submit',onSubmit);host.removeEventListener('change',onChange);host.removeEventListener('close',onClose,true);host.replaceChildren();}host=null;state=null;}

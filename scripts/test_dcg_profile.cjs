@@ -1,5 +1,88 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 const item=(dcg=ids.a,extra={})=>({group_key:dcg+':one',quantity:2,display:{model_id:ids.onlyA,name:'Carte test',collection:'Viewers',rarity_level:3,finish:'normal',star_count:3,is_first:false,catalogue_number:3,...extra},space:rows.find(s=>s.dcg_id===dcg)});
+test('une galerie vide propose la recherche de streamer seulement sans DCG',async()=>{
+ for(const memberships of [[],rows]){
+  const s=page({hash:'#tcg/mon-compte/cartes',memberships,inventory:[]})
+  try{
+   await until(()=>s.d.querySelector('.portal-profile-empty'))
+   const root=s.d.querySelector('#dcg-profile-root')
+   assert.match(root.textContent,/Tu ne possèdes pas encore de carte/)
+   assert.equal(root.querySelector('.portal-profile-filters,.portal-owned-count,.portal-owned-pages'),null)
+   const open=root.querySelector('[data-portal-search-open]')
+   assert.equal(!!open,!memberships.length)
+   if(open){
+    assert.ok(!s.calls.some(c=>c.name==='tcg_portal_directory'))
+    open.click()
+    await until(()=>s.d.querySelector('[data-portal-search-dialog][open] [data-portal-search-result]'))
+    assert.ok(!s.calls.some(c=>c.args?.p_action==='join'))
+   }
+  }finally{s.close()}
+ }
+})
+test('un échec de lecture ne propose pas de rejoindre un autre DCG',async()=>{
+ const s=page({hash:'#tcg/mon-compte/cartes',rpc:(name,args,normal)=>name==='tcg_portal_inventory'?{error:Error('offline')}:normal(name,args)})
+ try{
+  await until(()=>s.d.querySelector('[data-profile-retry]'))
+  assert.equal(s.d.querySelector('#dcg-profile-root [data-portal-search-open],.portal-profile-empty'),null)
+ }finally{s.close()}
+})
+test('une recherche vide conserve le tri et peut être effacée',async()=>{
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item()],rpc:(name,args,normal)=>
+  name==='tcg_portal_inventory'&&args.p_search?{data:{actor_id:ids.shared,items:[],total:0,total_copies:0,next_offset:null}}:normal(name,args)})
+ try{
+  await until(()=>s.d.querySelector('[data-profile-open]'))
+  const sort=s.d.querySelector('[data-profile-sort]'),field=s.d.querySelector('[data-profile-search]')
+  field.value='inconnue';sort.value='number'
+  sort.dispatchEvent(new s.w.Event('change',{bubbles:true}))
+  await until(()=>s.d.querySelector('[data-profile-reset]'))
+  assert.equal(s.d.activeElement,sort)
+  assert.equal(s.d.querySelector('[data-profile-search]').value,'inconnue')
+  assert.equal(s.d.querySelector('.portal-owned-pages'),null)
+  s.d.querySelector('[data-profile-reset]').click()
+  await until(()=>s.d.querySelector('[data-profile-open]'))
+  assert.equal(s.d.activeElement,field)
+  assert.equal(field.value,'')
+  assert.equal(sort.value,'number')
+  assert.equal(s.calls.filter(c=>c.name==='tcg_portal_inventory').at(-1).args.p_search,'')
+ }finally{s.close()}
+})
+test('une réponse tardive après un tri respecte la saisie et le focus',async()=>{
+ let release
+ const s=page({hash:'#tcg/mon-compte/cartes',inventory:[item()],rpc:(name,args,normal)=>{
+  if(name==='tcg_portal_inventory'&&args.p_direction==='desc')return new Promise(resolve=>{release=()=>resolve(normal(name,args))})
+  return normal(name,args)
+ }})
+ try{
+  await until(()=>s.d.querySelector('[data-profile-open]'))
+  const field=s.d.querySelector('[data-profile-search]'),order=s.d.querySelector('[data-profile-direction]')
+  order.value='desc';order.dispatchEvent(new s.w.Event('change',{bubbles:true}))
+  await until(()=>release)
+  field.focus();field.value='en cours';release()
+  await until(()=>!order.disabled)
+  assert.equal(s.d.activeElement,field)
+  assert.equal(field.value,'en cours')
+ }finally{s.close()}
+})
+test('pages suivante et précédente placent le focus sur la première carte après chargement',async()=>{
+ const s=page({hash:'#tcg/mon-compte/cartes',rpc:(name,args,normal)=>{
+  if(name!=='tcg_portal_inventory')return normal(name,args)
+  const offset=args.p_offset,items=Array.from({length:24},(_,i)=>item(ids.a,{name:'Carte '+(offset+i+1)}))
+  return {data:{actor_id:ids.shared,items,total:48,total_copies:96,next_offset:offset?null:24}}
+ }})
+ try{
+  await until(()=>s.d.querySelector('[data-profile-open]'))
+  let scrolls=0
+  s.d.querySelector('.portal-owned-count').scrollIntoView=()=>scrolls++
+  for(const [direction,n,idx] of [['next',25,2],['previous',1,1]]){
+   s.d.querySelector('[data-profile-page="'+direction+'"]').click()
+   await until(()=>s.d.querySelector('.portal-owned-count').textContent.startsWith('Page '+idx))
+   assert.equal(s.d.activeElement,s.d.querySelector('[data-profile-open]'))
+   assert.ok(s.d.activeElement.getAttribute('aria-label').startsWith('Voir Carte '+n+' ·'))
+  }
+  assert.equal(scrolls,2)
+ }finally{s.close()}
+})
+
 test('only duplicates have a quantity badge and a single copy keeps its avatar and detail count',async()=>{
  const single={...item(),quantity:1}
  const s=page({hash:'#tcg/mon-compte/cartes',inventory:[single,item(ids.b)]})
