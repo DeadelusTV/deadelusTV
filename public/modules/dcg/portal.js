@@ -9,8 +9,8 @@
   let currentPage=null,generation=0,accountUser=null,accountLoading=false,accountError=false;
   let latestStatsRequest=0;
   let xpWidget=null,xpHost=null,xpUser=null;
-  let stockWidget=null,stockHost=null,stockUser=null,stopHomeDaily=()=>{};
-  function clearStocks(){stopHomeDaily();stopHomeDaily=()=>{};stockWidget?.destroy();stockWidget=null;stockHost=null;stockUser=null;}
+  let stockWidget=null,stockHost=null,stockUser=null,stockKey=null,stopHomeDaily=()=>{};
+  function clearStocks(){stopHomeDaily();stopHomeDaily=()=>{};stockWidget?.destroy();stockWidget=null;stockHost=null;stockUser=null;stockKey=null;}
   let liveWidget=null,liveHost=null,liveUser=null,liveKey=null;
   function clearLive(){liveWidget?.destroy();liveWidget=null;liveHost=null;liveUser=null;liveKey=null;}
   let passGainRequest=null,stopPassGain=()=>{};
@@ -564,7 +564,8 @@
     host.replaceChildren();
     if(!id)return;
     const current=()=>host.isConnected&&xpHost===host&&xpUser===id&&accountUser?.id===id;
-    void window.DCGPortal.client().then(client=>{
+    const initialXP=home&&!myError?{owner:id,dcg:mySpaces[0]?.id}:null;
+    void window.DCGPortal.client({initialXP}).then(client=>{
       if(!current()||!window.DCGXPPass)return;
       xpWidget=window.DCGXPPass.mount(host,{client,userId:id,scope:'general',compact:true,detailsHost,showReadRetry:profile,rewardPresentation:profile?'popup':'flight',rewardTargets:(receipt,kind)=>profile?[]:stockWidget?.targets(receipt,kind)||[],onConfirmed:()=>{if(profile)void loadProfileStats();else void stockWidget?.refresh();},isCurrent:current});
     }).catch(()=>{if(current())host.textContent='Ta progression est momentanément indisponible.';});
@@ -572,9 +573,10 @@
   function syncStocks(client){
     const host=currentPage==='accueil'&&accountUser&&mySpaces.length?root.querySelector('[data-portal-spaces]'):null;
     if(!host){clearStocks();return;}
-    if(stockHost===host&&stockUser===accountUser.id){stockWidget?.sync();return;}
+    const key=JSON.stringify(mySpaces.map(space=>[space.id,space.broadcasterId,space.launched]).sort());
+    if(stockHost===host&&stockUser===accountUser.id&&stockKey===key){stockWidget?.sync();return;}
     clearStocks();if(!window.DCGPortalStock)return;
-    const id=accountUser.id;stockHost=host;stockUser=id;
+    const id=accountUser.id;stockHost=host;stockUser=id;stockKey=key;
     stockWidget=window.DCGPortalStock.mount(host,{userId:id,isCurrent:()=>accountUser?.id===id&&currentPage==='accueil'&&stockHost===host,readers:mySpaces.filter(space=>space.launched).map(space=>({spaceId:space.id,broadcasterId:space.broadcasterId,read:()=>client.scoped(space.id,'tcg_my_boosters',{p_offset:0})}))});
   }
   function syncLive(){
@@ -771,7 +773,7 @@
       finishViewerEntry();
       // Lecture de son propre compte uniquement, y compris pour un administrateur.
       // Ne pas appeler ensure_my_viewer : ouvrir le portail ne rejoint aucun DCG.
-      const memberships=await client.memberships();
+      const memberships=await client.memberships(user.id);
       if(run!==generation||currentPage!=='accueil')return;
       accountUser=user;mySpaces=memberships;
       myLoading=false;myError=false;paintMySpaces();syncStocks(client);
