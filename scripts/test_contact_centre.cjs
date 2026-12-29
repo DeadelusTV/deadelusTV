@@ -10,11 +10,12 @@ test('Contact is in the common footer and signed-in history and administration a
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
  assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=contact-communaute-1"/);
- assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=portail-07-1-navigation"[^>]+data-contact-host="site"/);
+ assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=e1-support-1"[^>]+data-contact-host="site"/);
  assert.ok(html.includes('assets/app.js?rev=portail-07-1-navigation"'));
  const support=read('public/admin/access-center.html');
  assert.ok(support.includes('../assets/contact-centre.css?rev=contact-communaute-1"'));
- assert.ok(support.includes('../assets/contact-centre.js?rev=portail-07-1-navigation"'));
+ assert.ok(support.includes('../assets/contact-centre.js?rev=e1-support-1"'));
+ assert.ok(support.includes('access-center-layout.css?v=2"'));
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
  assert.ok(read('public/assets/contact-centre.css').length>1000);
