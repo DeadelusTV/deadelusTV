@@ -1,11 +1,12 @@
-/* Répétition isolée. Aucun SDK d'authentification ni chargement du jeu ici. */
+/* Portail TEST et répétition indépendante. Aucun SDK d'authentification ni chargement du jeu ici. */
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
   const countdown = byId('countdown'), message = byId('message'), phase = byId('phase');
-  const initialMessage = message.textContent, initialPhase = phase.textContent;
-  const cells = [...countdown.querySelectorAll('strong')];
-  const date = countdown.querySelector('time');
+  const initialPhase = phase.textContent;
+  const numbers = countdown.querySelector('.numbers'), zero = byId('zero'), live = byId('live');
+  const cells = [...numbers.querySelectorAll('strong')];
+  const dateLine = countdown.querySelector('.date'), date = dateLine.querySelector('time');
   const format = new Intl.DateTimeFormat('fr-FR', {
     timeZone:'Europe/Paris', weekday:'long', day:'numeric', month:'long', year:'numeric',
     hour:'2-digit', minute:'2-digit'
@@ -18,7 +19,10 @@
 
   // Même clé anonyme publique que site-auth.js. Ne jamais transmettre de session Viewer.
   const PUBLISHABLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MTAzMDYzLCJleHAiOjE5NTI3ODMwNjN9.njBxU87Atz3dzMAV0dRldOB4mmSMeU4ZltVGq3cy1EQ';
-  const endpoint = 'https://supabase.deadelustv.com/rest/v1/rpc/dcg_preview_status';
+  const portal = location.search === '?portail=1';
+  const scope = portal ? 'portal_test' : 'preview';
+  const endpoint = 'https://supabase.deadelustv.com/rest/v1/rpc/' +
+    (portal ? 'dcg_portal_test_status' : 'dcg_preview_status');
   let tick, poll, request, deadline, shownPhase;
   function paint() {
     clearTimeout(tick);
@@ -26,11 +30,13 @@
     const state = remaining === null ? 'waiting' : remaining > 0 ? 'counting' : 'reveal';
     if (shownPhase !== state) {
       shownPhase = state;
-      countdown.hidden = state !== 'counting';
-      phase.textContent = state === 'reveal' ? 'Place à la révélation' : initialPhase;
-      message.textContent = state === 'reveal'
-        ? 'Le décompte est terminé. Le portail s’ouvrira ici quand Deadelus donnera le signal en direct.'
-        : state === 'counting' ? 'Rendez-vous sur Twitch pour découvrir le jeu en direct avec Deadelus.' : initialMessage;
+      const finished = state === 'reveal';
+      countdown.hidden = state === 'waiting';
+      numbers.hidden = dateLine.hidden = finished;
+      zero.hidden = !finished;
+      message.hidden = finished;
+      phase.textContent = finished ? 'Place à la révélation' : initialPhase;
+      live.textContent = finished ? 'Retrouve l’ouverture officielle en live !' : '';
     }
     if (state !== 'counting') return;
     const seconds = Math.ceil(remaining / 1000);
@@ -59,13 +65,14 @@
       const row = await response.json();
       if (request !== controller || controller.signal.aborted || document.hidden) return;
       const instant = value => Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000;
-      if (row?.scope !== 'preview' || typeof row.is_open !== 'boolean' || !instant(row.server_ms)
+      if (row?.scope !== scope || typeof row.is_open !== 'boolean' || !instant(row.server_ms)
           || !(row.reveal_ms === null || instant(row.reveal_ms))) throw Error();
       // Seul le feu vert explicite du serveur peut déclencher cette navigation.
       if (row.is_open === true) {
         clearTimeout(tick);
         retry = 0;
-        location.replace('/#tcg');
+        const route = portal && /^#tcg(?:\/|$)/.test(location.hash) ? location.hash : '#tcg';
+        location.replace('/' + route);
         return;
       }
       deadline = row.reveal_ms === null ? null : performance.now() + row.reveal_ms - row.server_ms;
