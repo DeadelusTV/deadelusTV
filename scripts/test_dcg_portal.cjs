@@ -1336,7 +1336,13 @@ test('rules display the rewritten FAQ and open the existing support and search d
   assert.match(collections,/revendues, mises aux enchères, fusionnées ou améliorées/);
   assert.doesNotMatch(faq.textContent,/trois par live|À venir.*drops manuels|octroie un double drop/);
   assert.match(support,/J’ai pris la décision de faire ce DCG/);
-  assert.match(support,/le double soutien est possible/);
+  assert.match(support,/Si tu es abonné à la chaîne Twitch de DeadelusTV, tu bénéficies déjà de tous les avantages du soutien PayPal/);
+  assert.match(support,/bonus Sub sur les drops de sa chaîne, selon les réglages de son DCG/);
+  assert.match(support,/Ce double soutien est toujours apprécié, mais il n’accorde aucun bonus supplémentaire/);
+  assert.match(support,/Le bonus du Connexion Pass reste plafonné à ×2 et le soutien PayPal ne double pas les drops/);
+  assert.match(support,/Visibilité de mon soutien/);
+  assert.match(support,/Résilier l’abonnement/);
+  assert.doesNotMatch(support,/\bvous\b|MA chaîne Twitch/);
 
   const twitch = faq.querySelector('a[href="https://www.twitch.tv/deadelustv"]');
   assert.equal(twitch.textContent, 'DeadelusTV');
@@ -1459,7 +1465,7 @@ test('Accueil · variantes du médaillon XP et du menu disponibles et plus lég�
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'accessibilite-07-2'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'faq-07-4'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);

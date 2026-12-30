@@ -9,12 +9,12 @@ test('Contact is in the common footer and signed-in history and administration a
  assert.match(html,/id="site-account-news-link"/);assert.match(html,/id="site-account-journal-link"/);assert.match(html,/id="site-account-crew-link"/);
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
- assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=e5-demandes-1"/);
- assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=accessibilite-07-2"[^>]+data-contact-host="site"/);
+ assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=liens-07-4"/);
+ assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=liens-07-4"[^>]+data-contact-host="site"/);
  assert.ok(html.includes('assets/app.js?rev=portail-07-1-navigation"'));
  const support=read('public/admin/access-center.html');
- assert.ok(support.includes('../assets/contact-centre.css?rev=e5-demandes-1"'));
- assert.ok(support.includes('../assets/contact-centre.js?rev=accessibilite-07-2"'));
+ assert.ok(support.includes('../assets/contact-centre.css?rev=liens-07-4"'));
+ assert.ok(support.includes('../assets/contact-centre.js?rev=liens-07-4"'));
  assert.ok(support.includes('access-center-layout.css?v=2"'));
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
@@ -54,6 +54,66 @@ async function navigation(t){
  };
  return {...p,dialog,find,go};
 }
+async function linkConversation(t,items){
+ const p=await navigation(t);
+ const ticket={id:'fiche',number:7,status:'new',area:'tcg',topic:'bug',conversation:{items}};
+ p.handlers.site_support_my_requests=()=>({data:{items:[ticket]}});
+ p.handlers.site_support_my_detail=()=>({data:ticket});
+ await p.go('#mes-demandes');p.find('[data-contact-ticket]').click();await tick();
+ return {...p,buttons:[...p.dialog.querySelectorAll('[data-contact-copy]')]};
+}
+
+test('Mes demandes · copier uniquement le lien choisi, en conservant le message et le brouillon',async t=>{
+ const urls=['https://images.example.org/été.png?z=2&k=a%2Bb#vue','http://site.example.org/Guide_(carte)','https://example.org/'+('a'.repeat(240))];
+ const first='Voir « '+urls[0]+' » puis ('+urls[1]+').';
+ const {buttons,find,w,calls,advance}=await linkConversation(t,[{kind:'requester',body:first},{kind:'staff',body:urls[2]+' !'}]);
+ const copied=[];
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+ assert.equal(find('.contact-message p').textContent,first);
+ assert.equal(find('.contact-conversation :is(a,img,iframe,video)'),null);
+ assert.deepEqual(buttons.map(b=>b.textContent),['Copier le lien 1','Copier le lien 2','Copier le lien']);
+ const field=find('[name=reply]');field.value='Mon brouillon';field.dispatchEvent(new w.Event('input',{bubbles:true}));
+ const count=calls.length;
+ for(const i of [1,0,2]){
+  assert.equal(buttons[i].type,'button');buttons[i].click();await tick();
+  assert.equal(buttons[i].parentElement.querySelector('[role=status]').textContent,['Lien 1 copié','Lien 2 copié','Lien copié'][i]);
+ }
+ assert.deepEqual(copied,[urls[1],urls[0],urls[2]]);
+ assert.equal(find('.contact-message-requester [role=status]').textContent,'');
+ assert.equal(calls.length,count);assert.equal(find('[name=reply]'),field);assert.equal(field.value,'Mon brouillon');
+ await advance(3000);assert.equal(find('.contact-message-staff [role=status]').textContent,'');
+});
+
+test('Mes demandes · les messages sans adresse web valide restent du texte brut',async t=>{
+ const body='Exemple <img src=x> javascript:alert(1) ftp://site.example.org test@@.fr https:// https:///fichier https://.. https://exemple.org:invalide https://user:pass@example.org';
+ const {find,buttons}=await linkConversation(t,[{kind:'staff',body}]);
+ assert.equal(buttons.length,0);assert.equal(find('.contact-message p').textContent,body);
+ assert.equal(find('.contact-message :is(img,a,iframe,script)'),null);
+});
+
+test('Mes demandes · sans permission, garder l’adresse sélectionnable et permettre un nouvel essai',async t=>{
+ const link='https://aide.example.org/guide?i=42&v=1';
+ const {buttons:[b],w,find}=await linkConversation(t,[{kind:'staff',body:'Voir '+link+'.'}]);
+ const feedback=find('.contact-copy [role=status]');
+ b.focus();b.click();await tick();
+ assert.match(feedback.textContent,/manuellement/);assert.equal(w.getSelection().toString(),link);
+ const clipboard={writeText:async()=>{throw Error('refus');}};
+ Object.defineProperty(w.navigator,'clipboard',{value:clipboard});
+ b.click();await tick();assert.match(feedback.textContent,/manuellement/);
+ clipboard.writeText=async()=>{};b.click();await tick();
+ assert.equal(feedback.textContent,'Lien copié');assert.equal(w.document.activeElement,b);
+});
+
+test('Mes demandes · un retour tardif du presse-papiers ne modifie pas une autre conversation',async t=>{
+ const {buttons:[b],w,find}=await linkConversation(t,[{kind:'requester',body:'https://images.example.org/test.png'}]);
+ const pending=deferred();let count=0;
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:()=>{count++;return pending.promise;}}});
+ b.focus();b.click();b.click();assert.equal(count,1);
+ find('[data-contact-back]').click();assert.ok(!b.isConnected);
+ pending.reject(Error('refus'));await tick();
+ assert.equal(find('.contact-copy'),null);assert.equal(w.getSelection().toString(),'');
+});
+
 test('Contact · quitter une adresse directe ferme la fenêtre sans renvoyer en arrière',async t=>{
  const {go,dialog,w,find}=await navigation(t);
  for(const hash of ['#contact','#mes-demandes','#/contact','#/mes-demandes']){

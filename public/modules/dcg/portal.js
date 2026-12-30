@@ -274,7 +274,11 @@
             <p>Tu peux masquer ces effets dans <a class="text-link" href="#tcg/mon-compte">Mon compte</a>, sous « Visibilité de mon soutien ». Tes récompenses restent les mêmes.</p>
             <p>Pour résilier ton abonnement PayPal, ouvre <strong>Mon profil</strong> dans le jeu, puis <strong>Soutenir le DCG</strong>. Si ton abonnement peut être résilié, tu y trouveras le bouton « Résilier l’abonnement ».</p>
           </li>
-          <li>L’abonnement à <a class="text-link" href="https://www.twitch.tv/deadelustv">MA chaîne Twitch</a> vous donne le bonus Sub sur les drops de ma chaîne selon les réglages de mon DCG, ainsi que toutes les contreparties de l’abonnement PayPal (le but n’étant pas que ceux qui me soutiennent déjà sur Twitch aient à payer 2 fois. En revanche, si vous le voulez et que vous pouvez me le permettre, le double soutien est possible et sera toujours le bienvenu, mais il n’accordera aucun bonus supplémentaire).</li>
+          <li>
+            <p>Si tu es abonné à la chaîne Twitch de <a class="text-link" href="https://www.twitch.tv/deadelustv" target="_blank" rel="noopener">DeadelusTV</a>, tu bénéficies déjà de tous les avantages du soutien PayPal, ainsi que du bonus Sub sur les drops de sa chaîne, selon les réglages de son DCG.</p>
+            <p>Tu peux également soutenir le projet via PayPal si tu le souhaites. Ce double soutien est toujours apprécié, mais il n’accorde aucun bonus supplémentaire.</p>
+            <p>Le bonus du Connexion Pass reste plafonné à ×2 et le soutien PayPal ne double pas les drops.</p>
+          </li>
         </ul>
       </details>
     </section>${searchDialog()}`;
