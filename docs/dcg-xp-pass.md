@@ -18,7 +18,9 @@ Les quatre ressources XP utilisent la version de cache `xp-rewards-1`. Les 44 te
 
 L'accueil `#tcg` affiche un médaillon **Niveau général**. Il reprend toutes les ouvertures de paquets enregistrées dans les DCG du joueur. Le niveau individuel reste dans chaque jeu. Le futur **Connexion Pass** conserve son emplacement séparé.
 
-Le médaillon réutilise `dcg-xp.js`, `dcg-xp.css` et `dcg-xp-pass.js`, identiques aux composants du dépôt TCG. La session et le client sont ceux de `DEADELUSTV_AUTH`, sans copie d'identifiants ni nouveau client. Le module est détruit à la déconnexion, au changement de compte et en quittant l'accueil ; les réponses tardives ne restaurent pas de contenu privé.
+Le médaillon utilise les composants issus du jeu `dcg-xp.js`, `dcg-xp.css` et `dcg-xp-pass.js`. Sur le portail, le lecteur XP s’appuie sur `DCGPortal.watchVisibleCounter` pour les [actualisations automatiques](dcg-portal-structure.md#réserves-et-réception-des-gains-sur-laccueil) de l’accueil et du profil. Le jeu garde son propre lecteur.
+
+La session et le client restent ceux de `DEADELUSTV_AUTH`, sans copie d’identifiants ni création de client. Le changement de compte, la déconnexion et la sortie de la vue détruisent le lecteur. Les réponses tardives ne restaurent aucun contenu privé.
 
 Le décor reste l'asset transparent `public/modules/dcg/assets/xp/dcg-xp-medallion.png`, dont la nébuleuse a été validée. La copie TCG se trouve dans `public/assets/xp/`. Le chiffre n'est pas dans l'image : niveau, anneau et halo restent dynamiques. Pour changer le décor, remplacer les deux PNG en conservant leur cadrage ; le chemin est également personnalisable par `--xp-medallion-image`. Aucun changement du calcul ou de l'activation XP.
 

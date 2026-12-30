@@ -101,11 +101,16 @@
       if(event.target.closest('[data-xp-retry]')){if(retryLevel)void claim();else void reload();}
       else if(event.target.closest('[data-xp-claim]'))void claim();
     }
-    const focus=()=>{if(valid())void reload();else destroy();};
-    const visible=()=>{if(!document.hidden)focus();};
-    const timer=setInterval(focus,60000);
-    function destroy(){if(!active)return;active=false;version++;stopAnimation();stopReward();clearInterval(timer);host.removeEventListener('click',click);detailsHost?.removeEventListener('click',click);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',visible);host.replaceChildren();detailsHost?.replaceChildren();}
-    host.classList.add('dcg-xp-pass');host.classList.toggle('dcg-xp-pass--compact',compact);host.addEventListener('click',click);detailsHost?.addEventListener('click',click);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',visible);paint();void reload();
+    const stopRefresh=window.DCGPortal.watchVisibleCounter(valid,reload,destroy);
+    function destroy(){
+      if(!active)return;
+      active=false;version++;stopAnimation();stopReward();stopRefresh();
+      host.removeEventListener('click',click);detailsHost?.removeEventListener('click',click);
+      host.replaceChildren();detailsHost?.replaceChildren();
+    }
+    host.classList.add('dcg-xp-pass');host.classList.toggle('dcg-xp-pass--compact',compact);
+    host.addEventListener('click',click);detailsHost?.addEventListener('click',click);
+    paint();void reload();
     return Object.freeze({reload,destroy});
   }
   window.DCGXPPass=Object.freeze({mount});

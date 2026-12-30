@@ -56,19 +56,16 @@
         return element&&positive(amount)?[{element,amount,onArrival:()=>pulse(state,kind)}]:[];
       });
     }
-    const focus=()=>{if(valid())void refresh();else destroy();};
-    const visible=()=>{if(!document.hidden)focus();};
-    const timer=window.setInterval(focus,60000);
+    const stopRefresh=window.DCGPortal.watchVisibleCounter(valid,refresh,destroy);
     function destroy(){
       if(!active)return;active=false;for(const state of states.values()){
         state.version++;state.values=null;
         for(const kind of ['booster','alkahest']){const target=card(state)?.querySelector('[data-portal-stock="'+kind+'"]');if(target){target.textContent='—';target.title='';}}
       }
-      window.clearInterval(timer);for(const timer of timers)window.clearTimeout(timer);timers.clear();
+      stopRefresh();for(const timer of timers)window.clearTimeout(timer);timers.clear();
       for(const node of pulses){node.classList.remove('portal-space--reward');node.classList.remove('dcg-xp-reward-received');}pulses.clear();
-      window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',visible);
     }
-    window.addEventListener('focus',focus);document.addEventListener('visibilitychange',visible);sync();void refresh();
+    sync();void refresh();
     return Object.freeze({refresh,sync,targets,destroy});
   }
   window.DCGPortalStock=Object.freeze({mount});

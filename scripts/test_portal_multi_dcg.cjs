@@ -1,4 +1,130 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto');const{page,read,ids,tick,until}=require('./helpers/portal-dcg-dom.cjs');
+test('retour sur Mes DCG : un stock par communauté et une XP générale, quel que soit le premier signal',async()=>{
+ const s=page();
+ try{
+  let now=0;
+  Object.defineProperty(s.w.performance,'now',{value:()=>now});
+  const focus=()=>s.w.dispatchEvent(new s.w.Event('focus'));
+  const visible=()=>s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  const stocks=()=>s.calls.filter(c=>c.args?.p_rpc==='tcg_my_boosters').map(c=>c.args.p_dcg_id).sort();
+  const xp=()=>s.calls.filter(c=>c.args?.p_action==='general_xp').length;
+  await until(()=>stocks().length===2&&xp()===1);
+  await tick();
+  for(const [first,second] of [[visible,focus],[focus,visible]]){
+   s.calls.length=0;
+   first();await tick();
+   assert.deepEqual(stocks(),[ids.a,ids.b]);assert.equal(xp(),1);
+   now+=85;second();await tick();
+   assert.deepEqual(stocks(),[ids.a,ids.b]);assert.equal(xp(),1);
+   now+=500;
+  }
+  // Une perte de focus réelle permet un nouveau retour même très rapproché.
+  s.w.dispatchEvent(new s.w.Event('blur'));
+  focus();await tick();
+  s.w.dispatchEvent(new s.w.Event('blur'));
+  focus();await tick();
+  assert.equal(stocks().length,6);assert.equal(xp(),3);
+  assert.deepEqual(s.errors,[]);
+ }finally{s.close();}
+});
+test('les minuteries des compteurs respectent une page masquée, puis reprennent et se détachent',async()=>{
+ const s=page({hash:'#phasmophobia'});
+ try{
+  let now=0,hidden=false,next=0;
+  const timers=new Map();
+  Object.defineProperty(s.w.performance,'now',{value:()=>now});
+  Object.defineProperty(s.d,'hidden',{get:()=>hidden});
+  s.w.setInterval=(callback,delay)=>{assert.equal(delay,60000);timers.set(++next,callback);return next;};
+  s.w.clearInterval=id=>timers.delete(id);
+  const visibility=flag=>{hidden=flag;s.d.dispatchEvent(new s.w.Event('visibilitychange'));};
+  const minute=()=>{now+=60000;for(const tick of timers.values())tick();};
+  let reads=0;
+  const stop=s.w.DCGPortal.watchVisibleCounter(()=>true,()=>{reads++;},()=>assert.fail('compteur encore actif'));
+  minute();assert.equal(reads,1);
+  visibility(true);
+  for(let i=0;i<15;i++)minute();
+  s.w.dispatchEvent(new s.w.Event('focus'));
+  assert.equal(reads,1);
+  visibility(false);s.w.dispatchEvent(new s.w.Event('focus'));
+  assert.equal(reads,2);
+  visibility(true);visibility(false);
+  assert.equal(reads,3);
+  minute();assert.equal(reads,4);
+  stop();assert.equal(timers.size,0);
+  minute();visibility(true);visibility(false);s.w.dispatchEvent(new s.w.Event('focus'));
+  assert.equal(reads,4);
+ }finally{s.close();}
+});
+test('une nouvelle tentative XP explicite n’attend pas la fin de la reprise',async()=>{
+ let fail=false;
+ const s=page({hash:'#tcg/mon-compte',rpc:(name,args,normal)=>
+  fail&&args.p_action==='general_xp'?{data:null,error:{message:'Indisponible'}}:normal(name,args)});
+ try{
+  const level=()=>s.d.querySelector('[data-general-xp] .dcg-xp__number')?.textContent;
+  await until(()=>level()==='2');
+  Object.defineProperty(s.w.performance,'now',{value:()=>500});
+  s.calls.length=0;fail=true;
+  s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  const retry=()=>s.d.querySelector('[data-general-xp-details] [data-xp-retry]');
+  await until(retry);
+  fail=false;
+  retry().click();
+  await until(()=>level()==='2');
+  assert.equal(retry(),null);
+  assert.equal(s.calls.filter(c=>c.args?.p_action==='general_xp').length,2);
+  assert.deepEqual(s.errors,[]);
+ }finally{s.close();}
+});
+test('un gain confirmé pendant la reprise relit le solde et le stock immédiatement',async()=>{
+ let credited=false;
+ const s=page({rpc:async(name,args,normal)=>{
+  const reply=await normal(name,args);
+  if(credited&&args.p_rpc==='tcg_my_boosters'&&args.p_dcg_id===ids.a){
+   reply.data.data.available=8;
+   reply.data.data.shop.dust.balance=235;
+  }
+  return reply;
+ }});
+ try{
+  const value=(space,kind)=>s.d.querySelector('[data-dcg="'+space+'"] [data-portal-stock="'+kind+'"]')?.textContent;
+  await until(()=>value(ids.a,'booster')==='7');
+  Object.defineProperty(s.w.performance,'now',{value:()=>1000});
+  s.w.dispatchEvent(new s.w.Event('focus'));await tick();
+  credited=true;
+  s.w.dispatchEvent(new s.w.CustomEvent('tcg:daily-pass-change',{detail:{gains:[{broadcaster_id:'11001',kind:'dust',amount:35}]}}));
+  await until(()=>value(ids.a,'alkahest')==='235');
+  assert.equal(value(ids.a,'booster'),'8');
+  assert.equal(value(ids.b,'alkahest'),'300');
+  assert.equal(value(ids.b,'booster'),'9');
+  assert.deepEqual(s.errors,[]);
+ }finally{s.close();}
+});
+test('le regroupement des signaux ne passe pas au compte suivant ni à la vue profil',async()=>{
+ const s=page();
+ try{
+  const xp=()=>s.calls.filter(c=>c.args?.p_action==='general_xp').length;
+  const stocks=()=>s.calls.filter(c=>c.args?.p_rpc==='tcg_my_boosters').map(c=>c.args.p_dcg_id);
+  await until(()=>stocks().length===2&&xp()===1);
+  Object.defineProperty(s.w.performance,'now',{value:()=>500});
+  s.w.dispatchEvent(new s.w.Event('focus'));await tick();
+  await s.auth(ids.onlyA);await tick();
+  s.calls.length=0;
+  s.d.dispatchEvent(new s.w.Event('visibilitychange'));await tick();
+  assert.deepEqual(stocks(),[ids.a]);assert.equal(xp(),1);
+  await s.go('#tcg/mon-compte');
+  await until(()=>s.d.querySelector('.portal-profile-xp .dcg-xp'));
+  s.calls.length=0;
+  s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  s.w.dispatchEvent(new s.w.Event('focus'));await tick();
+  assert.deepEqual(stocks(),[]);assert.equal(xp(),1);
+  await s.auth(null);
+  s.calls.length=0;
+  s.d.dispatchEvent(new s.w.Event('visibilitychange'));
+  s.w.dispatchEvent(new s.w.Event('focus'));await tick();
+  assert.deepEqual(stocks(),[]);assert.equal(xp(),0);
+  assert.deepEqual(s.errors,[]);
+ }finally{s.close();}
+});
 test('Mes DCG remplace les lecteurs de stock si les adhésions changent au retour',async()=>{
  let active=ids.a;
  const s=page({rpc:async(name,args,normal)=>{
