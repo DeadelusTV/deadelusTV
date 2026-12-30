@@ -403,10 +403,74 @@
   const message=dialog.querySelector('[role=alert],.contact-notice[role=status]');
   if(message){message.tabIndex=-1;message.focus();}
  }
+ // Ne pas créer de lien actif ni charger de ressource depuis un message privé.
+ function webAddress(token){
+  // Conserver les parenthèses des chemins, sans les délimiteurs ajoutés dans la phrase.
+  let end=token.length;
+  const balance={'(':0,'[':0,'{':0},opening={')':'(',']':'[','}':'{'};
+  for(const ch of token){
+   if(ch in balance)balance[ch]++;
+   else if(ch in opening)balance[opening[ch]]--;
+  }
+  while(end){
+   const ch=token[end-1],pair=opening[ch];
+   if(pair&&balance[pair]<0)balance[pair]++;
+   else if(!/[.,;:!?…'’]/.test(ch))break;
+   end--;
+  }
+  const value=token.slice(0,end);
+  if(!/^https?:\/\/[^/?#]/i.test(value)||/[\\\u0000-\u001f\u007f]/.test(value))return '';
+  try{
+   const url=new URL(value);
+   if(!url.hostname||url.username||url.password||url.hostname.split('.').some(part=>!part))return '';
+   return value;
+  }catch{return '';}
+ }
+ function messageBody(body){
+  const text=String(body??'');
+  let count=0;
+  // Échapper également les morceaux de texte entre les adresses. L'original reste sélectionnable.
+  let html='',start=0;
+  for(const hit of text.matchAll(/\bhttps?:\/\/[^\s<>"«»“”]+/gi)){
+   const address=webAddress(hit[0]);
+   if(!address)continue;
+   html+=esc(text.slice(start,hit.index))+'<span class="contact-url">'+esc(address)+'</span>';
+   start=hit.index+address.length;
+   count++;
+  }
+  if(!count)return '<p>'+esc(text)+'</p>';
+  const buttons=Array.from({length:count},(_,i)=>
+   '<button type="button" data-contact-copy="'+i+'">Copier le lien'+(count>1?' '+(i+1):'')+'</button>'
+  ).join('');
+  return '<p>'+html+esc(text.slice(start))+'</p><div class="contact-copy">'+buttons+'<span role="status"></span></div>';
+ }
+ let copyNoticeTimer;
+ async function copyAddress(button){
+  const group=button.parentElement,index=Number(button.dataset.contactCopy);
+  const target=group.previousElementSibling.querySelectorAll('.contact-url')[index];
+  const conversation=group.closest('.contact-conversation');
+  if(!target||conversation.hasAttribute('aria-busy'))return;
+  const feedback=group.querySelector('[role=status]');
+  clearTimeout(copyNoticeTimer);
+  for(const notice of conversation.querySelectorAll('.contact-copy [role=status]'))notice.textContent='';
+  conversation.setAttribute('aria-busy','true');
+  try{
+   await navigator.clipboard.writeText(target.textContent);
+   if(!button.isConnected||button.closest('dialog:not([open])'))return;
+   feedback.textContent=group.querySelectorAll('button').length>1?'Lien '+(index+1)+' copié':'Lien copié';
+   copyNoticeTimer=setTimeout(()=>{feedback.textContent='';},3000);
+  }catch{
+   if(!button.isConnected||button.closest('dialog:not([open])'))return;
+   feedback.textContent='Copie automatique impossible. Sélectionne le lien et copie-le manuellement.';
+   if(document.activeElement===button)window.getSelection()?.selectAllChildren(target);
+  }finally{
+   conversation.removeAttribute('aria-busy');
+  }
+ }
  function thread(){const d=state.detail,admin=state.mode==='admin',messages=d.conversation?.items||[];return '<button class="contact-secondary" type="button" data-contact-back>← Toutes les demandes</button> <button class="contact-secondary" type="button" data-contact-refresh>Actualiser la conversation</button><div class="contact-thread-heading"><h3>Demande n°'+esc(d.number)+' · '+esc(topicLabel(d.area,d.topic))+'</h3><p>'+esc(labels[d.status]||d.status)+(admin&&d.requester?' · '+esc(d.requester)+(d.requester_type==='streamer'?' · Streamer':' · Viewer'):'')+'</p></div><p class="contact-notice" data-contact-live hidden>De nouveaux messages sont à consulter. Actualise la conversation pour les afficher.</p>'+
   (d.conversation?.community?'<p class="contact-help">Communauté · @'+esc(d.conversation.community.login)+' · '+esc(d.conversation.community.display_name)+'</p>':'')+
   (d.awaiting_reply?'<p class="contact-notice" role="status">L’équipe attend des précisions pour continuer le traitement.</p>':'')+
-  (d.conversation?.next_before?'<button class="contact-secondary" data-contact-older type="button">Messages précédents</button>':'')+'<ol class="contact-conversation" aria-label="Conversation">'+messages.map(m=>'<li class="contact-message contact-message-'+(m.kind==='staff'?'staff':'requester')+'"><div><strong>'+esc(authorLabel(m.author)|| (m.kind==='staff'?'L’équipe':'Toi'))+'</strong><time>'+esc(when(m.at))+'</time></div><p>'+esc(m.body)+'</p></li>').join('')+'</ol>'+
+  (d.conversation?.next_before?'<button class="contact-secondary" data-contact-older type="button">Messages précédents</button>':'')+'<ol class="contact-conversation" aria-label="Conversation">'+messages.map(m=>'<li class="contact-message contact-message-'+(m.kind==='staff'?'staff':'requester')+'"><div><strong>'+esc(authorLabel(m.author)|| (m.kind==='staff'?'L’équipe':'Toi'))+'</strong><time>'+esc(when(m.at))+'</time></div>'+messageBody(m.body)+'</li>').join('')+'</ol>'+
   '<form data-contact-reply><label>'+ (admin?'Répondre au demandeur':'Ta réponse')+'<textarea name="reply" rows="4" maxlength="8000" required>'+esc(state.reply)+'</textarea></label>'+(admin?'<div class="contact-reply-options"><label><input type="checkbox" name="awaiting" '+(state.awaiting?'checked':'')+'> Demander des informations complémentaires</label><label><input type="checkbox" name="resolve" '+(state.resolve?'checked':'')+'> Marquer la demande résolue après cette réponse</label></div>':'<p class="contact-help">Ta réponse sera ajoutée à cette conversation et signalée à l’équipe.</p>')+'<button class="contact-primary" type="submit">Envoyer la réponse</button></form>'+
   removalActions(d)+
   (admin?'<details class="contact-internal"><summary>Traitement et notes internes</summary><form data-contact-treatment><label>Statut<select name="status">'+Object.entries(statuses).map(([v,l])=>'<option value="'+v+'" '+(state.nextStatus===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Note interne · visible uniquement par l’équipe<textarea name="note" rows="3" maxlength="2000">'+esc(state.note)+'</textarea></label><button class="contact-secondary" type="submit">Enregistrer le traitement</button></form><ul class="contact-history">'+(d.history||[]).map(h=>'<li>'+esc(when(h.at))+' · '+esc(authorLabel(h.actor))+' · '+esc(labels[h.status]||h.status)+(h.note?'<p>'+esc(h.note)+'</p>':'')+'</li>').join('')+'</ul></details>':'');}
@@ -470,6 +534,7 @@
  }
  function onSubmit(e){e.preventDefault();if(e.target.matches('[data-contact-form]'))void submit();if(e.target.matches('[data-contact-reply]'))void sendReply();if(e.target.matches('[data-contact-treatment]'))void treatment();if(e.target.matches('[data-contact-search]'))void loadList();}
  function onClick(e){const b=e.target.closest('button');if(!b||state.busy)return;
+  if(b.hasAttribute('data-contact-copy'))return void copyAddress(b);
   if(b.hasAttribute('data-remove-ask'))return confirmRemoval(b,true);
   if(b.hasAttribute('data-remove-cancel'))return confirmRemoval(b,false);
   if(b.hasAttribute('data-remove-mine'))return void removeMine(b);

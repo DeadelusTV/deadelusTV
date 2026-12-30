@@ -1,3 +1,13 @@
+## FAQ et copie des liens — lot 07.4 du 30 décembre 2026
+
+Comparatif local validé sur `codex/portail-07-4-faq-liens` à partir de `b8d1327`. Publication autorisée uniquement sur TEST via GitHub.
+
+- Dans [la FAQ du portail](../public/modules/dcg/portal.js), la fin de « Bonus et soutien » distingue les avantages Twitch, le double soutien sans cumul et le plafond ×2 du Connexion Pass. Les règles, les liens et les indications de résiliation restent en place.
+- Dans [Contact et Mes demandes](../public/assets/contact-centre.js), chaque adresse HTTP ou HTTPS reconnue dans un message reçoit un bouton de copie. Les boutons sont numérotés si le message contient plusieurs adresses. L’adresse reste du texte sélectionnable, sans aperçu distant. La copie se fait uniquement au clic ou au clavier. La confirmation dure trois secondes. Si le navigateur refuse l’écriture, proposer la copie manuelle.
+- Le portail et le panneau d’assistance du site chargent les mêmes [styles](../public/assets/contact-centre.css) et le même script. Les notes internes sont exclues. Aucune modification du dépôt du jeu, des droits ou des données.
+
+Les 409 tests locaux passent. Les captures Chrome à 320, 390, 768 et 1 440 px utilisent des conversations fictives. Les essais de réussite emploient un presse-papiers simulé. Le refus a aussi été vérifié en désactivant la permission dans Chrome. La copie sur téléphone réel reste à vérifier.
+
 ## Chargement et médaillon XP — lot 07.3 du 30 décembre 2026
 
 Comparatif local validé sur `codex/portail-07-3-chargement`, à partir de la révision GitHub `39c7eb3` du lot 07.2. Publication autorisée uniquement sur TEST via GitHub.

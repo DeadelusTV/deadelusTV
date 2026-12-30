@@ -33,3 +33,20 @@
 .contact-removal [data-remove-mine]{background:#522821}
 .contact-removal button:hover,.contact-removal button:focus-visible{border-color:currentColor}
 .contact-dialog .contact-removal-actions .contact-secondary+.contact-secondary{margin-top:0}
+
+.contact-message .contact-url{color:#f4d599;user-select:text}
+.contact-message .contact-url::selection{background:#ffdf9c;color:#17140f}
+.contact-message .contact-copy{justify-content:flex-start;align-items:center;margin-top:12px;gap:8px 12px}
+.contact-message .contact-copy button{
+  display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:7px 12px;
+  color:#ffe2a5;background:#201e1b;border:1px solid #93764a;border-radius:9px;
+  font:600 14px/1.35 system-ui,sans-serif;cursor:pointer
+}
+.contact-copy button::before{
+  content:"";width:10px;height:12px;margin:0 3px 3px 0;border:1.5px solid currentColor;
+  border-radius:2px;box-shadow:3px 3px 0 -1px #201e1b,3px 3px 0 currentColor
+}
+.contact-copy button:hover{border-color:#f1ce86;color:#fff4d9}
+.contact-copy button:focus-visible{outline:2px solid #ffdc92;outline-offset:3px}
+.contact-copy [role=status]{color:#e6d9ba;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:600px){.contact-message .contact-copy button{min-height:44px}}

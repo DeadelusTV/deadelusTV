@@ -11,6 +11,21 @@ function setup({user='founder',staff=true,permissions=true,hash=''}={}){
  return {w,caps,calls,handlers,model,$:s=>w.document.querySelector(s),all:s=>[...w.document.querySelectorAll(s)],user(v){current=v;w.dispatchEvent(new w.Event('deadelustv:auth-change'));},close(){w.close();}};
 }
 function submit(s,selector,values){const f=s.$(selector);for(const [k,v] of Object.entries(values))f.elements[k].value=v;f.dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));}
+test('Demandes reçues · copier un lien du joueur sans inclure la note interne',async t=>{
+ const s=setup({user:'support',permissions:false,hash:'#demandes'});t.after(()=>s.close());
+ const link='https://example.org/video?clip=1&vue=2';
+ s.handlers.site_support_admin_detail=()=>({data:{
+  id:'ticket',number:12,area:'tcg',topic:'other',status:'new',version:'v2',internal_note:'https://private.example.org/',
+  conversation:{items:[{kind:'requester',body:'Voici la vidéo '+link}]}
+ }});
+ await tick();await tick();s.$('[data-contact-ticket]').click();await tick();
+ let value;
+ Object.defineProperty(s.w.navigator,'clipboard',{value:{writeText:async v=>{value=v;}}});
+ const buttons=s.all('#requests-root [data-contact-copy]');assert.equal(buttons.length,1);
+ buttons[0].click();await tick();
+ assert.equal(value,link);assert.equal(s.$('#requests-root .contact-copy [role=status]').textContent,'Lien copié');
+});
+
 test('a site notification opens only its requested support conversation',async t=>{
  const id=randomUUID(),s=setup({hash:'#demandes-reponses/'+id,permissions:false});
  t.after(()=>s.close());await tick();await tick();
