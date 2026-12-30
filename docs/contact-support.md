@@ -59,9 +59,19 @@ Le tableau utilise les vrais comptes Twitch déjà connectés, avec une recherch
 
 Les conversations sont intégrées dans l’onglet Demandes ; un changement d’onglet conserve le brouillon de réponse. Les alertes dirigent vers les nouvelles demandes ou les réponses de joueurs non lues. Contact et Mes demandes restent accessibles aux joueurs dans leur fenêtre de suivi.
 
+## E5 · Retrait indépendant des demandes résolues
+
+Le joueur ouvre une demande résolue sur le portail ou dans le DCG et choisit **Supprimer de mes demandes**. Il peut annuler ou confirmer le retrait de cette demande entière. Un brouillon doit être envoyé ou effacé au préalable. Le compte Twitch propriétaire est vérifié à chaque action, y compris si ce compte dispose aussi du droit Support.
+
+Dans le panneau dédié, un Admin habilité sous MFA peut **retirer des archives de l’équipe** une demande déjà archivée. Le joueur conserve ses messages publics tant qu’il ne les retire pas de sa propre liste. Le retrait personnel ne modifie ni le classement ni les notes de l’équipe.
+
+Le choix retenu dans la version locale est de conserver la conversation et l’historique même après les deux retraits. Une réponse du joueur rouvre la demande côté équipe. Une réponse publique de l’équipe ou une réouverture côté équipe rend le dossier visible au joueur. Une note privée, un archivage ou une restauration seuls le laissent masqué. Aucune purge automatique.
+
+L’interface attend la révision publique renvoyée par `site_support_my_detail`. Le serveur contrôle la version et le numéro lors de l’appel à `site_support_my_remove`. Le SQL préparé et les prérequis sont décrits dans `docs/CONTACT_AND_SUPPORT.md` du dépôt TCG. Le parcours du portail est couvert par `scripts/test_contact_centre.cjs`.
+
 ## Technique et validation
 
-- Source partagée : `public/contact-centre.js` et `public/contact-centre.css`, copiée dans `public/assets/` du dépôt du site.
+- Le portail charge `public/assets/contact-centre.js` et `public/assets/contact-centre.css`. Le DCG charge ses fichiers `public/contact-centre.*`. Le panneau dédié utilise la version du dépôt Administration. Chaque hôte conserve sa navigation et ses contrôles.
 - Registre du panneau V2 : `20261105062757_site_access_panel.sql` (dépôt TCG), tables privées avec RLS, commandes versionnées, reprises idempotentes et journal administratif. Aucune synchronisation des modérateurs Twitch ni activation automatique des droits de modules.
 - Migration Contact : `20261105053257_site_contact_centre.sql` ; tables privées avec RLS, aucun accès direct aux données depuis le navigateur. Les fonctions publiques invoker délèguent aux fonctions privées gardées par l’identité Twitch et les rôles serveur.
 - Envois et réponses utilisent une référence stable pour résister aux reprises après une réponse réseau incertaine. Le serveur limite les envois rapprochés. Les modifications de statut et de permissions vérifient une révision et sont journalisées.

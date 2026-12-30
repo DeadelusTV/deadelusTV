@@ -25,3 +25,11 @@
 .contact-community [role=listbox]{border:1px solid #705f42;border-radius:9px;overflow:auto;max-height:12rem;margin-top:4px;padding:4px;background:#141720}
 .contact-community [role=option]{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:10px 12px;color:#f8edd9;overflow-wrap:anywhere}
 .contact-community [role=option]:hover,.contact-community [aria-selected=true]{background:#352f25;color:#ffdd95}
+
+.contact-removal{margin-top:24px;padding-top:16px;border-top:1px solid #625237}
+.contact-removal p{margin:8px 0 14px;line-height:1.5;color:#d4ccbe}
+.contact-removal-actions{display:flex;flex-wrap:wrap;gap:10px}
+.contact-removal [data-remove-ask],.contact-removal [data-remove-mine]{color:#ffb5a8;border-color:#94594e}
+.contact-removal [data-remove-mine]{background:#522821}
+.contact-removal button:hover,.contact-removal button:focus-visible{border-color:currentColor}
+.contact-dialog .contact-removal-actions .contact-secondary+.contact-secondary{margin-top:0}
