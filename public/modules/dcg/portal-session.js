@@ -42,11 +42,19 @@
  const canOpenRoute=route=>routes.has(route);
  const uuidFilters=new Map([['catalogue','collection'],['communes','booster'],['marche','enchere'],['echanges','offre'],['actualites','id']]);
  const literalFilters=new Map([['catalogue',['possession','owned']],['streamer-cartes',['personal','1']],['laboratoire',['tab','skins']],['mes-cartes',['tab','skins']],['profil',['carte','viewer']],['streamer',['commencer','1']]]);
+ // Seule la Constellation accepte aussi un nom. Le jeu le résout dans le DCG ouvert.
+ function isCollectionName(value){
+  return value===value.trim()&&/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .·’'()!+_-]{0,99}$/u.test(value);
+ }
  function routeFilters(route,params){
   if(route==='constellation')route='catalogue';
   const source=new URLSearchParams(params), valid=new URLSearchParams();
   const uuidField=uuidFilters.get(route);
   if(uuidField&&source.getAll(uuidField).length===1&&uid(source.get(uuidField)))valid.set(uuidField,source.get(uuidField));
+  if(route==='catalogue'&&!valid.has('collection')){
+   const names=source.getAll('collection');
+   if(names.length===1&&isCollectionName(names[0]))valid.set('collection',names[0]);
+  }
   const literal=literalFilters.get(route);
   if(literal&&source.getAll(literal[0]).length===1&&source.get(literal[0])===literal[1])valid.set(...literal);
   return valid;
@@ -137,7 +145,7 @@
     if(route==='rejoindre'){u.hash='tcg/rejoindre/'+code;return u.href;}
     if(canOpenRoute(route)){
      let path='tcg/ouvrir/'+code+'/'+route;
-     for(const [name,value] of routeFilters(route,params))path+='/'+name+'/'+value;
+     for(const [name,value] of routeFilters(route,params))path+='/'+name+'/'+encodeURIComponent(value);
      u.hash=path;return u.href;
     }
     u.searchParams.set('dcg_return',code);
@@ -408,7 +416,7 @@
   const matches=valid(b,params.get('binding'))&&params.get('dcg')===b.dcg;
   if(matches){
    const path=['tcg','ouvrir',b.code||b.dcg,route];
-   for(const [name,value] of routeFilters(route,params))path.push(name,value);
+   for(const [name,value] of routeFilters(route,params))path.push(name,encodeURIComponent(value));
    back.href='/#'+path.join('/');
   }
   let busy=false,done=false,attempt=0,timer;
