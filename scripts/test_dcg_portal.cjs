@@ -1465,7 +1465,8 @@ test('Accueil · variantes du médaillon XP et du menu disponibles et plus lég�
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'faq-07-4'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'constellation-noms-1','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'constellation-noms-1'};
+ assert.ok(read('public/dcg-session.html').includes('src="modules/dcg/portal-session.js?rev='+expected['portal-session']+'"'));
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
@@ -1983,8 +1984,36 @@ test('a refused admission keeps the rules on the invitation and retries only the
  }finally{s.close();}
 });
 
+test('une collection par nom reste sélectionnée à l’ouverture du jeu et après F5',async()=>{
+ for(const [route,label] of [['constellation','Viewers'],['catalogue','Mon DCG · Clips'],['constellation','L’Équipe été'],
+  ['constellation','Le Crew'],['constellation','É'.repeat(96)+' + 2']]){
+  let frameState;
+  for(const reload of [false,true]){
+   const hash=reload?'#tcg/jeu':'#tcg/ouvrir/'+codes.a+'/'+route+'/collection/'+encodeURIComponent(label)+'/possession/owned';
+   const s=page({hash,frameState});
+   try{
+    await until(()=>s.frames.length||s.d.querySelector('#dcg-portal-root')?.textContent.includes('Lien indisponible'));
+    assert.equal(s.frames.length,1,hash);
+    const [path,query]=new URL(s.frames[0].location.href).hash.split('?');
+    const fields=new URLSearchParams(query);
+    assert.equal(path,'#/'+route);
+    assert.equal(fields.get('chaine'),codes.a);
+    assert.deepEqual(fields.getAll('collection'),[label]);
+    assert.equal(fields.get('possession'),'owned');
+    frameState=JSON.parse(JSON.stringify(s.w.history.state.dcgFrame));
+    assert.equal(frameState.options.collection,label);
+    assert.equal(frameState.id,ids.a);
+    assert.equal(s.calls.some(call=>call.name==='tcg_dcg_join'),false);
+   }finally{s.close();}
+  }
+ }
+});
+
 test('resume refuses unknown routes and route parameters before any lookup',async()=>{
- for(const tail of ['https://example.invalid','rejoindre','catalogue/booster/'+ids.a,'catalogue/possession/owned/possession/owned']){
+ for(const tail of ['https://example.invalid','rejoindre','catalogue/booster/'+ids.a,'catalogue/possession/owned/possession/owned',
+  'constellation/collection/Clips/collection/'+ids.a,'catalogue/collection/%ZZ','constellation/collection/%2543lips',
+  'constellation/collection/Clips%2Fpossession%2Fowned','constellation/collection/%20Clips','constellation/collection/'+('A'.repeat(101)),
+  'constellation/collection/%31'+ids.a.slice(1),'constellation/collection/Clips/secret/fixture','marche/collection/Clips','marche/enchere/Clips']){
   const s=page({hash:'#tcg/ouvrir/'+codes.a+'/'+tail,user:null});
   try{
    await tick();

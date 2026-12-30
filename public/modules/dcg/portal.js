@@ -407,8 +407,15 @@
     if((!code&&!uuid(value))||!window.DCGSession.canOpenRoute?.(route)||route==='rejoindre'||pairs.length%2)return null;
     const params=new URLSearchParams();
     for(let i=0;i<pairs.length;i+=2){
-      if(params.has(pairs[i]))return null;
-      params.set(pairs[i],pairs[i+1]);
+      const key=pairs[i];
+      if(params.has(key))return null;
+      let filter=pairs[i+1];
+      // Décoder uniquement le segment du nom, après découpage du chemin.
+      if((route==='constellation'||route==='catalogue')&&key==='collection'&&!uuid(filter)){
+        try{filter=decodeURIComponent(filter);}catch{return null;}
+        if(uuid(filter))return null;
+      }
+      params.set(key,filter);
     }
     const filters=window.DCGSession.routeFilters(route,params);
     return filters.size===params.size?{code,dcg:code?null:value.toLowerCase(),route,options:Object.fromEntries(filters)}:null;

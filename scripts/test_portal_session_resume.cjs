@@ -89,7 +89,9 @@ test('global Streamer bridge retains its null authorization scope across a short
 test('route filters survive the fixed portal round-trip with the short DCG code',async()=>{
  const {runInNewContext}=require('node:vm');
  const cases=[
-  ['catalogue',{collection:ids.b,possession:'owned'}],['communes',{booster:ids.b}],
+  ['catalogue',{collection:ids.b,possession:'owned'}],['constellation',{collection:ids.b,possession:'owned'}],
+  ['catalogue',{collection:'Mon DCG · Clips'}],['constellation',{collection:'L’Équipe été',possession:'owned'}],
+  ['communes',{booster:ids.b}],
   ['marche',{enchere:ids.b}],['echanges',{offre:ids.b}],['actualites',{id:ids.b}],
   ['streamer-cartes',{personal:'1'}],['laboratoire',{tab:'skins'}],['mes-cartes',{tab:'skins'}]
  ];
@@ -104,7 +106,7 @@ test('route filters survive the fixed portal round-trip with the short DCG code'
   const href=new URL(w.DCGSession.href(ids.a,route,{dcgCode:'k7m2p4',...Object.fromEntries(query)}));
   assert.deepEqual(Object.fromEntries(new URLSearchParams(href.hash.split('?')[1])),{chaine:'k7m2p4',...fields});
   await assert.rejects(w.DCGSession.connectGame(),/portail/);
-  assert.equal(destination,site+'/#tcg/ouvrir/k7m2p4/'+route+'/'+Object.entries(fields).flat().join('/'));
+  assert.equal(destination,site+'/#tcg/ouvrir/k7m2p4/'+route+'/'+Object.entries(fields).flat().map(encodeURIComponent).join('/'));
  }
  const d=gamePage();
  try{
@@ -171,8 +173,8 @@ test('verified profile bridge keeps the one-time card editor destination',async(
  }finally{first.close();}
 });
 
-function renewal(t,mode){
- const path='/dcg-session#binding='+ids.ownerA+'&dcg='+ids.a+'&route=laboratoire&tab=skins';
+function renewal(t,mode,route='laboratoire&tab=skins'){
+ const path='/dcg-session#binding='+ids.ownerA+'&dcg='+ids.a+'&route='+route;
  const dom=new JSDOM(read('public/dcg-session.html'),{url:site+path,runScripts:'outside-only'});
  const w=dom.window;t.after(()=>w.close());
  const b={tab:ids.ownerA,actor:ids.shared,sid:ids.admin,dcg:ids.a,code:'k7m2p4'};
@@ -208,6 +210,12 @@ function renewal(t,mode){
  w.eval(source);
  return {w,submissions,get rotations(){return n;}};
 }
+test('le retour après interruption conserve le nom de collection dans un seul segment',async t=>{
+ const p=renewal(t,'signed-out','constellation&collection=Le+Crew&possession=owned');
+ await tick();
+ assert.equal(p.submissions.length,0);
+ assert.equal(p.w.document.querySelector('a').hash,'#tcg/ouvrir/k7m2p4/constellation/collection/Le%20Crew/possession/owned');
+});
 test('reprise en page principale, filtre tab distinct de la liaison et POST limité au jeu',async t=>{
  const p=renewal(t,'ok');await tick();
  assert.equal(p.rotations,1);
