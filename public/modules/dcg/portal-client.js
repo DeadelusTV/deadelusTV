@@ -198,5 +198,30 @@
   }
   return Object.freeze({inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,membership,portal,joinInvitation,scoped,routeCodes,streamerAccess,raw});
  }
- window.DCGPortal=Object.freeze({client,space,isCode});
+ // Les deux signaux de retour peuvent arriver dans n'importe quel ordre.
+ // Chaque compteur démarre au premier signal, sans garder la réponse en cache.
+ function watchVisibleCounter(valid,read,destroy){
+  const resumeWindowMs=180;
+  let last=-Infinity;
+  function reset(){last=-Infinity;}
+  function refresh(){
+   if(!valid()){destroy();return;}
+   if(document.hidden){reset();return;}
+   const now=performance.now();
+   if(now-last<resumeWindowMs)return;
+   last=now;
+   void read();
+  }
+  const timer=window.setInterval(refresh,60000);
+  window.addEventListener('focus',refresh);
+  window.addEventListener('blur',reset);
+  document.addEventListener('visibilitychange',refresh);
+  return ()=>{
+   window.clearInterval(timer);
+   window.removeEventListener('focus',refresh);
+   window.removeEventListener('blur',reset);
+   document.removeEventListener('visibilitychange',refresh);
+  };
+ }
+ window.DCGPortal=Object.freeze({client,space,isCode,watchVisibleCounter});
 })();

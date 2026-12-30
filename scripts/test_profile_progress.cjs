@@ -15,7 +15,7 @@ class Node{
 function boot({state={scope:'general',total:45,level:2},claim,error,reduced=false}={}){
  const body=new Node(),host=new Node(),details=new Node(),timers=new Map(),calls=[],flights=[],confirmed=[];let id=0,current=true;
  const context={URL,console,innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:reduced}),setInterval:()=>1,clearInterval(){},setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),addEventListener(){},removeEventListener(){},document:{currentScript:{src:'https://site.test/modules/dcg/profile-rewards.js'},body,createElement:()=>new Node(),addEventListener(){},removeEventListener(){}},DCGXPRewards:{start(){flights.push(true);}}};
- context.window=context;vm.createContext(context);for(const file of ['dcg-xp.js','profile-rewards.js','dcg-xp-pass.js'])vm.runInContext(read(file),context);
+ context.window=context;vm.createContext(context);for(const file of ['portal-client.js','dcg-xp.js','profile-rewards.js','dcg-xp-pass.js'])vm.runInContext(read(file),context);
  const widget=context.DCGXPPass.mount(host,{client:{rpc:async(name,args)=>{calls.push([name,args]);if(name==='dcg_my_xp')return{data:state};return error?{error:{message:'network'}}:{data:claim};}},userId:'alice',scope:'general',isCurrent:()=>current,compact:true,detailsHost:details,rewardPresentation:'popup',onConfirmed:receipt=>confirmed.push(receipt)});
  return {context,body,host,details,timers,calls,flights,confirmed,widget,leave(){current=false;widget.destroy();},expire(){for(const [key,timer]of [...timers])if(timer.ms===1500){timers.delete(key);timer.fn();}}};
 }

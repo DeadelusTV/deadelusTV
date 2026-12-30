@@ -20,7 +20,7 @@ function boot({readA,readB,reduced=false}={}){
   host.nodes['[data-dcg="'+id+'"]']=card;cards.set(ch,card);
  }
  const context={URL,console,innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:reduced}),addEventListener(){},removeEventListener(){},setInterval:()=>1,clearInterval(){},setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout:id=>timers.delete(id),requestAnimationFrame(fn){frames.set(++serial,fn);return serial;},cancelAnimationFrame:id=>frames.delete(id),document:{hidden:false,currentScript:{src:'https://site.test/modules/dcg/dcg-xp-rewards.js'},body,createElement:()=>new Node(),querySelectorAll:()=>[],addEventListener(){},removeEventListener(){}},DCGXP:{setFraction(){}}};context.window=context;vm.createContext(context);
- for(const file of ['portal-stock.js','dcg-xp-rewards.js'])vm.runInContext(source(file),context);
+ for(const file of ['portal-client.js','portal-stock.js','dcg-xp-rewards.js'])vm.runInContext(source(file),context);
  const api=context.DCGPortalStock.mount(host,{userId:'alice',isCurrent:()=>current,readers:[{spaceId:'a',broadcasterId:'100',read:()=>{reads.push('100');return readA?readA():Promise.resolve(response('100'));}},{spaceId:'b',broadcasterId:'200',read:()=>{reads.push('200');return readB?readB():Promise.resolve(response('200',20,200));}}]});
  return{host,body,cards,context,api,reads,timers,frames,number(ch,kind){return cards.get(ch).querySelector('[data-portal-stock="'+kind+'"]').textContent;},leave(){current=false;api.destroy();},expire(ms){for(const[id,t]of [...timers])if(t.ms===ms){timers.delete(id);t.fn();}},frame(){time+=1000;for(const[id,fn]of [...frames]){frames.delete(id);fn(time);}}};
 }

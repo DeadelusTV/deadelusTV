@@ -1465,7 +1465,7 @@ test('Accueil · variantes du médaillon XP et du menu disponibles et plus lég�
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'constellation-noms-1','portal-client':'admissions-04-1','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'admissions-05-1'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'constellation-noms-1','portal-client':'reprise-08-1','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'reprise-08-1','portal-stock':'reprise-08-1',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'admissions-05-1'};
  assert.ok(read('public/dcg-session.html').includes('src="modules/dcg/portal-session.js?rev='+expected['portal-session']+'"'));
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
