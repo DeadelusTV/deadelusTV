@@ -9,12 +9,12 @@ test('Contact is in the common footer and signed-in history and administration a
  assert.match(html,/id="site-account-news-link"/);assert.match(html,/id="site-account-journal-link"/);assert.match(html,/id="site-account-crew-link"/);
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
- assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=contact-communaute-1"/);
- assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=e1-support-1"[^>]+data-contact-host="site"/);
+ assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=e5-demandes-1"/);
+ assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=e5-demandes-1"[^>]+data-contact-host="site"/);
  assert.ok(html.includes('assets/app.js?rev=portail-07-1-navigation"'));
  const support=read('public/admin/access-center.html');
- assert.ok(support.includes('../assets/contact-centre.css?rev=contact-communaute-1"'));
- assert.ok(support.includes('../assets/contact-centre.js?rev=e1-support-1"'));
+ assert.ok(support.includes('../assets/contact-centre.css?rev=e5-demandes-1"'));
+ assert.ok(support.includes('../assets/contact-centre.js?rev=e5-demandes-1"'));
  assert.ok(support.includes('access-center-layout.css?v=2"'));
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
@@ -417,4 +417,40 @@ test('the signal cannot move to a silently changed user and a timeout does not b
  const wait=deferred();p.handlers[signal]=()=>wait.promise;
  await p.w.SiteContact.refresh();p.silentChange('other');wait.resolve({data:true});await tick();
  assert.ok(p.root.hidden);assert.equal(p.find('.notice-required'),null);
+});
+
+test('E5 • retrait de Mes demandes, annulation et retour à la liste actualisée sans quitter le portail',async t=>{
+ const {go,find,handlers,calls,w}=await navigation(t);
+ const ticket={id:'fiche',number:7,status:'resolved',area:'tcg',topic:'bug',removal_version:'v7',conversation:{items:[]}};
+ let removed=false;
+ handlers.site_support_my_requests=()=>({data:{items:removed?[]:[ticket]}});
+ handlers.site_support_my_detail=()=>({data:ticket});
+ handlers.site_support_my_remove=()=>{removed=true;return {data:{action:'remove',id:'fiche'}};};
+ await go('#mes-demandes');find('[data-contact-ticket]').click();await tick();
+ find('[data-remove-ask]').click();assert.equal(find('[data-remove-confirm]').hidden,false);
+ find('[data-remove-cancel]').click();assert.equal(removed,false);
+ find('[data-remove-ask]').click();find('[data-remove-mine]').click();await tick();
+ assert.equal(w.location.hash,'#mes-demandes');
+ const actions=calls.filter(c=>c.name==='site_support_my_remove');
+ assert.equal(actions.length,1);
+ assert.deepEqual({...actions[0].args},{p_id:'fiche',p_version:'v7',p_confirm_number:7});
+ assert.match(find('dialog.contact-dialog').textContent,/n°7 supprimée de ta liste.*Aucune demande/s);
+ assert.equal(find('[data-contact-ticket]'),null);
+ assert.equal(find('[data-contact-reply]'),null);
+});
+test('E5 • une ancienne confirmation ne suit pas le changement de compte',async t=>{
+ const {go,find,handlers,change,advance,w}=await navigation(t);
+ const pending=deferred();
+ const ticket={id:'fiche',number:7,status:'resolved',area:'site',topic:'suggestion',removal_version:'v7',conversation:{items:[]}};
+ handlers.site_support_my_requests=()=>({data:{items:[ticket]}});
+ handlers.site_support_my_detail=()=>({data:ticket});
+ handlers.site_support_my_remove=()=>pending.promise;
+ await go('#mes-demandes');find('[data-contact-ticket]').click();await tick();
+ find('[data-remove-ask]').click();find('[data-remove-mine]').click();await tick();
+ handlers.site_support_my_requests=()=>({data:{items:[]}});
+ change('autre');await advance(0);await tick();
+ pending.resolve({data:{id:'fiche',action:'remove'}});await tick();
+ assert.doesNotMatch(find('dialog.contact-dialog').textContent,/n°7|supprimée de ta liste/);
+ assert.equal(find('[data-remove-ask]'),null);
+ assert.equal(w.SiteContact.busy,false);
 });

@@ -339,16 +339,56 @@
  function list(){
   if(state.detail)return thread();
   let html=state.mode==='admin'?'<nav class="contact-tabs contact-status-tabs" aria-label="Statut des demandes">'+Object.entries(statuses).map(([s,l])=>'<button data-contact-status="'+s+'" '+(!state.updatesOnly&&state.nextStatus===s?'aria-current="page"':'')+'>'+l+' <span>'+esc(state.list?.counts?.[s]??'')+'</span></button>').join('')+'<button data-contact-filter="updates" '+(state.updatesOnly?'aria-current="page"':'')+'>Réponses de joueurs non lues</button></nav>':'<nav class="contact-tabs" aria-label="Filtrer mes demandes"><button data-contact-filter="all" '+(!state.unreadOnly?'aria-current="page"':'')+'>Toutes mes demandes</button><button data-contact-filter="unread" '+(state.unreadOnly?'aria-current="page"':'')+'>Réponses non lues</button></nav>';
+  if(!state.list&&state.error)return html+'<button type="button" class="contact-secondary" data-contact-back>Recharger la liste</button>';
   if(!state.list)return html+'<p role="status">Chargement des demandes…</p>';
   const rows=state.list.items||[];html+='<div class="contact-request-list">'+(rows.length?rows.map(r=>'<button class="contact-request" type="button" data-contact-ticket="'+esc(r.id)+'"><span><strong>Demande n°'+esc(r.number)+' · '+esc(topicLabel(r.area,r.topic))+'</strong>'+(r.unread?'<span class="contact-badge">Nouveau message</span>':'')+'<small>'+esc(r.requester||'')+' · '+esc(when(r.updated_at||r.created_at))+'</small></span><span>'+esc(labels[r.status]||r.status)+(r.awaiting_reply?' · Informations demandées':'')+'</span>'+(r.preview?'<p>'+esc(r.preview)+'</p>':'')+'</button>').join(''):'<p>Aucune demande dans cette liste.</p>')+'</div>';
   if(state.list.next_before)html+='<button class="contact-secondary" type="button" data-contact-more>Voir les demandes précédentes</button>';
   return html;
+ }
+ function canRemoveMine(d){
+  return state.mode==='mine'&&d?.status==='resolved'&&!!d.removal_version;
+ }
+ function removalActions(d){
+  if(!canRemoveMine(d))return '';
+  return '<section class="contact-removal" aria-label="Suppression de la demande">'+
+   '<button class="contact-secondary" type="button" data-remove-ask>Supprimer de mes demandes</button>'+
+   '<div data-remove-confirm hidden role="group" aria-labelledby="remove-question" aria-describedby="remove-info">'+
+   '<strong id="remove-question">Supprimer la demande n°'+esc(d.number)+' de ta liste ?</strong>'+
+   '<p id="remove-info">La conversation reste conservée pour l’équipe. Elle réapparaîtra ici si l’équipe répond ou rouvre la demande.</p>'+
+   '<div class="contact-removal-actions"><button class="contact-secondary" type="button" data-remove-cancel>Annuler</button>'+
+   '<button class="contact-secondary" type="button" data-remove-mine>Supprimer de ma liste</button></div></div></section>';
+ }
+ function confirmRemoval(button,show){
+  const area=button.closest('.contact-removal');
+  if(!area||!canRemoveMine(state.detail))return;
+  area.querySelector('[data-remove-ask]').hidden=show;
+  area.querySelector('[data-remove-confirm]').hidden=!show;
+  area.querySelector(show?'[data-remove-cancel]':'[data-remove-ask]').focus();
+ }
+ async function removeMine(button){
+  const d=state.detail,previous=state;
+  if(!canRemoveMine(d)||!dialog.contains(button)||button.closest('[data-remove-confirm]')?.hidden!==false)return;
+  await work(async valid=>{
+   if(state.reply||state.replyKey)throw Error('Envoie ou efface ton brouillon avant de supprimer la demande.');
+   const receipt=await rpc('site_support_my_remove',{p_id:d.id,p_version:d.removal_version,p_confirm_number:d.number});
+   if(!valid())return;
+   if(receipt?.id!==d.id||receipt?.action!=='remove')throw Error('Suppression non confirmée. Actualise tes demandes.');
+   state.detail=null;state.list=null;
+   state.notice='Demande n°'+d.number+' supprimée de ta liste.';
+   void sync();
+   const page=await rpc('site_support_my_requests',{p_before:null,p_unread:state.unreadOnly});
+   if(valid())state.list=page;
+  });
+  if(state!==previous||!dialog.open||state.mode!=='mine')return;
+  const message=dialog.querySelector('[role=alert],.contact-notice[role=status]');
+  if(message){message.tabIndex=-1;message.focus();}
  }
  function thread(){const d=state.detail,admin=state.mode==='admin',messages=d.conversation?.items||[];return '<button class="contact-secondary" type="button" data-contact-back>← Toutes les demandes</button> <button class="contact-secondary" type="button" data-contact-refresh>Actualiser la conversation</button><div class="contact-thread-heading"><h3>Demande n°'+esc(d.number)+' · '+esc(topicLabel(d.area,d.topic))+'</h3><p>'+esc(labels[d.status]||d.status)+(admin&&d.requester?' · '+esc(d.requester)+(d.requester_type==='streamer'?' · Streamer':' · Viewer'):'')+'</p></div><p class="contact-notice" data-contact-live hidden>De nouveaux messages sont à consulter. Actualise la conversation pour les afficher.</p>'+
   (d.conversation?.community?'<p class="contact-help">Communauté · @'+esc(d.conversation.community.login)+' · '+esc(d.conversation.community.display_name)+'</p>':'')+
   (d.awaiting_reply?'<p class="contact-notice" role="status">L’équipe attend des précisions pour continuer le traitement.</p>':'')+
   (d.conversation?.next_before?'<button class="contact-secondary" data-contact-older type="button">Messages précédents</button>':'')+'<ol class="contact-conversation" aria-label="Conversation">'+messages.map(m=>'<li class="contact-message contact-message-'+(m.kind==='staff'?'staff':'requester')+'"><div><strong>'+esc(authorLabel(m.author)|| (m.kind==='staff'?'L’équipe':'Toi'))+'</strong><time>'+esc(when(m.at))+'</time></div><p>'+esc(m.body)+'</p></li>').join('')+'</ol>'+
   '<form data-contact-reply><label>'+ (admin?'Répondre au demandeur':'Ta réponse')+'<textarea name="reply" rows="4" maxlength="8000" required>'+esc(state.reply)+'</textarea></label>'+(admin?'<div class="contact-reply-options"><label><input type="checkbox" name="awaiting" '+(state.awaiting?'checked':'')+'> Demander des informations complémentaires</label><label><input type="checkbox" name="resolve" '+(state.resolve?'checked':'')+'> Marquer la demande résolue après cette réponse</label></div>':'<p class="contact-help">Ta réponse sera ajoutée à cette conversation et signalée à l’équipe.</p>')+'<button class="contact-primary" type="submit">Envoyer la réponse</button></form>'+
+  removalActions(d)+
   (admin?'<details class="contact-internal"><summary>Traitement et notes internes</summary><form data-contact-treatment><label>Statut<select name="status">'+Object.entries(statuses).map(([v,l])=>'<option value="'+v+'" '+(state.nextStatus===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Note interne · visible uniquement par l’équipe<textarea name="note" rows="3" maxlength="2000">'+esc(state.note)+'</textarea></label><button class="contact-secondary" type="submit">Enregistrer le traitement</button></form><ul class="contact-history">'+(d.history||[]).map(h=>'<li>'+esc(when(h.at))+' · '+esc(authorLabel(h.actor))+' · '+esc(labels[h.status]||h.status)+(h.note?'<p>'+esc(h.note)+'</p>':'')+'</li>').join('')+'</ul></details>':'');}
  function memberRow(m){const chosen=state.choices[m.user_id]||{role:m.role||'support',enabled:m.enabled!==false};return '<article class="contact-member"><div><strong>'+esc(m.name)+'</strong>'+(m.role==='owner'?'<p>Administrateur fondateur · accès conservé</p>':'')+'</div>'+(m.role==='owner'?'':'<label>Accès<select data-contact-member-role="'+esc(m.user_id)+'"><option value="support" '+(chosen.role==='support'?'selected':'')+'>Traitement des demandes</option><option value="admin" '+(chosen.role==='admin'?'selected':'')+'>Administration du site</option></select></label><label><input type="checkbox" data-contact-member-enabled="'+esc(m.user_id)+'" '+(chosen.enabled?'checked':'')+'> Actif</label><button type="button" class="contact-secondary" data-contact-member-save="'+esc(m.user_id)+'">Enregistrer</button>')+'</article>';}
  function permissions(){if(!caps?.permissions)return '<p>Accès réservé aux administrateurs du site.</p>';return '<p>Gérez l’accès au traitement des demandes et au panneau d’administration du site. Les droits des autres espaces restent gérés séparément.</p><form class="contact-search" data-contact-search><label>Rechercher un compte Twitch déjà connecté<input name="search" minlength="2" maxlength="80" required value="'+esc(state.search)+'" autocomplete="off"></label><button class="contact-secondary" type="submit">Rechercher</button></form>'+(state.members?'<div class="contact-members">'+state.members.members.map(memberRow).join('')+'</div>'+ (state.search?'<h3>Résultats de recherche</h3><div class="contact-members">'+(state.members.matches.filter(m=>!state.members.members.some(n=>n.user_id===m.user_id)).map(memberRow).join('')||'<p>Aucun autre compte correspondant.</p>')+'</div>':''):'<p role="status">Chargement des permissions…</p>');}
@@ -409,6 +449,9 @@
  }
  function onSubmit(e){e.preventDefault();if(e.target.matches('[data-contact-form]'))void submit();if(e.target.matches('[data-contact-reply]'))void sendReply();if(e.target.matches('[data-contact-treatment]'))void treatment();if(e.target.matches('[data-contact-search]'))void loadList();}
  function onClick(e){const b=e.target.closest('button');if(!b||state.busy)return;
+  if(b.hasAttribute('data-remove-ask'))return confirmRemoval(b,true);
+  if(b.hasAttribute('data-remove-cancel'))return confirmRemoval(b,false);
+  if(b.hasAttribute('data-remove-mine'))return void removeMine(b);
   if(b.hasAttribute('data-contact-close'))dialog.close();if(b.hasAttribute('data-contact-retry'))void sync();
   if(b.hasAttribute('data-contact-signin')){try{sessionStorage.setItem('site:contact:return',JSON.stringify({mode:state.mode,at:Date.now()}));}catch{}if(host==='site')void window.DEADELUSTV_AUTH?.signIn();else void window.TCGAuth?.signIn();}
   if(b.dataset.contactMode){
