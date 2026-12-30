@@ -50,7 +50,11 @@
 }
 #page-tcg .portal-role-card > span{position:relative;max-width:100%;text-wrap:balance;overflow-wrap:anywhere;}
 @media (max-width:360px){#page-tcg .portal-role-card{font-size:21px}}
+#page-tcg .portal-role-card [data-streamer-hint]{font:500 14px/1.35 system-ui,sans-serif;color:#e4ca96;margin-top:3px}
+#page-tcg [data-portal-streamer-status]:not([hidden]){margin:12px 0;max-width:56ch;line-height:1.55}
 #page-tcg .portal-role-card[hidden]{display:none;}
+#page-tcg .portal-streamer-actions{display:flex;flex-wrap:wrap;gap:12px}
+#page-tcg [data-streamer-discover][hidden],#page-tcg [data-streamer-hint][hidden],#page-tcg [data-streamer-intro][hidden]{display:none;}
 #page-tcg [data-portal-viewer]{cursor:pointer;}
 #page-tcg :is([data-portal-search-open],.portal-directory [data-portal-login]){
   transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease;

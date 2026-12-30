@@ -154,6 +154,7 @@
           <path d="M17 30a15 15 0 0 0 30 0M32 45v10m-9 0h18M14 15a13 13 0 0 0 0 12m36-12a13 13 0 0 1 0 12"/>
         </svg>
         <span data-portal-streamer-label>Je suis Streamer</span>
+        <small data-streamer-hint hidden></small>
       </button>
       <button class="portal-role-card" type="button" data-portal-viewer hidden>
         <svg class="portal-role-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
@@ -164,6 +165,7 @@
       </button>
     </div>
     <p data-portal-streamer-status role="status" hidden></p>
+    <button type="button" class="button-outline" data-streamer-discover hidden>Voir les DCG ouverts</button>
   </section>
     ${pass()}<section class="portal-directory" id="dcg-annuaire" aria-labelledby="dcg-directory-title"><div class="portal-section-top"><div><span class="overline">MES COMMUNAUTÉS</span><h2 id="dcg-directory-title">Mes DCG</h2></div>${directoryActions()}</div><div class="portal-spaces" data-portal-spaces>${directory()}</div></section>
     <section class="portal-discovery" id="dcg-decouverte" aria-labelledby="dcg-discovery-title">${discoveryContents()}</section>${searchDialog()}`;
@@ -284,9 +286,13 @@
     </section>${searchDialog()}`;
   const profileNav = () => '<nav class="portal-profile-tabs" aria-label="Rubriques du profil"><a href="#tcg/mon-compte"'+(accountSection==='accueil'?' aria-current="page"':'')+'>Accueil</a><a href="#tcg/mon-compte/constellations"'+(accountSection!=='accueil'?' aria-current="page"':'')+'>Mes constellations</a></nav>'+(accountSection==='accueil'?'':'<nav class="portal-profile-views" aria-label="Affichage des constellations"><a href="#tcg/mon-compte/constellations"'+(accountSection==='constellations'?' aria-current="page"':'')+'>Par constellation</a><a href="#tcg/mon-compte/cartes"'+(accountSection==='cartes'?' aria-current="page"':'')+'>Toutes mes cartes</a></nav>');
   const accountTools=()=>`<section class="portal-account-tools" aria-label="Options du compte">
-    <div><h2>Espace streamer</h2><p>Tu diffuses sur Twitch ? Retrouve ton espace pour créer ou gérer ton DCG.</p>
-      <button class="button-outline" type="button" data-portal-streamer>Accéder à mon espace streamer</button>
+    <div><h2>Espace streamer</h2>
+      <p data-streamer-intro>Retrouve ton DCG ou vérifie ton accès. La création s’ouvre progressivement, sur autorisation.</p>
       <p data-portal-streamer-status role="status" hidden></p>
+      <div class="portal-streamer-actions">
+        <a class="button-outline" data-streamer-discover href="#tcg" hidden>Voir les DCG</a>
+        <button class="button-outline" type="button" data-portal-streamer>Accéder à mon espace streamer</button>
+      </div>
     </div>
     <details data-support-visibility>
       <summary>Visibilité de mon soutien</summary>
@@ -714,7 +720,7 @@
   let viewerUntil=0;
   try{viewerUntil=Number(sessionStorage.getItem(viewerReturnKey));}catch{}
   const streamerReturnKey='dcg-streamer-entry-until';
-  let streamerUntil=0,streamerOpening=false,streamerError='';
+  let streamerUntil=0,streamerOpening=false,streamerError='',streamerBlocked=false;
   try{streamerUntil=Number(sessionStorage.getItem(streamerReturnKey));}catch{}
   function rememberStreamer(until){
     streamerUntil=until;
@@ -731,8 +737,12 @@
     let node=root.querySelector('[data-portal-streamer]');
     const status=root.querySelector('[data-portal-streamer-status]');
     if(!node||!status)return;
+    const discover=root.querySelector('[data-streamer-discover]');
+    if(discover)discover.hidden=!streamerError||!isSignedIn();
     if(currentPage==='mon-compte'){
+      root.querySelector('[data-streamer-intro]').hidden=!!streamerError;
       node.disabled=streamerOpening;
+      node.textContent=streamerOpening?'Vérification en cours…':streamerError?'Vérifier mon accès':'Accéder à mon espace streamer';
       status.hidden=!streamerError;status.textContent=streamerError;
       return;
     }
@@ -748,9 +758,12 @@
     else{node.type='button';node.disabled=streamerOpening;}
     const label=node.querySelector('[data-portal-streamer-label]');
     if(space)label.textContent='Mon DCG';
-    else label.textContent=streamerUntil>Date.now()&&isSignedIn()?'Continuer en Streamer':'Je suis Streamer';
+    else label.textContent=streamerBlocked?'Vérifier mon accès':streamerUntil>Date.now()&&isSignedIn()?'Continuer en Streamer':'Je suis Streamer';
     const preparing=mySpaces.some(s=>s.owner===true&&s.launched===false);
     if(preparing&&!space)label.textContent='Reprendre la préparation';
+    const hint=node.querySelector('[data-streamer-hint]');
+    hint.hidden=!!space||preparing||isSignedIn();
+    hint.textContent=hint.hidden?'':'Création sur autorisation';
     node.hidden=rolesUnresolved()||(isSignedIn()&&!space&&!preparing&&streamerUntil<=Date.now());
     node.parentElement.hidden=node.hidden;
     root.querySelector('[data-portal-viewer]').hidden=hideViewerRole();
@@ -758,19 +771,37 @@
   }
   async function enterStreamer(){
     if(streamerOpening||rolesUnresolved())return;
-    streamerOpening=true;streamerError='';paintRoles();
+    const run=generation,actor=accountUser?.id;
+    const current=()=>run===generation&&accountUser?.id===actor;
+    streamerOpening=true;streamerError='';streamerBlocked=false;paintRoles();
     try{
       if(isSignedIn()){
         const dcg=launchedStreamerSpace();
         if(dcg)await window.DCGSession.openGame(dcg.id,'boosters',{dcgCode:dcg.dcgCode,expectedViewerId:accountUser.id,direct:true});
-        else await window.DCGSession.openGame(null,'streamer',{commencer:'1',expectedViewerId:accountUser.id});
+        else{
+          if(!mySpaces.some(s=>s.owner===true)){
+            const client=await window.DCGPortal.client();
+            if(!current())return;
+            const access=await client.streamerAccess(actor);
+            if(!current())return;
+            if(access==='not_admitted'||access==='paused'){
+              streamerBlocked=true;
+              streamerError=access==='paused'
+                ?'Ton compte est autorisé, mais les nouvelles créations sont en pause. Tu peux continuer à jouer comme Viewer.'
+                :'Ton compte n’est pas encore autorisé à créer un DCG. Tu peux déjà rejoindre une communauté et jouer comme Viewer.';
+              return;
+            }
+          }
+          if(!current())return;
+          await window.DCGSession.openGame(null,'streamer',{commencer:'1',expectedViewerId:actor});
+        }
         rememberStreamer(0);
       }else if(!await window.DCGSession.openStreamerLogin()){
         rememberStreamer(Date.now()+15*60*1000);
         if(await window.DEADELUSTV_AUTH.signIn()===false)rememberStreamer(0);
       }
-    }catch(error){streamerError=error.message||'L’espace Streamer n’a pas pu s’ouvrir.';}
-    finally{streamerOpening=false;paintRoles();}
+    }catch{if(current())streamerError='Impossible de vérifier ton accès Streamer. Réessaie dans un instant.';}
+    finally{if(run===generation){streamerOpening=false;paintRoles();}}
   }
   function rememberViewer(until){
     viewerUntil=until;
@@ -824,6 +855,7 @@
     }catch{if(run!==generation||currentPage!=='accueil')return;mySpaces=[];myLoading=false;myError=true;paintMySpaces();}
   }
   function render(page='accueil'){
+    streamerOpening=false;streamerError='';streamerBlocked=false;
     closeSearch(false);
     if(page==='jeu'){cancel();return;}
     if(!/^(ouvrir|rejoindre)\//.test(page))document.documentElement.removeAttribute('data-dcg-opening');
@@ -923,6 +955,8 @@
     }
     if(event.target.closest('[data-directory-retry]'))void loadDiscovery();
     if(event.target.closest('[data-portal-viewer]'))void enterViewer();
+    const discover=event.target.closest('button[data-streamer-discover]');
+    if(discover&&!discover.hidden)openSearch(discover);
     if(event.target.closest('[data-portal-streamer]')){
       if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       event.preventDefault();void enterStreamer();
@@ -959,6 +993,7 @@
       if(invitation.userId!==(signedInHint?event.detail.userId:null))reloadInvitation();
       return;
     }
+    streamerOpening=false;streamerBlocked=false;streamerError='';
     accountUser=null;mySpaces=[];myError=false;if(currentPage==='mon-compte')render(accountSection==='accueil'?'mon-compte':'mon-compte/'+accountSection);else if(currentPage==='accueil'){const run=++generation;myLoading=hasSessionHint();paintMySpaces();void loadReturn(run);if(myLoading)void readMySpaces(run);}});
   window.addEventListener('tcg:daily-pass-change',event=>{
     if(event.detail?.gains?.length)void loadProfileStats();

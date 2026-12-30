@@ -1,3 +1,24 @@
+## Recette des admissions Viewer et Streamer — ADM-05 du 30 décembre 2026
+
+**Préparation validée localement. La publication sur TEST conserve aussi les noms de collection de la PR 215.** La copie de travail `codex/adm-05-recette-test` repose sur `7b2985d` de `developpement/tcg-attente`. Elle associe le parcours ADM-04 validé localement à la FAQ et aux liens de contact du lot 07.4. Le chargement de `portal.js` utilise la révision `admissions-05-1` pour réunir ces modifications. La vitrine publique ne fait pas partie de cette recette.
+
+Depuis la copie TCG du même lot, lancer `node scripts/test-adm05-parcours.mjs "<portail TEST>" "<Administration>"` avec les chemins locaux des deux autres dépôts. La simulation utilise un compte fictif, une invitation et une inscription unique après acceptation. Elle vérifie le refus de création, la pause, la reprise et le retrait d’une autorisation pendant la lecture du règlement. Le retour Twitch et le passage entre les sites sont simulés.
+
+Avant la recette sur TEST, confirmer les versions installées des trois interfaces et les contrôles du serveur décrits dans `docs/STREAMER_CREATION_FINALIZATION.md` du dépôt TCG. Tester séparément l’invitation et l’annuaire avec des comptes vierges autorisés pour la recette. Conserver les accès existants et la carte Viewer facultative. Une première entrée réelle sur téléphone et les décisions Admin réelles restent à qualifier.
+
+## Accès à la création Streamer — ADM-04 du 30 décembre 2026
+
+**Validé localement par Yekelle.** La branche `codex/adm-04-parcours-streamer` du site part de `developpement/tcg-attente` au commit `b8d1327`. La vitrine publique reste inchangée.
+
+- À l’accueil, « Je suis Streamer » indique que la création est soumise à autorisation. Le parcours Viewer, l’annuaire et les invitations restent indépendants.
+- Une fois connecté, le bouton de « Mon compte » vérifie le compte à la demande. Si le propriétaire est déjà identifié sur l’accueil, il garde ses raccourcis vers la préparation ou son DCG lancé. La consultation ordinaire du portail ne déclenche aucune lecture supplémentaire des admissions.
+- Une création non autorisée ou en pause laisse le joueur sur le portail avec un accès aux DCG et un bouton de vérification. En cas d’erreur technique, le portail invite à réessayer sans conclure que l’accès est refusé. Les réponses d’un autre compte sont écartées.
+- Le retour Twitch utilise les mécanismes de session existants. Le jeu vérifie lui-même les droits avant le règlement de création et les autorisations de chaîne.
+
+La fonction de lecture `tcg_streamer_access()` est préparée dans le dépôt TCG, avec les migrations ADM-02 à ADM-04. Son installation sur TEST doit précéder une éventuelle publication coordonnée des interfaces. Aucune installation réalisée pour ce lot.
+
+Les [simulations du portail](../scripts/test_portal_multi_dcg.cjs) couvrent le retour sans inscription, la recherche Viewer après un refus, la pause, la reprise, les réponses incohérentes et le changement de compte. Les contrôles locaux utilisent des comptes fictifs. La première connexion Twitch réelle et la navigation entre les deux sites sur TEST restent à valider.
+
 ## FAQ et copie des liens — lot 07.4 du 30 décembre 2026
 
 Comparatif local validé sur `codex/portail-07-4-faq-liens` à partir de `b8d1327`. Publication autorisée uniquement sur TEST via GitHub.

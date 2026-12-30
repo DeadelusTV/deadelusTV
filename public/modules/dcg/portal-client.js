@@ -75,6 +75,15 @@
   async function portalData(actor,action,payload){
    const r=await raw.rpc('tcg_portal',{p_action:action,p_payload:payload});if(r.error)throw r.error;if(r.data?.actor_id!==actor)throw Error('Réponse étrangère');return r.data.data;
   }
+  function streamerAccess(expected){
+   return own(async actor=>{
+    if(actor!==expected)throw Error('Compte modifié');
+    const {data,error}=await raw.rpc('tcg_streamer_access');
+    if(error||data?.actor_id!==actor||!['owner','eligible','not_admitted','paused'].includes(data.status))
+     throw Error('Accès Streamer non vérifié');
+    return data.status;
+   },true);
+  }
   function readMemberships(actor,token){
    return together(raw,actor,token,'memberships',()=>portalData(actor,'memberships',{}));
   }
@@ -187,7 +196,7 @@
     return {data,codes,registered};
    });
   }
-  return Object.freeze({inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,membership,portal,joinInvitation,scoped,routeCodes,raw});
+  return Object.freeze({inventory,common,auth:raw.auth,rpc,functions:{invoke},memberships,membership,portal,joinInvitation,scoped,routeCodes,streamerAccess,raw});
  }
  window.DCGPortal=Object.freeze({client,space,isCode});
 })();
