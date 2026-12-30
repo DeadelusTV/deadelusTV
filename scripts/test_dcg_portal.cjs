@@ -1434,6 +1434,28 @@ test('the rules login status waits for a saved Twitch session to be checked', as
  } finally { s.close(); }
 });
 
+test('Accueil · variantes du médaillon XP et du menu disponibles et plus légères',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const bytes=file=>fs.readFileSync(path.resolve(__dirname,'../public',file));
+ const html=read('public/index.html'),xp=read('public/modules/dcg/dcg-xp.css');
+ const icons=[...html.matchAll(/class="main-nav-icon" src="(assets\/nav-[^"]+)-menu\.webp"/g)];
+ assert.equal(icons.length,4);
+ for(const [,base] of icons){
+  const icon=bytes(base+'-menu.webp');
+  assert.equal(icon.toString('ascii',8,12),'WEBP');
+  assert.ok(icon.length<bytes(base+'.webp').length);
+ }
+ const base='assets/xp/dcg-xp-nebula-v3';
+ const source=bytes('modules/dcg/'+base+'.png');
+ assert.ok(xp.includes(base+'.png'));
+ for(const width of [170,340]){
+  const file=base+'-'+width+'.webp',image=bytes('modules/dcg/'+file);
+  assert.ok(xp.includes(file));
+  assert.equal(image.toString('ascii',8,16),'WEBPVP8L');
+  assert.ok(image.length<source.length);
+ }
+});
+
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
@@ -1442,7 +1464,8 @@ test('asset revisions, component mounting and scoped CSS are preserved',()=>{
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);
  }
- assert.match(html,/modules\/dcg\/portal\.css\?rev=accessibilite-05-4/);
+ assert.match(html,/modules\/dcg\/portal\.css\?rev=chargement-07-3/);
+ assert.match(html,/modules\/dcg\/dcg-xp\.css\?rev=chargement-07-3/);
  assert.match(html,/modules\/dcg\/profile\.css\?rev=accessibilite-05-4/);
  assert.match(css,/\.portal-role-card\[hidden\]\{display:none;\}/);
  assert.match(css,/prefers-reduced-motion/);assert.match(css,/portal-ticker/);assert.match(css,/#page-tcg/);

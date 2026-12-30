@@ -218,6 +218,7 @@ test('Le portail ne s’affiche pas avant le contrôle, une réponse tardive res
   t.after(()=>f.close());
   assert.equal(pending[0].url,'/api/dcg-portal');
   assert.equal(f.d.querySelector('.dcg-portal-nav'),null);
+  assert.ok(f.d.querySelector('#page-tcg > #dcg-portal-root > .portal-initial-status[role="status"]'));
   assert.equal(f.calls.length,0);
   await f.go('#accueil');
   for(const p of pending.splice(0))p.resolve({ok:true,json:async()=>({is_open:true})});
@@ -226,4 +227,5 @@ test('Le portail ne s’affiche pas avant le contrôle, une réponse tardive res
   await f.go('#tcg');
   for(const p of pending.splice(0))p.resolve({ok:true,json:async()=>({is_open:true})});
   await until(()=>f.d.querySelector('.dcg-portal-nav'));
+  assert.equal(f.d.querySelector('.portal-initial-status'),null);
 });

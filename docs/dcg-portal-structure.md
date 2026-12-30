@@ -1,3 +1,15 @@
+## Chargement et médaillon XP — lot 07.3 du 30 décembre 2026
+
+Comparatif local validé sur `codex/portail-07-3-chargement`, à partir de la révision GitHub `39c7eb3` du lot 07.2. Publication autorisée uniquement sur TEST via GitHub.
+
+- [Accueil](../public/index.html) et [styles du portail](../public/modules/dcg/portal.css) — conserver une hauteur minimale d’une fenêtre tant que le message initial est présent. Le premier rendu du portail retire le message et libère la hauteur. Vérifier également un changement de rubrique pendant l’attente, les refus d’accès et les inscriptions fermées.
+- [Médaillon XP](../public/modules/dcg/dcg-xp.css) — une seule texture à la fois. Pour régénérer les variantes, redimensionner le PNG original de 680 px à 170 et 340 px avec Sharp, puis encoder en WebP sans perte (effort 6). À partir de 1,3 pixel physique par pixel CSS, utiliser la variante de 340 px. À partir de 3,1, conserver le PNG. Les dimensions, les animations, les récompenses et la progression restent inchangées.
+- Menu partagé — charger les quatre variantes `nav-*-menu.webp` dès l’arrivée. Avec Sharp, conserver les proportions des originaux dans un carré de 128 px (152 px pour DCG), puis exporter en WebP (qualité 98, `smartSubsample`, effort 6). L’essai de téléchargement au premier clic a laissé le menu mobile sans icônes pendant environ 100 ms. Les originaux et les ressources communes de Phasmophobia restent disponibles.
+
+Sur `#tcg` en visiteur, 128 chargements locaux dans Chrome, à 10 Mbit/s et 40 ms de latence, avec contrôle d’accès simulé en 125 ms. Huit répétitions par version, format et type de visite. À la première visite, le transfert médian passe de 705,4 à 420,2 ko sur PC et tablette à densité ×1, de 705,1 à 419,9 ko à 390 px ×1 et de 705,1 à 459,9 ko à 390 px ×3. Le plus grand élément visible s’affiche 48 à 76 ms plus tôt en médiane. Au rechargement, les écarts vont de −12 à +8 ms. Le score de décalage visuel est nul sur les 64 chargements après correction.
+
+Les 404 tests du site avec Contact et le centre d’accès passent, ainsi que 13 scénarios complémentaires dans Chrome. Comparaison de 21 paires de captures XP, dont la progression et la récompense prête. Les mesures sur écrans simulés restent à distinguer d’une recette sur appareil réel. Sur les deux versions, toucher « DCG » depuis l’accueil DCG laisse le menu mobile ouvert.
+
 ## Accessibilité du bandeau et de Contact — lot 07.2 du 30 décembre 2026
 
 Comparatif local validé sur `codex/portail-07-2-accessibilite` à partir de `dfc215f`, avec les changements de Contact des PR nº 210 et nº 211. Publication autorisée uniquement sur TEST via GitHub.

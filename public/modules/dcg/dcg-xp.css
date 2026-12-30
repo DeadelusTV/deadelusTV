@@ -1,4 +1,7 @@
-.dcg-xp{--xp-size:136px;--xp-medallion-image:url("assets/xp/dcg-xp-nebula-v3.png");--xp-halo-intensity:.75;--xp-sparkle-intensity:.90;display:flex;flex-wrap:wrap;align-items:center;gap:24px;position:relative;isolation:isolate;color:#f4e4be;font-family:inherit;text-align:left;border:0;background:none;padding:18px 8px;max-width:100%;box-sizing:border-box}
+.dcg-xp{--xp-size:136px;--xp-medallion-image:url("assets/xp/dcg-xp-nebula-v3-170.webp");--xp-halo-intensity:.75;--xp-sparkle-intensity:.90;display:flex;flex-wrap:wrap;align-items:center;gap:24px;position:relative;isolation:isolate;color:#f4e4be;font-family:inherit;text-align:left;border:0;background:none;padding:18px 8px;max-width:100%;box-sizing:border-box}
+/* La face du plus grand médaillon occupe environ 114 px avant agrandissement. */
+@media(min-resolution:1.3dppx){.dcg-xp{--xp-medallion-image:url("assets/xp/dcg-xp-nebula-v3-340.webp")}}
+@media(min-resolution:3.1dppx){.dcg-xp{--xp-medallion-image:url("assets/xp/dcg-xp-nebula-v3.png")}}
 button.dcg-xp{cursor:pointer;appearance:none;border-radius:20px;transition:background .2s}
 button.dcg-xp:hover{background:#dba9580c}button.dcg-xp:focus-visible{outline:2px solid #ffdb8b;outline-offset:5px}button.dcg-xp:disabled{cursor:wait}
 /* Adapted from the supplied DCG-Pass-XP-Prototype-V3.html. */
