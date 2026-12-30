@@ -860,6 +860,19 @@
     info.setAttribute('aria-expanded','false');
     info.title=info.getAttribute('aria-label');
   }
+  root.addEventListener('focusin',event=>{
+    const link=event.target;
+    if(!link.hasAttribute('data-discovery-dcg')||!link.matches(':focus-visible'))return;
+    const ticker=link.closest('.portal-ticker');
+    if(!ticker)return;
+    // Garder le contour entier sans déplacer la page ni les autres listes.
+    const style=getComputedStyle(link);
+    const gap=(parseFloat(style.outlineWidth)||0)+(parseFloat(style.outlineOffset)||0);
+    const bounds=ticker.getBoundingClientRect(),pill=link.getBoundingClientRect();
+    const left=pill.left-gap-bounds.left,right=pill.right+gap-bounds.right;
+    if(left<0)ticker.scrollLeft+=Math.floor(left);
+    else if(right>0)ticker.scrollLeft+=Math.ceil(right);
+  });
   root.addEventListener('focusout',event=>{if(event.target.matches('[data-xp-info]'))hideXPInfo();});
   root.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;

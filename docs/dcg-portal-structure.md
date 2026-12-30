@@ -1,3 +1,12 @@
+## Accessibilité du bandeau et de Contact — lot 07.2 du 30 décembre 2026
+
+Comparatif local validé sur `codex/portail-07-2-accessibilite` à partir de `dfc215f`, avec les changements de Contact des PR nº 210 et nº 211. Publication autorisée uniquement sur TEST via GitHub.
+
+- Dans le [bandeau « Les DCG »](../public/modules/dcg/portal.js), Tab et Maj + Tab révèlent le lien et son contour par un défilement horizontal limité au bandeau. Le défilement animé et la préférence de réduction des animations restent gérés par les styles existants.
+- Dans [Contact et Mes demandes](../public/assets/contact-centre.js), une session absente ou expirée propose « Connexion Twitch ». Une vérification temporairement impossible propose « Réessayer ». Si la vérification du site est en attente, ce bouton demande au site de la reprendre. Le lien « Retour à l’accueil » du pied de page conserve son intitulé.
+
+Les 403 tests du site avec Contact et le centre d’accès passent. Les contrôles ciblés dans Chrome passent de 66 à 128 réussites sur 128 à 320, 390, 768 et 1 440 px. Comptes fictifs et pannes simulées, sans connexion Twitch réelle ni envoi au support.
+
 ## Navigation au clavier et liens Contact — lot 07.1 du 30 décembre 2026
 
 Comparatif local validé sur `codex/portail-07-1-navigation`, à partir de `e6398de`. Publication autorisée uniquement vers TEST via GitHub. Vérifier l’ouverture directe de « Mes demandes » sur un téléphone connecté à Twitch après le déploiement.

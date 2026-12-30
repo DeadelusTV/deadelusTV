@@ -1,6 +1,30 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');const{page,read,ids,codes,rows,tick,until}=require('./helpers/portal-dcg-dom.cjs');
 
+test('Les DCG · Tab et Maj + Tab révèlent uniquement le bord masqué et le contour',async t=>{
+ const s=page({user:null});
+ t.after(()=>s.close());
+ await until(()=>s.d.querySelectorAll('[data-discovery-dcg]').length===2);
+ const rail=s.d.querySelector('.portal-ticker'),[first,second]=rail.querySelectorAll('[data-discovery-dcg]');
+ const positions=[[first,26,286],[second,302,441]];
+ let keyboard=true;
+ rail.getBoundingClientRect=()=>({left:18,right:372});
+ for(const [el,left,right] of positions){
+  // jsdom ne simule ni la géométrie du bandeau ni la modalité clavier de Chrome.
+  const matches=el.matches.bind(el);
+  el.matches=selector=>selector===':focus-visible'?keyboard&&s.d.activeElement===el:matches(selector);
+  el.style.outlineWidth='2px';el.style.outlineOffset='4px';
+  el.getBoundingClientRect=()=>({left:left-rail.scrollLeft,right:right-rail.scrollLeft});
+ }
+ first.focus();assert.equal(rail.scrollLeft,0);
+ second.focus();assert.equal(rail.scrollLeft,75);
+ first.focus();assert.equal(rail.scrollLeft,2);
+ assert.equal(s.w.scrollY,0);
+ assert.equal(s.d.activeElement,first);
+ keyboard=false;second.focus();assert.equal(rail.scrollLeft,2);
+ assert.ok([...rail.querySelectorAll('[aria-hidden] a')].every(a=>a.tabIndex===-1));
+});
+
 test('Aller au contenu conserve l’adresse du DCG et son historique au clavier',async t=>{
  for(const [hash,user] of [['#tcg/regles',ids.shared],['#tcg/mon-compte/cartes',ids.shared],['#tcg/rejoindre/'+codes.a,null]]){
   const s=page({search:'?origine=local',hash,user}),{d,w}=s;
@@ -1413,7 +1437,7 @@ test('the rules login status waits for a saved Twitch session to be checked', as
 test('asset revisions, component mounting and scoped CSS are preserved',()=>{
  const html=read('public/index.html'),css=read('public/modules/dcg/portal.css');
  assert.ok(html.includes('src="assets/paypal-support.js?rev=paypal-reprise-5s-1"'));
-  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'accessibilite-05-4'};
+  const expected={config:'supabase-vps-1','portal-entry':'images-05-1','portal-session':'verification-dcg-2','portal-client':'requetes-05-3','dcg-xp':'accessibilite-05-4','dcg-xp-pass':'accessibilite-05-4',profile:'accessibilite-05-4',common:'accessibilite-05-4','portal-live':'live-focus-1',portal:'accessibilite-07-2'};
  for(const [file,revision] of Object.entries(expected)){
   const scripts=[...html.matchAll(new RegExp(`src="modules/dcg/${file}\\.js([^"/]*)"`,'g'))];
   assert.deepEqual(scripts.map(match=>match[1]),['?rev='+revision],file);

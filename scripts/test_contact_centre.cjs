@@ -10,11 +10,11 @@ test('Contact is in the common footer and signed-in history and administration a
 });
 test('the shared contact assets exist and load after the original router with the website auth adapter',()=>{
  assert.match(html,/<link[^>]+href="assets\/contact-centre\.css\?rev=e5-demandes-1"/);
- assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=e5-demandes-1"[^>]+data-contact-host="site"/);
+ assert.match(html,/<script[^>]+src="assets\/contact-centre\.js\?rev=accessibilite-07-2"[^>]+data-contact-host="site"/);
  assert.ok(html.includes('assets/app.js?rev=portail-07-1-navigation"'));
  const support=read('public/admin/access-center.html');
  assert.ok(support.includes('../assets/contact-centre.css?rev=e5-demandes-1"'));
- assert.ok(support.includes('../assets/contact-centre.js?rev=e5-demandes-1"'));
+ assert.ok(support.includes('../assets/contact-centre.js?rev=accessibilite-07-2"'));
  assert.ok(support.includes('access-center-layout.css?v=2"'));
  assert.ok(html.indexOf('assets/contact-centre.js')>html.indexOf('assets/app.js'));
  assert.doesNotThrow(()=>new vm.Script(read('public/assets/contact-centre.js')));
@@ -117,6 +117,54 @@ test('Contact · Précédent pendant un envoi laisse finir la demande une seule 
  sent.resolve({data:{id:'ticket',number:25}});await tick();
  assert.equal(w.SiteContact.busy,false);assert.ok(!dialog.open);assert.equal(w.location.hash,'#tcg/regles');
  assert.equal(calls.filter(c=>c.name==='site_support_submit').length,1);
+});
+test('Contact · une session absente ou expirée propose uniquement la connexion Twitch',async t=>{
+ const {go,find,handlers,dialog}=await navigation(t);
+ const missing=Object.assign(new Error('session absente'),{name:'AuthSessionMissingError'});
+ for(const error of [null,{name:'AuthSessionMissingError'},missing,{code:'session_not_found'},{code:'refresh_token_not_found'},{status:401}]){
+  handlers.user=()=>{if(error===missing)throw error;return {data:{user:null},error};};
+  await go('#contact');
+  assert.ok(find('[data-contact-signin]'));
+  assert.equal(find('[data-contact-retry]'),null);
+  assert.equal(dialog.querySelector('[role=alert]'),null);
+  dialog.close();
+ }
+});
+test('Contact · erreur temporaire, vérification en cours et reprise sans erreur résiduelle',async t=>{
+ const {go,find,handlers,dialog}=await navigation(t);
+ for(const error of [{status:503},{status:408},{status:429},new Error('offline')]){
+  handlers.user=()=>{if(error instanceof Error)throw error;return {data:{user:null},error};};
+  await go('#contact');
+  assert.match(dialog.querySelector('[role=alert]').textContent,/vérifier ta connexion/);
+  assert.equal(find('[data-contact-signin]'),null);
+  const check=deferred();
+  handlers.user=()=>check.promise;
+  find('[data-contact-retry]').click();await tick();
+  assert.ok(dialog.querySelector('[role=status]'));
+  assert.equal(find('[data-contact-retry]'),null);
+  check.resolve({data:{user:null},error:null});await tick();
+  assert.ok(find('[data-contact-signin]'));
+  assert.equal(dialog.querySelector('[role=alert]'),null);
+  assert.equal(find('[data-contact-retry]'),null);
+  dialog.close();
+ }
+});
+test('Mes demandes · Réessayer reprend la vérification du site et retrouve la liste',async t=>{
+ const {go,find,handlers,api,dialog,calls}=await navigation(t);
+ handlers.user=()=>({error:{status:503},data:{user:null}});
+ await api.refresh();await tick();
+ assert.ok(api.verificationPending);
+ await go('#mes-demandes');
+ assert.equal(find('[data-contact-signin]'),null);
+ assert.ok(dialog.querySelector('[role=alert]'));
+ delete handlers.user;
+ find('[data-contact-retry]').click();await tick();
+ assert.equal(api.verificationPending,false);
+ assert.equal(find('#contact-title').textContent,'Mes demandes');
+ assert.equal(find('[data-contact-retry]'),null);
+ assert.equal(dialog.querySelector('[role=alert]'),null);
+ assert.equal(calls.filter(c=>c.name==='site_support_my_requests').length,1);
+ assert.ok(!calls.some(c=>c.name==='oauth'));
 });
 async function contactDCG(t){
  const p=await notifications(t),w=p.w,find=q=>w.document.querySelector(q);
