@@ -192,7 +192,7 @@
   if(intervention||caps.my_unread||caps.new_count||caps.updates_count)void loadBell();
   else{inbox=null;bell();}
  }
- let actor=null,client=null,caps=null,epoch=0,accessRun=0,panelRun=0,trigger=null,identityReady=false;
+ let actor=null,client=null,caps=null,epoch=0,accessRun=0,panelRun=0,trigger=null,identityState='checking';
  const fresh=()=>({mode:'new',requesterType:'viewer',area:host==='site'?'site':'tcg',topic:'',body:'',community:null,communityQuery:'',requestKey:null,busy:false,error:'',notice:'',list:null,detail:null,reply:'',replyKey:null,note:'',nextStatus:'new',awaiting:false,resolve:false,search:'',members:null,choices:{},unreadOnly:false,updatesOnly:false});
  let state=fresh();
  const isAdmin=(mode=state.mode)=>mode==='admin'||mode==='permissions';
@@ -222,23 +222,42 @@
   else if(mine)state.mode='mine';
   if(pendingRoute)queueMicrotask(resumeRoute);
  }
- function clearIdentity(){epoch++;accessRun++;panelRun++;actor=null;client=null;caps=null;identityReady=false;resetPanel();paintAccess();if(visible())paint();}
+ function clearIdentity(status='checking'){epoch++;accessRun++;panelRun++;actor=null;client=null;caps=null;identityState=status;resetPanel();paintAccess();if(visible())paint();}
+ function temporaryFailure(error){
+  // Même distinction que dans site-auth.js entre session absente et vérification interrompue.
+  const status=Number(error?.status);
+  return error?.name!=='AuthSessionMissingError'&&error?.code!=='session_not_found'&&
+   error?.code!=='refresh_token_not_found'&&(!status||status>=500||status===408||status===429);
+ }
+ async function retryIdentity(){
+  if(identityState!=='failed')return;
+  identityState='checking';paint();
+  const n=accessRun;
+  if(host==='site'&&window.DEADELUSTV_AUTH?.verificationPending){
+   // La reprise du compte peut déjà relancer sync via auth-change.
+   try{await window.DEADELUSTV_AUTH.refresh();}
+   catch{if(n===accessRun)clearIdentity('failed');return;}
+  }
+  if(n===accessRun)await sync();
+ }
  async function sync(){
-  if(host==='site'&&window.DEADELUSTV_AUTH?.verificationPending){clearIdentity();return;}
+  if(host==='site'&&window.DEADELUSTV_AUTH?.verificationPending){clearIdentity('failed');return;}
   const n=++accessRun,e=epoch,priorActor=actor;
   try{
    const c=host==='site'?await window.DEADELUSTV_AUTH?.getClient():window.TCGAuth?.client;
-   if(n!==accessRun||e!==epoch)return;
-   if(!c){clearIdentity();identityReady=true;if(visible())paint();return;}
-   const r=await timed(c.auth.getUser());if(n!==accessRun||e!==epoch)return;
+   if(n!==accessRun||e!==epoch||!dialog.isConnected)return;
+   if(!c){clearIdentity('failed');return;}
+   const r=await timed(c.auth.getUser()).catch(error=>({error}));
+   if(n!==accessRun||e!==epoch||!dialog.isConnected)return;
+   if(r.error&&temporaryFailure(r.error)){clearIdentity('failed');return;}
    const user=r.error?null:r.data?.user;
    if(actor&&actor!==user?.id){
     epoch++;panelRun++;resetPanel();
     actor=null;caps=null;paintAccess();
    }
-   actor=user?.id||null;client=c;identityReady=true;
+   actor=user?.id||null;client=c;identityState='ready';
    if(!actor){caps=null;paintAccess();if(visible())paint();return;}
-   const u=actor,result=await timed(c.rpc('site_support_access'));if(n!==accessRun||u!==actor)return;
+   const u=actor,result=await timed(c.rpc('site_support_access'));if(n!==accessRun||u!==actor||!dialog.isConnected)return;
    if(result.error||!result.data)throw result.error||Error();
    const before=caps?.staff;
    caps=result.data;
@@ -255,9 +274,10 @@
    else if(visible()&&priorActor!==actor){paint();if(state.mode!=='new'&&!state.busy)void loadList();}
    else if(visible()&&isAdmin()&&!before&&caps?.staff){paint();if(!state.busy&&!state.list&&!state.detail)void loadList();}
    else if(visible()&&state.mode!=='new'&&!state.busy&&!(state.mode==='permissions'?state.members:state.list||state.detail)){paint();void loadList();}
-  }catch(error){if(n!==accessRun)return;
+  }catch(error){if(n!==accessRun||!dialog.isConnected)return;
    intervention=false;unavailable=true;inbox=null;bell?.();
-   identityReady=true;if(visible()&&!actor){state.error='Connexion momentanément indisponible. Réessaie.';paint();}}
+   if(!actor){identityState='failed';if(visible())paint();}
+   else if(!caps)clearIdentity('failed');}
  }
  function top(){if(embeddedRoot&&isAdmin())return '<h2 id="contact-inline-title">Demandes</h2>';const admin=isAdmin();return '<div class="contact-heading"><div><span class="contact-overline">'+(admin?'ADMINISTRATION DU SITE':'CONTACT & SUIVI')+'</span><h2 id="contact-title">'+(admin?'Demandes et permissions':state.mode==='mine'?'Mes demandes':'Contacter l’équipe')+'</h2></div><button class="contact-close" type="button" data-contact-close aria-label="Fermer" '+(state.busy?'disabled':'')+'>×</button></div>'+
   '<nav class="contact-tabs" aria-label="'+(admin?'Administration du site':'Contact')+'">'+(admin?'<button data-contact-mode="admin" '+(state.mode==='admin'?'aria-current="page"':'')+'>Demandes</button>'+(caps?.permissions?'<button data-contact-mode="permissions" '+(state.mode==='permissions'?'aria-current="page"':'')+'>Permissions</button>':''):'<button data-contact-mode="new" '+(state.mode==='new'?'aria-current="page"':'')+'>Nouvelle demande</button><button data-contact-mode="mine" '+(state.mode==='mine'?'aria-current="page"':'')+'>Mes demandes</button>')+'</nav>';
@@ -393,8 +413,9 @@
  function memberRow(m){const chosen=state.choices[m.user_id]||{role:m.role||'support',enabled:m.enabled!==false};return '<article class="contact-member"><div><strong>'+esc(m.name)+'</strong>'+(m.role==='owner'?'<p>Administrateur fondateur · accès conservé</p>':'')+'</div>'+(m.role==='owner'?'':'<label>Accès<select data-contact-member-role="'+esc(m.user_id)+'"><option value="support" '+(chosen.role==='support'?'selected':'')+'>Traitement des demandes</option><option value="admin" '+(chosen.role==='admin'?'selected':'')+'>Administration du site</option></select></label><label><input type="checkbox" data-contact-member-enabled="'+esc(m.user_id)+'" '+(chosen.enabled?'checked':'')+'> Actif</label><button type="button" class="contact-secondary" data-contact-member-save="'+esc(m.user_id)+'">Enregistrer</button>')+'</article>';}
  function permissions(){if(!caps?.permissions)return '<p>Accès réservé aux administrateurs du site.</p>';return '<p>Gérez l’accès au traitement des demandes et au panneau d’administration du site. Les droits des autres espaces restent gérés séparément.</p><form class="contact-search" data-contact-search><label>Rechercher un compte Twitch déjà connecté<input name="search" minlength="2" maxlength="80" required value="'+esc(state.search)+'" autocomplete="off"></label><button class="contact-secondary" type="submit">Rechercher</button></form>'+(state.members?'<div class="contact-members">'+state.members.members.map(memberRow).join('')+'</div>'+ (state.search?'<h3>Résultats de recherche</h3><div class="contact-members">'+(state.members.matches.filter(m=>!state.members.members.some(n=>n.user_id===m.user_id)).map(memberRow).join('')||'<p>Aucun autre compte correspondant.</p>')+'</div>':''):'<p role="status">Chargement des permissions…</p>');}
  function paint(){const pane=surface();if(pane===dialog&&!dialog.open)return;if(pane!==dialog&&!pane?.isConnected)return;pane.classList.toggle('contact-dialog-admin',isAdmin());let content;
-  if(!identityReady)content='<p role="status">Vérification de la connexion…</p>';
-  else if(!actor)content='<p>Connecte-toi avec Twitch pour envoyer et retrouver tes demandes.</p><button class="contact-primary" type="button" data-contact-signin>Connexion Twitch</button><button class="contact-secondary" type="button" data-contact-retry>Réessayer</button>';
+  if(identityState==='checking')content='<p role="status">Vérification de la connexion…</p>';
+  else if(identityState==='failed')content='<p class="contact-error" role="alert">Impossible de vérifier ta connexion pour le moment.</p><button class="contact-primary" type="button" data-contact-retry>Réessayer</button>';
+  else if(!actor)content='<p>Connecte-toi avec Twitch pour envoyer et retrouver tes demandes.</p><button class="contact-primary" type="button" data-contact-signin>Connexion Twitch</button>';
   else if(isAdmin()&&!caps?.staff)content='<p>Accès réservé à l’équipe du site.</p>';
   else content=state.mode==='new'?form():state.mode==='permissions'?permissions():list();
   pane.innerHTML=top()+(state.error?'<p class="contact-error" role="alert">'+esc(state.error)+'</p>':'')+(state.notice?'<p class="contact-notice" role="status">'+esc(state.notice)+'</p>':'')+content;
@@ -452,7 +473,7 @@
   if(b.hasAttribute('data-remove-ask'))return confirmRemoval(b,true);
   if(b.hasAttribute('data-remove-cancel'))return confirmRemoval(b,false);
   if(b.hasAttribute('data-remove-mine'))return void removeMine(b);
-  if(b.hasAttribute('data-contact-close'))dialog.close();if(b.hasAttribute('data-contact-retry'))void sync();
+  if(b.hasAttribute('data-contact-close'))dialog.close();if(b.hasAttribute('data-contact-retry'))void retryIdentity();
   if(b.hasAttribute('data-contact-signin')){try{sessionStorage.setItem('site:contact:return',JSON.stringify({mode:state.mode,at:Date.now()}));}catch{}if(host==='site')void window.DEADELUSTV_AUTH?.signIn();else void window.TCGAuth?.signIn();}
   if(b.dataset.contactMode){
    const mode=b.dataset.contactMode;
@@ -478,7 +499,7 @@
  });
  document.addEventListener('click',e=>{const el=e.target.closest('[data-contact-open],[data-contact-mine-open],[data-contact-admin-open]');if(!el)return;e.preventDefault();open(el.hasAttribute('data-contact-admin-open')?'admin':el.hasAttribute('data-contact-mine-open')?'mine':'new',{area:el.dataset.contactArea,topic:el.dataset.contactTopic,deletion:el.hasAttribute('data-contact-deletion'),unread:el.hasAttribute('data-contact-unread-only'),updates:el.hasAttribute('data-contact-updates')});});
  window.addEventListener(host==='site'?'deadelustv:auth-change':'tcg:auth-change',()=>{clearIdentity();void sync();});
- if(host==='site')window.addEventListener('deadelustv:verification-pending',clearIdentity);
+ if(host==='site')window.addEventListener('deadelustv:verification-pending',()=>clearIdentity('failed'));
  window.addEventListener('focus',()=>{if(actor)void sync();});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actor)void sync();});
  setInterval(()=>{if(actor&&!document.hidden)void sync();},45000);
  // Les ouvertures depuis le menu et le pied de page ne changent pas l’adresse.
