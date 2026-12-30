@@ -45,6 +45,7 @@ function page(options={}){
  const offer={id:'88888888-8888-4888-8888-888888888888',version:'99999999-9999-4999-8999-999999999999',name:'Univers commun',price:5,cards_per_booster:3};
  const commonState=()=>({actor_id:actor,boosters:[],copies:[],trades:[],can_vote:[ids.ownerA,ids.ownerB].includes(actor),ballots:[{id:ids.a,title:'Choix de collection',options:[offer.id,ids.b],labels:{[offer.id]:'Univers commun',[ids.b]:'Autre collection'},choice:null}]});
  const normal=async(name,args)=>{
+  if(name==='tcg_streamer_access')return{data:{actor_id:actor,status:options.streamerAccess||'not_admitted'},error:null};
   if(name==='tcg_portal_directory')return{data:options.directory||rows,error:null};
   if(name==='tcg_dcg_route_codes')return{data:args.p_dcg_ids.filter(dcg_id=>codesById[dcg_id]).map(dcg_id=>({dcg_id,code:codesById[dcg_id]})),error:null};
   if(name==='tcg_dcg_invitation_by_code')return{data:rows.find(row=>codesById[row.dcg_id]===args.p_code)||null,error:null};

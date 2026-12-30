@@ -172,8 +172,8 @@ test('05 — une seconde sélection annule un premier clic encore en attente',as
  }finally{s.close();}
 });
 
-test('Streamer button uses the portal session without preselecting a community', async () => {
-  const s = page();
+test('Eligible Streamer uses the portal session without preselecting a community', async () => {
+  const s = page({streamerAccess:'eligible'});
   try {
     await until(()=>s.d.querySelector('[data-dcg]'));
     assert.equal(s.d.querySelector('[data-portal-streamer]').hidden,true);
@@ -374,5 +374,77 @@ test('only the authorized game frame can save its current route and start an ext
   assert.equal(saved.state.id,ids.a);
   assert.equal(saved.state.options.dcgCode,'k7m2p4');
   assert.doesNotMatch(JSON.stringify(saved),/FICTION|access_token|refresh_token|ba_token/);
+ }finally{s.close();}
+});
+
+test('ADM-04 · pas de lecture au repos, refus sans départ puis accès après autorisation',async()=>{
+ let status='not_admitted';
+ const s=page({rpc:(name,args,normal)=>name==='tcg_streamer_access'
+  ?{data:{actor_id:ids.shared,status}}:normal(name,args)});
+ const button=()=>s.d.querySelector('[data-portal-streamer]');
+ const note=()=>s.d.querySelector('[data-portal-streamer-status]');
+ const reads=()=>s.calls.filter(c=>c.name==='tcg_streamer_access').length;
+ try{
+  await until(()=>s.d.querySelector('[data-dcg]'));
+  await s.go('#tcg/mon-compte');await until(button);
+  assert.equal(reads(),0);
+  button().click();button().click();await until(()=>!note().hidden);
+  assert.match(note().textContent,/pas encore autorisé.+Viewer/);
+  assert.equal(s.d.querySelector('[data-streamer-intro]').hidden,true);
+  assert.equal(reads(),1);assert.equal(s.frames.length,0);assert.equal(s.signed,0);
+  const viewer=s.d.querySelector('[data-streamer-discover]');
+  assert.equal(viewer.hidden,false);assert.equal(viewer.getAttribute('href'),'#tcg');
+  viewer.click();await until(()=>s.d.querySelector('[data-dcg]'));
+  assert.equal(reads(),1);assert.equal(s.frames.length,0);
+  await s.go('#tcg/mon-compte');await until(button);status='paused';
+  button().click();await until(()=>!note().hidden);
+  assert.match(note().textContent,/autorisé.+pause.+Viewer/);
+  assert.equal(s.frames.length,0);assert.equal(s.navigations.length,0);
+  status='eligible';button().click();await until(()=>s.frames.length);
+  assert.equal(reads(),3);assert.equal(s.signed,0);
+  assert.match(s.frames[0].location.href,/#\/streamer\?commencer=1/);
+ }finally{s.close();}
+});
+
+test('ADM-04 · une erreur ou une réponse étrangère ne devient pas un refus personnel',async()=>{
+ for(const reply of [{error:{code:'PGRST202',message:'détail privé'}},{data:{actor_id:ids.ownerA,status:'eligible'}},{data:{actor_id:ids.shared,status:'unexpected'}}]){
+  const s=page({hash:'#tcg/mon-compte',rpc:(name,args,normal)=>name==='tcg_streamer_access'?reply:normal(name,args)});
+  try{
+   await until(()=>s.d.querySelector('[data-portal-streamer]'));
+   s.d.querySelector('[data-portal-streamer]').click();
+   await until(()=>s.d.querySelector('[data-portal-streamer-status]:not([hidden])'));
+   const message=s.d.querySelector('[data-portal-streamer-status]').textContent;
+   assert.match(message,/Impossible de vérifier/);
+   assert.doesNotMatch(message,/privé|PGRST|pas encore autorisé/);
+   assert.equal(s.frames.length,0);assert.equal(s.signed,0);
+  }finally{s.close();}
+ }
+});
+
+test('ADM-04 · une autorisation reçue après un changement de compte ne lance rien',async()=>{
+ let finish;
+ const s=page({hash:'#tcg/mon-compte',rpc:(name,args,normal)=>name==='tcg_streamer_access'
+  ?new Promise(resolve=>{finish=resolve;}):normal(name,args)});
+ try{
+  await until(()=>s.d.querySelector('[data-portal-streamer]'));
+  s.d.querySelector('[data-portal-streamer]').click();await until(()=>finish);
+  await s.auth(ids.ownerB);finish({data:{actor_id:ids.shared,status:'eligible'}});await tick();
+  assert.equal(s.frames.length,0);assert.equal(s.navigations.length,0);
+  assert.equal(s.d.querySelector('[data-portal-streamer-status]').hidden,true);
+ }finally{s.close();}
+});
+
+test('ADM-04 · retour de connexion sans adhésion, recherche Viewer depuis l’accueil',async()=>{
+ const s=page({memberships:[],search:'?streamer_entry=1'});
+ try{
+  await until(()=>s.d.querySelector('[data-portal-streamer]:not([hidden])'));
+  assert.equal(s.calls.some(c=>c.name==='tcg_streamer_access'),false);
+  s.d.querySelector('[data-portal-streamer]').click();
+  await until(()=>s.d.querySelector('button[data-streamer-discover]:not([hidden])'));
+  assert.match(s.d.querySelector('[data-portal-streamer-status]').textContent,/Viewer/);
+  s.d.querySelector('button[data-streamer-discover]').click();
+  assert.ok(s.d.querySelector('[data-portal-search-dialog]').open);
+  assert.equal(s.calls.some(c=>c.name.includes('join')||c.name==='tcg_accept_rule'),false);
+  assert.equal(s.frames.length,0);assert.equal(s.signed,0);
  }finally{s.close();}
 });
