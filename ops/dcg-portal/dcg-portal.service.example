@@ -1,0 +1,40 @@
+# ADR-14. Uniquement pour la version fermée du portail, hors publication.
+[Unit]
+Description=DCG - contrôle du portail et de la reprise de session
+After=network.target
+StartLimitIntervalSec=60s
+StartLimitBurst=3
+
+[Service]
+Type=exec
+DynamicUser=yes
+WorkingDirectory=/srv/dcg-portal/current
+InaccessiblePaths=-/etc/dcg-admin
+# ADR-16. Contrôler le moteur avant sa première exécution.
+UnsetEnvironment=NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_COMPILE_CACHE NODE_V8_COVERAGE NODE_REDIRECT_WARNINGS LD_PRELOAD LD_LIBRARY_PATH
+ExecStartPre=/usr/bin/sha256sum --check --strict --status node.sha256
+ExecStartPre=/opt/dcg-node/v24.24.0-linux-x64/bin/node closed.mjs portal system-check
+ExecStart=/opt/dcg-node/v24.24.0-linux-x64/bin/node closed.mjs portal run
+ExecStartPost=/opt/dcg-node/v24.24.0-linux-x64/bin/node closed.mjs portal probe
+TimeoutStartSec=20s
+TimeoutStopSec=10s
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:18406
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LimitCORE=0
+UMask=0077
