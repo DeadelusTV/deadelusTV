@@ -55,6 +55,7 @@
    const names=source.getAll('collection');
    if(names.length===1&&isCollectionName(names[0]))valid.set('collection',names[0]);
   }
+  if(route==='catalogue'&&source.getAll('carte').length===1&&uid(source.get('carte')))valid.set('carte',source.get('carte'));
   const literal=literalFilters.get(route);
   if(literal&&source.getAll(literal[0]).length===1&&source.get(literal[0])===literal[1])valid.set(...literal);
   return valid;
