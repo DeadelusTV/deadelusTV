@@ -91,6 +91,8 @@ test('route filters survive the fixed portal round-trip with the short DCG code'
  const cases=[
   ['catalogue',{collection:ids.b,possession:'owned'}],['constellation',{collection:ids.b,possession:'owned'}],
   ['catalogue',{collection:'Mon DCG · Clips'}],['constellation',{collection:'L’Équipe été',possession:'owned'}],
+  ['constellation',{carte:ids.ownerB}],['catalogue',{collection:ids.b,carte:ids.ownerB}],
+  ['constellation',{collection:'Le Crew',carte:ids.ownerB,possession:'owned'}],['profil',{carte:'viewer'}],
   ['communes',{booster:ids.b}],
   ['marche',{enchere:ids.b}],['echanges',{offre:ids.b}],['actualites',{id:ids.b}],
   ['streamer-cartes',{personal:'1'}],['laboratoire',{tab:'skins'}],['mes-cartes',{tab:'skins'}]
@@ -113,6 +115,11 @@ test('route filters survive the fixed portal round-trip with the short DCG code'
   const invalid=new URLSearchParams([['enchere',ids.a],['enchere',ids.b],['offre',ids.b]]);
   assert.equal(d.w.DCGSession.routeFilters('marche',invalid).size,0);
   assert.equal(d.w.DCGSession.routeFilters('laboratoire',{tab:'offre'}).size,0);
+  for(const route of ['constellation','catalogue']){
+   const repeated=new URLSearchParams([['collection','Le Crew'],['carte',ids.a],['carte',ids.b]]);
+   assert.deepEqual([...d.w.DCGSession.routeFilters(route,repeated)],[['collection','Le Crew']]);
+   assert.equal(d.w.DCGSession.routeFilters(route,{carte:'viewer'}).size,0);
+  }
  }finally{d.close();}
 });
 
@@ -215,6 +222,12 @@ test('le retour après interruption conserve le nom de collection dans un seul s
  await tick();
  assert.equal(p.submissions.length,0);
  assert.equal(p.w.document.querySelector('a').hash,'#tcg/ouvrir/k7m2p4/constellation/collection/Le%20Crew/possession/owned');
+});
+test('une reprise de fiche conserve le modèle et le nom de collection après interruption',async t=>{
+ const p=renewal(t,'signed-out','constellation&collection=Le+Crew&carte='+ids.ownerB);
+ await tick();
+ assert.equal(p.submissions.length,0);
+ assert.equal(p.w.document.querySelector('a').hash,'#tcg/ouvrir/k7m2p4/constellation/collection/Le%20Crew/carte/'+ids.ownerB);
 });
 test('reprise en page principale, filtre tab distinct de la liaison et POST limité au jeu',async t=>{
  const p=renewal(t,'ok');await tick();
